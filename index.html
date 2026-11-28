@@ -1,2 +1,213 @@
-<h1>안녕</h1>
-<button>눌러줘
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>안녕</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: linear-gradient(120deg, #ff3cac, #784ba0, #2b86c5, #00d4c8, #ff3cac);
+      background-size: 400% 400%;
+      animation: bg 14s ease infinite;
+    }
+
+    @keyframes bg {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* 떠다니는 빛 방울 */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(60px);
+      opacity: .55;
+      animation: float 18s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .blob.a { width: 380px; height: 380px; background: #ffe66d; top: -80px; left: -60px; }
+    .blob.b { width: 460px; height: 460px; background: #ff6ad5; bottom: -120px; right: -100px; animation-delay: -6s; }
+    .blob.c { width: 300px; height: 300px; background: #7afcff; top: 40%; left: 60%; animation-delay: -12s; }
+
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33%      { transform: translate(60px, -40px) scale(1.1); }
+      66%      { transform: translate(-50px, 50px) scale(.95); }
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      padding: 56px 72px;
+      text-align: center;
+      border-radius: 32px;
+      background: rgba(255, 255, 255, .14);
+      border: 1px solid rgba(255, 255, 255, .35);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .25);
+      animation: pop .9s cubic-bezier(.2, 1.4, .4, 1) both;
+    }
+
+    @keyframes pop {
+      from { opacity: 0; transform: translateY(30px) scale(.9); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    h1 {
+      font-size: clamp(64px, 14vw, 160px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      margin-bottom: 36px;
+      background: linear-gradient(90deg, #fff, #ffe66d, #fff, #7afcff, #fff);
+      background-size: 300% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: shine 6s linear infinite;
+      filter: drop-shadow(0 6px 24px rgba(255, 255, 255, .45));
+    }
+
+    @keyframes shine {
+      to { background-position: 300% 0; }
+    }
+
+    button {
+      position: relative;
+      font: inherit;
+      font-size: 22px;
+      font-weight: 800;
+      color: #fff;
+      padding: 18px 48px;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff3cac, #784ba0);
+      box-shadow: 0 10px 30px rgba(255, 60, 172, .55), inset 0 -3px 0 rgba(0, 0, 0, .15);
+      transition: transform .15s ease, box-shadow .15s ease;
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    button:hover {
+      transform: translateY(-3px) scale(1.05);
+      box-shadow: 0 16px 40px rgba(255, 60, 172, .7), inset 0 -3px 0 rgba(0, 0, 0, .15);
+    }
+    button:active { transform: scale(.96); }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 10px 30px rgba(255, 60, 172, .55), 0 0 0 0 rgba(255, 255, 255, .5); }
+      50%      { box-shadow: 0 10px 30px rgba(255, 60, 172, .55), 0 0 0 14px rgba(255, 255, 255, 0); }
+    }
+
+    .count {
+      margin-top: 22px;
+      min-height: 1.4em;
+      color: rgba(255, 255, 255, .9);
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="blob a"></div>
+  <div class="blob b"></div>
+  <div class="blob c"></div>
+
+  <main class="card">
+    <h1>안녕</h1>
+    <button id="btn" type="button">눌러줘 ✨</button>
+    <p class="count" id="count" aria-live="polite"></p>
+  </main>
+
+  <canvas id="fx"></canvas>
+
+  <script>
+    const canvas = document.getElementById('fx');
+    const ctx = canvas.getContext('2d');
+    const btn = document.getElementById('btn');
+    const countEl = document.getElementById('count');
+    const colors = ['#ff3cac', '#ffe66d', '#7afcff', '#ffffff', '#784ba0', '#00d4c8'];
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let particles = [];
+    let clicks = 0;
+    let running = false;
+
+    function resize() {
+      canvas.width = innerWidth * devicePixelRatio;
+      canvas.height = innerHeight * devicePixelRatio;
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    addEventListener('resize', resize);
+    resize();
+
+    function burst(x, y) {
+      for (let i = 0; i < 120; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 4 + Math.random() * 9;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 4,
+          size: 5 + Math.random() * 7,
+          rot: Math.random() * Math.PI,
+          vr: (Math.random() - .5) * .3,
+          color: colors[(Math.random() * colors.length) | 0],
+          life: 1
+        });
+      }
+      if (!running) { running = true; requestAnimationFrame(tick); }
+    }
+
+    function tick() {
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      particles = particles.filter(p => p.life > 0 && p.y < innerHeight + 40);
+      for (const p of particles) {
+        p.vy += 0.25;
+        p.vx *= 0.99;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        p.life -= 0.008;
+        ctx.save();
+        ctx.globalAlpha = Math.max(p.life, 0);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        ctx.restore();
+      }
+      if (particles.length) requestAnimationFrame(tick);
+      else running = false;
+    }
+
+    const messages = ['반가워요! 🎉', '또 눌렀네요 😆', '멈출 수 없어! 🚀', '최고예요 💖'];
+
+    btn.addEventListener('click', () => {
+      clicks++;
+      const r = btn.getBoundingClientRect();
+      if (!reduceMotion) burst(r.left + r.width / 2, r.top + r.height / 2);
+      countEl.textContent = `${messages[Math.min(clicks - 1, messages.length - 1)]} · ${clicks}번`;
+    });
+  </script>
+</body>
+</html>
