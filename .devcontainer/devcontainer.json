@@ -1,0 +1,8 @@
+{
+  "name": "product-builder",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  "postCreateCommand": "mkdir -p ~/.claude && [ -f ~/.claude/settings.json ] || cp .devcontainer/claude-settings.json ~/.claude/settings.json"
+}
