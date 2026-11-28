@@ -11,10 +11,8 @@
       height: 100vh;
       height: 100dvh;
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3vh;
-      padding-top: 5vh;
+      flex-direction: row;
+      align-items: stretch;
       overflow: hidden;
       font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
       background: linear-gradient(120deg, #ff3cac, #784ba0, #2b86c5, #00d4c8, #ff3cac);
@@ -95,6 +93,7 @@
       padding: 18px 48px;
       border: 0;
       border-radius: 999px;
+      white-space: nowrap;
       cursor: pointer;
       background: linear-gradient(135deg, #ff3cac, #784ba0);
       box-shadow: 0 10px 30px rgba(255, 60, 172, .55), inset 0 -3px 0 rgba(0, 0, 0, .15);
@@ -121,29 +120,43 @@
       font-weight: 600;
     }
 
-    /* 아파트 */
-    .scene {
+    /* 레이아웃: 왼쪽 아파트, 오른쪽 배너 */
+    .stage {
       position: relative;
       z-index: 1;
       flex: 1;
+      min-width: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px 24px 56px;
+    }
+
+    /* 가우디 양식 아파트 */
+    .scene {
+      position: relative;
+      z-index: 1;
+      flex: 0 0 42%;
+      max-width: 560px;
       min-height: 0;
-      width: 100%;
+      min-width: 0;
       display: flex;
       justify-content: center;
       align-items: flex-end;
-      padding-bottom: 24px;
+      padding: 24px 12px 24px 44px;
     }
     .ground {
-      position: absolute;
+      position: fixed;
       left: 0; right: 0; bottom: 0;
       height: 24px;
+      z-index: 0;
       background: rgba(255, 255, 255, .2);
       border-top: 2px solid rgba(255, 255, 255, .45);
     }
     .empty-lot {
-      color: rgba(255, 255, 255, .85);
+      color: rgba(255, 255, 255, .9);
       font-size: 15px;
       font-weight: 600;
+      text-align: center;
       margin-bottom: 12px;
     }
     .building {
@@ -152,51 +165,121 @@
       align-items: center;
       transform-origin: bottom center;
       transition: transform .4s ease;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .25));
     }
+
+    /* 지붕: 용의 등처럼 휘어진 비늘 지붕 + 십자가 탑 */
     .roof {
       display: none;
-      width: 188px;
-      height: 14px;
-      border-radius: 8px 8px 0 0;
-      background: linear-gradient(90deg, #ff3cac, #784ba0);
-      box-shadow: 0 -4px 16px rgba(255, 60, 172, .5);
+      position: relative;
+      width: 196px;
+      height: 50px;
+      margin-bottom: -4px;
+      border-radius: 70% 30% 8% 8% / 100% 100% 0 0;
+      background:
+        radial-gradient(circle at 50% 100%, transparent 5px, rgba(0, 0, 0, .18) 6px, transparent 7px) 0 0 / 12px 10px,
+        linear-gradient(100deg, #1f6b52, #3caea3 35%, #57c4c9 55%, #b56fb4 80%, #6b3e8e);
+      box-shadow: inset 0 -4px 0 #efe4cc;
+    }
+    .roof::before {
+      content: "";
+      position: absolute;
+      left: 22px;
+      bottom: 30px;
+      width: 16px;
+      height: 44px;
+      border-radius: 50% 50% 4px 4px / 30% 30% 4px 4px;
+      background:
+        repeating-linear-gradient(180deg, #f6d55c 0 6px, #ed553b 6px 10px, #2e86ab 10px 16px, #f4f1de 16px 18px);
+      box-shadow: 0 0 0 2px #efe4cc;
+    }
+    .roof::after {
+      content: "✚";
+      position: absolute;
+      left: 19px;
+      bottom: 70px;
+      font-size: 22px;
+      line-height: 1;
+      color: #f6d55c;
+      text-shadow: 0 0 8px rgba(246, 213, 92, .8);
     }
     .building.has-floors .roof { display: block; }
+
+    /* 층: 깨진 타일 모자이크(트렌카디스) + 물결치는 외벽 */
     .floor {
       position: relative;
-      width: 172px;
-      height: 32px;
-      padding: 6px 12px;
+      width: 180px;
+      height: 42px;
+      padding: 7px 14px 9px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      background: linear-gradient(#fdfbff, #e8e2f6);
-      border-bottom: 2px solid #cfc6e6;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, .15);
-      animation: drop .45s cubic-bezier(.3, 1.5, .5, 1) both;
+      gap: 9px;
+      background-color: #efe4cc;
+      background-size: 100% 100%;
+      box-shadow: inset 0 0 0 3px #efe4cc, inset 0 -6px 10px rgba(80, 50, 20, .18);
+      translate: var(--sway, 0) 0;
+      animation: drop .5s cubic-bezier(.3, 1.5, .5, 1) both;
     }
-    .window { border-radius: 3px; background: #56638f; }
-    .window.lit { background: #ffe66d; box-shadow: 0 0 8px rgba(255, 230, 109, .9); }
+
+    /* 창문: 둥근 유기적 창 + 가면 모양 발코니 */
+    .window {
+      position: relative;
+      border-radius: 50% 50% 42% 42% / 62% 62% 38% 38%;
+      background: #243552;
+      box-shadow: 0 0 0 2px #f4efe3;
+    }
+    .window.lit {
+      background: radial-gradient(ellipse at 50% 40%, #fff3b0, #f6c445 60%, #e08a2c);
+      box-shadow: 0 0 0 2px #f4efe3, 0 0 10px rgba(246, 196, 69, .8);
+    }
+    .window::after {
+      content: "";
+      position: absolute;
+      left: -4px; right: -4px;
+      bottom: -6px;
+      height: 9px;
+      border: 2px solid #f4efe3;
+      border-top: 0;
+      border-radius: 0 0 50% 50% / 0 0 100% 100%;
+      background: radial-gradient(circle at 30% 40%, #243552 1.5px, transparent 2px),
+                  radial-gradient(circle at 70% 40%, #243552 1.5px, transparent 2px),
+                  rgba(244, 239, 227, .55);
+    }
+
+    /* 1층: 뼈 기둥이 받치는 아치형 입구 */
     .door {
       grid-column: 2 / 4;
-      margin-bottom: -6px;
-      border-radius: 6px 6px 0 0;
-      background: #784ba0;
+      margin: -2px 2px -9px;
+      border-radius: 50% 50% 0 0 / 80% 80% 0 0;
+      background: linear-gradient(#5b3a7a, #2d1f45);
+      box-shadow: 0 0 0 3px #f4efe3, -6px 0 0 -1px #e3d5b5, 6px 0 0 -1px #e3d5b5;
     }
+    .floor.lobby .window::after { display: none; }
+
     .floor[data-label]::before {
       content: attr(data-label);
       position: absolute;
-      right: calc(100% + 8px);
+      right: calc(100% + 10px);
       top: 50%;
       transform: translateY(-50%);
       color: #fff;
       font-size: 12px;
       font-weight: 700;
       white-space: nowrap;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, .4);
     }
     @keyframes drop {
-      from { opacity: 0; transform: translateY(-60px); }
+      from { opacity: 0; transform: translateY(-70px) rotate(-3deg); }
       to   { opacity: 1; transform: none; }
+    }
+
+    @media (max-width: 640px) {
+      .scene { flex-basis: 40%; padding-left: 36px; }
+      .stage { padding: 12px 10px 48px; }
+      .card { padding: 24px 18px; border-radius: 24px; }
+      h1 { font-size: 44px; margin-bottom: 16px; }
+      button { font-size: 16px; padding: 12px 22px; }
+      .count { font-size: 13px; }
     }
 
     canvas {
@@ -216,19 +299,22 @@
   <div class="blob b"></div>
   <div class="blob c"></div>
 
-  <main class="card">
-    <h1>안녕</h1>
-    <button id="btn" type="button">눌러줘 ✨</button>
-    <p class="count" id="count" aria-live="polite"></p>
-  </main>
+  <div class="ground"></div>
 
-  <section class="scene" id="scene" aria-label="아파트">
+  <section class="scene" id="scene" aria-label="가우디 양식 아파트">
     <p class="empty-lot" id="emptyLot">🏗️ 버튼을 누르면 아파트가 한 층씩 올라가요</p>
     <div class="building" id="building">
       <div class="roof" id="roof"></div>
     </div>
-    <div class="ground"></div>
   </section>
+
+  <div class="stage">
+    <main class="card">
+      <h1>안녕</h1>
+      <button id="btn" type="button">눌러줘 ✨</button>
+      <p class="count" id="count" aria-live="polite"></p>
+    </main>
+  </div>
 
   <canvas id="fx"></canvas>
 
@@ -298,16 +384,52 @@
 
     // 건물이 화면보다 높아지면 전체를 줄여서 한눈에 보이게 한다
     function fitBuilding() {
-      const avail = scene.clientHeight - 24 - 16;
-      const h = building.offsetHeight;
-      const scale = h > avail ? avail / h : 1;
+      const cs = getComputedStyle(scene);
+      const availH = scene.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 80;
+      const availW = scene.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const scale = Math.min(1, availH / building.offsetHeight, availW / building.offsetWidth);
       building.style.transform = `scale(${scale})`;
     }
     addEventListener('resize', fitBuilding);
 
+    // 트렌카디스(깨진 타일 모자이크) 무늬를 SVG로 만든다
+    const tiles = ['#2e86ab', '#57c4c9', '#9ad1d4', '#f6d55c', '#ed553b', '#3caea3',
+                   '#f4f1de', '#e07a5f', '#81b29a', '#3d5a80', '#b56fb4'];
+    function trencadis(w, h) {
+      const cell = 11, cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
+      const jit = () => (Math.random() - .5) * cell * .7;
+      const pts = [];
+      for (let y = 0; y <= rows; y++) {
+        pts.push([]);
+        for (let x = 0; x <= cols; x++) pts[y].push([x * cell + jit(), y * cell + jit()]);
+      }
+      const pick = () => tiles[(Math.random() * tiles.length) | 0];
+      const poly = ps => `<polygon points="${ps.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${pick()}"/>`;
+      let shapes = '';
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const a = pts[y][x], b = pts[y][x + 1], c = pts[y + 1][x + 1], d = pts[y + 1][x];
+          shapes += Math.random() < .5 ? poly([a, b, c, d])
+            : Math.random() < .5 ? poly([a, b, c]) + poly([a, c, d]) : poly([a, b, d]) + poly([b, c, d]);
+        }
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">` +
+        `<rect width="${w}" height="${h}" fill="#efe4cc"/>` +
+        `<g stroke="#f7f1e3" stroke-width="1.6" stroke-linejoin="round">${shapes}</g></svg>`;
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    }
+
+    const rnd = (min, max) => (min + Math.random() * (max - min)).toFixed(0);
+
     function addFloor(n) {
       const floor = document.createElement('div');
-      floor.className = 'floor';
+      floor.className = 'floor' + (n === 1 ? ' lobby' : '');
+      floor.style.backgroundImage = trencadis(180, 42);
+      // 층마다 모서리 곡률과 좌우 흔들림을 달리해 물결치는 외벽을 만든다
+      floor.style.borderRadius =
+        `${rnd(10, 22)}% ${rnd(10, 22)}% ${rnd(10, 22)}% ${rnd(10, 22)}% / ` +
+        `${rnd(28, 45)}% ${rnd(28, 45)}% ${rnd(28, 45)}% ${rnd(28, 45)}%`;
+      floor.style.setProperty('--sway', `${(Math.sin(n * 0.8) * 6).toFixed(1)}px`);
       if (n === 1 || n % 5 === 0) floor.dataset.label = `${n}층`;
       if (n === 1) {
         floor.innerHTML = '<div class="window lit"></div><div class="door"></div><div class="window lit"></div>';
