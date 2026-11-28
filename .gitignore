@@ -1,0 +1,9 @@
+# 자동 푸시에서 제외할 파일
+.claude/settings.local.json
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+__pycache__/
+.DS_Store
