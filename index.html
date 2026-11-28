@@ -131,7 +131,7 @@
       padding: 24px 24px 56px;
     }
 
-    /* 가우디 양식 아파트 */
+    /* 아파트 */
     .scene {
       position: relative;
       z-index: 1;
@@ -177,7 +177,7 @@
     .compare.behind {
       position: absolute;
       bottom: 0;
-      left: 98px;
+      left: 50%;
       translate: -50% 0;
       z-index: -1;
       opacity: .92;
@@ -193,117 +193,86 @@
       font-weight: 600;
     }
 
+    /* 부산 LCT 모양: 높은 랜드마크 타워 1동 + 주거 타워 2동 */
     .building {
+      position: relative;
+      display: none;
+      align-items: flex-end;
+      gap: 6px;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .28));
+    }
+    .building.has-floors { display: flex; }
+    .tw {
       display: flex;
       flex-direction: column-reverse;
-      align-items: center;
-      transform-origin: bottom center;
-      transition: transform .4s ease;
-      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .25));
+      align-items: stretch;
     }
+    .tw.side { width: 72px; --cols: 4; }
+    .tw.main { width: 92px; --cols: 5; }
 
-    /* 지붕: 용의 등처럼 휘어진 비늘 지붕 + 십자가 탑 */
-    .roof {
-      display: none;
-      position: relative;
-      width: 196px;
-      height: 50px;
-      margin-bottom: -4px;
-      border-radius: 70% 30% 8% 8% / 100% 100% 0 0;
-      background:
-        radial-gradient(circle at 50% 100%, transparent 5px, rgba(0, 0, 0, .18) 6px, transparent 7px) 0 0 / 12px 10px,
-        linear-gradient(100deg, #1f6b52, #3caea3 35%, #57c4c9 55%, #b56fb4 80%, #6b3e8e);
-      box-shadow: inset 0 -4px 0 #efe4cc;
-    }
-    .roof::before {
+    /* 꼭대기: 비스듬히 잘린 유리 크라운 + 항공 장애등 */
+    .crown { position: relative; }
+    .crown svg { display: block; width: 100%; height: 100%; }
+    .tw.side .crown { height: 64px; }
+    .tw.main .crown { height: 96px; }
+    .crown::after {
       content: "";
       position: absolute;
-      left: 22px;
-      bottom: 30px;
-      width: 16px;
-      height: 44px;
-      border-radius: 50% 50% 4px 4px / 30% 30% 4px 4px;
-      background:
-        repeating-linear-gradient(180deg, #f6d55c 0 6px, #ed553b 6px 10px, #2e86ab 10px 16px, #f4f1de 16px 18px);
-      box-shadow: 0 0 0 2px #efe4cc;
+      top: -3px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ff4d4d;
+      box-shadow: 0 0 8px 2px rgba(255, 77, 77, .8);
+      animation: blink 1.6s ease-in-out infinite;
     }
-    .roof::after {
-      content: "✚";
+    .crown.up-right::after { right: -2px; }
+    .crown.up-left::after { left: -2px; }
+    .tw.main .crown::after { top: -22px; right: 6px; }
+    .spire {
       position: absolute;
-      left: 19px;
-      bottom: 70px;
-      font-size: 22px;
-      line-height: 1;
-      color: #f6d55c;
-      text-shadow: 0 0 8px rgba(246, 213, 92, .8);
+      right: 8px;
+      top: -20px;
+      width: 2px;
+      height: 24px;
+      background: #e8f4ff;
     }
-    .building.has-floors .roof { display: block; }
+    @keyframes blink { 50% { opacity: .25; } }
 
-    /* 층: 깨진 타일 모자이크(트렌카디스) + 물결치는 외벽 */
-    .floor {
-      position: relative;
-      width: 180px;
+    /* 층: 푸른 유리 커튼월 + 불 켜진 창 */
+    .lfloor {
       height: 42px;
-      padding: 7px 14px 9px;
+      padding: 5px 5px 6px;
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 9px;
-      background-color: #efe4cc;
-      background-size: 100% 100%;
-      box-shadow: inset 0 0 0 3px #efe4cc, inset 0 -6px 10px rgba(80, 50, 20, .18);
-      translate: var(--sway, 0) 0;
-      animation: drop .5s cubic-bezier(.3, 1.5, .5, 1) both;
+      grid-template-columns: repeat(var(--cols), 1fr);
+      gap: 3px;
+      background: linear-gradient(90deg, #b9def5, #6aa3d1 30%, #3d73a8 70%, #24486f);
+      box-shadow: inset 0 -2px 0 rgba(235, 245, 255, .8),
+                  inset 6px 0 10px rgba(255, 255, 255, .25),
+                  inset -6px 0 10px rgba(0, 20, 50, .3);
+      animation: drop .45s cubic-bezier(.3, 1.4, .5, 1) both;
     }
+    .pane { border-radius: 1px; background: rgba(15, 40, 75, .5); }
+    .pane.lit {
+      background: linear-gradient(#fffbe8, #ffe8a3);
+      box-shadow: 0 0 6px rgba(255, 236, 170, .85);
+    }
+    .lfloor.lobby { background: linear-gradient(90deg, #ffe9b8, #f0c26b 50%, #b98a3c); }
+    .lfloor.lobby .pane { background: rgba(255, 250, 230, .75); }
 
-    /* 창문: 둥근 유기적 창 + 가면 모양 발코니 */
-    .window {
-      position: relative;
-      border-radius: 50% 50% 42% 42% / 62% 62% 38% 38%;
-      background: #243552;
-      box-shadow: 0 0 0 2px #f4efe3;
-    }
-    .window.lit {
-      background: radial-gradient(ellipse at 50% 40%, #fff3b0, #f6c445 60%, #e08a2c);
-      box-shadow: 0 0 0 2px #f4efe3, 0 0 10px rgba(246, 196, 69, .8);
-    }
-    .window::after {
-      content: "";
-      position: absolute;
-      left: -4px; right: -4px;
-      bottom: -6px;
-      height: 9px;
-      border: 2px solid #f4efe3;
-      border-top: 0;
-      border-radius: 0 0 50% 50% / 0 0 100% 100%;
-      background: radial-gradient(circle at 30% 40%, #243552 1.5px, transparent 2px),
-                  radial-gradient(circle at 70% 40%, #243552 1.5px, transparent 2px),
-                  rgba(244, 239, 227, .55);
-    }
-
-    /* 1층: 뼈 기둥이 받치는 아치형 입구 */
-    .door {
-      grid-column: 2 / 4;
-      margin: -2px 2px -9px;
-      border-radius: 50% 50% 0 0 / 80% 80% 0 0;
-      background: linear-gradient(#5b3a7a, #2d1f45);
-      box-shadow: 0 0 0 3px #f4efe3, -6px 0 0 -1px #e3d5b5, 6px 0 0 -1px #e3d5b5;
-    }
-    .floor.lobby .window::after { display: none; }
-
-    .floor[data-label]::before {
-      content: attr(data-label);
+    .flabel {
       position: absolute;
       right: calc(100% + 10px);
-      top: 50%;
-      transform: translateY(-50%);
       color: #fff;
       font-size: 12px;
       font-weight: 700;
       white-space: nowrap;
       text-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+      transform: translateY(50%);
     }
+
     @keyframes drop {
-      from { opacity: 0; transform: translateY(-70px) rotate(-3deg); }
+      from { opacity: 0; transform: translateY(-60px); }
       to   { opacity: 1; transform: none; }
     }
 
@@ -335,11 +304,13 @@
 
   <div class="ground"></div>
 
-  <section class="scene" id="scene" aria-label="가우디 양식 아파트">
+  <section class="scene" id="scene" aria-label="부산 LCT 모양 아파트">
     <p class="empty-lot" id="emptyLot">🏗️ 버튼을 누르면 아파트가 한 층씩 올라가요</p>
     <div class="tower" id="tower">
       <div class="building" id="building">
-        <div class="roof" id="roof"></div>
+        <div class="tw side" id="twB"></div>
+        <div class="tw side" id="twA"></div>
+        <div class="tw main" id="twMain"></div>
       </div>
       <div class="compare" id="compare" aria-hidden="true"></div>
     </div>
@@ -417,7 +388,6 @@
 
     const scene = document.getElementById('scene');
     const building = document.getElementById('building');
-    const roof = document.getElementById('roof');
     const emptyLot = document.getElementById('emptyLot');
 
     const tower = document.getElementById('tower');
@@ -427,7 +397,7 @@
     // 건물이 화면보다 높아지면 건물과 비교 대상을 함께 줄여서 한눈에 보이게 한다
     function fitBuilding() {
       const cs = getComputedStyle(scene);
-      const availH = scene.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 80;
+      const availH = scene.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 30;
       const availW = scene.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const scale = Math.min(1, availH / tower.offsetHeight, availW / tower.offsetWidth);
       tower.style.transform = `scale(${scale})`;
@@ -496,6 +466,7 @@
         compareEl.style.width = `${wp}px`;
         // 크레인처럼 팔이 긴 대상은 건물 위로 걸치도록 겹쳐 놓는다
         compareEl.style.marginLeft = l.overlap ? `${-wp * l.overlap}px` : '';
+        compareEl.style.left = l.behind ? `${building.offsetWidth / 2}px` : '';
         compareEl.innerHTML = `<svg viewBox="0 0 ${l.vb[0]} ${l.vb[1]}" preserveAspectRatio="none">${l.svg}</svg>`;
         shownIdx = idx;
       }
@@ -512,55 +483,65 @@
       return changed;
     }
 
-    // 트렌카디스(깨진 타일 모자이크) 무늬를 SVG로 만든다
-    const tiles = ['#2e86ab', '#57c4c9', '#9ad1d4', '#f6d55c', '#ed553b', '#3caea3',
-                   '#f4f1de', '#e07a5f', '#81b29a', '#3d5a80', '#b56fb4'];
-    function trencadis(w, h) {
-      const cell = 11, cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
-      const jit = () => (Math.random() - .5) * cell * .7;
-      const pts = [];
-      for (let y = 0; y <= rows; y++) {
-        pts.push([]);
-        for (let x = 0; x <= cols; x++) pts[y].push([x * cell + jit(), y * cell + jit()]);
-      }
-      const pick = () => tiles[(Math.random() * tiles.length) | 0];
-      const poly = ps => `<polygon points="${ps.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${pick()}"/>`;
-      let shapes = '';
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const a = pts[y][x], b = pts[y][x + 1], c = pts[y + 1][x + 1], d = pts[y + 1][x];
-          shapes += Math.random() < .5 ? poly([a, b, c, d])
-            : Math.random() < .5 ? poly([a, b, c]) + poly([a, c, d]) : poly([a, b, d]) + poly([b, c, d]);
-        }
-      }
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">` +
-        `<rect width="${w}" height="${h}" fill="#efe4cc"/>` +
-        `<g stroke="#f7f1e3" stroke-width="1.6" stroke-linejoin="round">${shapes}</g></svg>`;
-      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    // 부산 LCT: 랜드마크 타워(101층) 1동 + 주거 타워(85층) 2동
+    const towers = {
+      b: document.getElementById('twB'),
+      a: document.getElementById('twA'),
+      main: document.getElementById('twMain'),
+    };
+    const SIDE_RATIO = 85 / 101;
+    const counts = { b: 0, a: 0, main: 0 };
+
+    // 비스듬히 잘린 유리 크라운 (dir: 높아지는 쪽)
+    function crownSvg(id, dir) {
+      const slope = dir === 'right' ? 'M0 100 L0 42 L100 0 L100 100Z' : 'M0 100 L0 0 L100 42 L100 100Z';
+      const edge = dir === 'right' ? 'M0 42 L100 0' : 'M0 0 L100 42';
+      return `<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs><linearGradient id="${id}" x1="0" x2="1">
+          <stop offset="0" stop-color="#d6ecfa"/><stop offset=".4" stop-color="#7fb3dc"/><stop offset="1" stop-color="#2f5b86"/>
+        </linearGradient></defs>
+        <path d="${slope}" fill="url(#${id})"/>
+        <g stroke="rgba(255,255,255,.45)" stroke-width="1" vector-effect="non-scaling-stroke">
+          <path d="M20 8 V100 M40 17 V100 M60 25 V100 M80 34 V100 M0 70 H100"/>
+        </g>
+        <path d="${edge}" stroke="#eef7ff" stroke-width="3" vector-effect="non-scaling-stroke" fill="none"/>
+      </svg>`;
+    }
+    for (const [key, el] of Object.entries(towers)) {
+      const dir = key === 'b' ? 'left' : 'right';
+      const crown = document.createElement('div');
+      crown.className = `crown up-${dir}`;
+      crown.innerHTML = crownSvg(`glass-${key}`, dir) + (key === 'main' ? '<div class="spire"></div>' : '');
+      el.appendChild(crown);
     }
 
-    const rnd = (min, max) => (min + Math.random() * (max - min)).toFixed(0);
+    function addTowerFloor(key) {
+      const el = towers[key];
+      const n = ++counts[key];
+      const floor = document.createElement('div');
+      floor.className = 'lfloor' + (n === 1 ? ' lobby' : '');
+      const cols = key === 'main' ? 5 : 4;
+      for (let i = 0; i < cols; i++) {
+        const p = document.createElement('div');
+        p.className = 'pane' + (Math.random() < 0.45 ? ' lit' : '');
+        floor.appendChild(p);
+      }
+      el.insertBefore(floor, el.lastElementChild);   // 크라운 바로 아래에 쌓는다
+      return floor;
+    }
 
     function addFloor(n) {
-      const floor = document.createElement('div');
-      floor.className = 'floor' + (n === 1 ? ' lobby' : '');
-      floor.style.backgroundImage = trencadis(180, 42);
-      // 층마다 모서리 곡률과 좌우 흔들림을 달리해 물결치는 외벽을 만든다
-      floor.style.borderRadius =
-        `${rnd(10, 22)}% ${rnd(10, 22)}% ${rnd(10, 22)}% ${rnd(10, 22)}% / ` +
-        `${rnd(28, 45)}% ${rnd(28, 45)}% ${rnd(28, 45)}% ${rnd(28, 45)}%`;
-      floor.style.setProperty('--sway', `${(Math.sin(n * 0.8) * 6).toFixed(1)}px`);
-      if (n === 1 || n % 5 === 0) floor.dataset.label = `${n}층`;
-      if (n === 1) {
-        floor.innerHTML = '<div class="window lit"></div><div class="door"></div><div class="window lit"></div>';
-      } else {
-        for (let i = 0; i < 4; i++) {
-          const w = document.createElement('div');
-          w.className = 'window' + (Math.random() < 0.55 ? ' lit' : '');
-          floor.appendChild(w);
-        }
+      const floor = addTowerFloor('main');
+      const sideTarget = Math.round(n * SIDE_RATIO);
+      while (counts.a < sideTarget) addTowerFloor('a');
+      while (counts.b < sideTarget) addTowerFloor('b');
+      if (n === 1 || n % 5 === 0) {
+        const label = document.createElement('div');
+        label.className = 'flabel';
+        label.textContent = `${n}층`;
+        label.style.bottom = `${(n - 0.5) * 42}px`;
+        building.appendChild(label);
       }
-      building.insertBefore(floor, roof);
       building.classList.add('has-floors');
       emptyLot.remove();
       return floor;
@@ -570,6 +551,7 @@
       clicks++;
       const floor = addFloor(clicks);
       const passed = updateCompare(clicks);
+      if (clicks === 101) noteEl.textContent = '🌊 부산 LCT 랜드마크 타워(101층)와 같은 층수예요!';
       fitBuilding();
       if (!reduceMotion) {
         const r = btn.getBoundingClientRect();
