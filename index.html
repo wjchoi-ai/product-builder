@@ -159,6 +159,40 @@
       text-align: center;
       margin-bottom: 12px;
     }
+    /* 건물 + 비교 대상을 함께 묶어 같은 비율로 줄인다 */
+    .tower {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      transform-origin: bottom center;
+      transition: transform .4s ease;
+    }
+    .compare { flex-shrink: 0; position: relative; z-index: -1; }
+    .compare:empty { display: none; }
+    .compare svg { display: block; width: 100%; height: 100%; }
+    .compare.pop { animation: appear .7s ease both; }
+    /* 넓은 대상(피라미드, 산)은 건물 뒤 배경으로 */
+    .compare.behind {
+      position: absolute;
+      bottom: 0;
+      left: 98px;
+      translate: -50% 0;
+      z-index: -1;
+      opacity: .92;
+    }
+    @keyframes appear {
+      from { opacity: 0; }
+    }
+    .note {
+      margin-top: 6px;
+      min-height: 1.3em;
+      color: rgba(255, 255, 255, .85);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
     .building {
       display: flex;
       flex-direction: column-reverse;
@@ -303,8 +337,11 @@
 
   <section class="scene" id="scene" aria-label="가우디 양식 아파트">
     <p class="empty-lot" id="emptyLot">🏗️ 버튼을 누르면 아파트가 한 층씩 올라가요</p>
-    <div class="building" id="building">
-      <div class="roof" id="roof"></div>
+    <div class="tower" id="tower">
+      <div class="building" id="building">
+        <div class="roof" id="roof"></div>
+      </div>
+      <div class="compare" id="compare" aria-hidden="true"></div>
     </div>
   </section>
 
@@ -313,6 +350,7 @@
       <h1>안녕</h1>
       <button id="btn" type="button">눌러줘 ✨</button>
       <p class="count" id="count" aria-live="polite"></p>
+      <p class="note" id="note" aria-live="polite"></p>
     </main>
   </div>
 
@@ -382,15 +420,97 @@
     const roof = document.getElementById('roof');
     const emptyLot = document.getElementById('emptyLot');
 
-    // 건물이 화면보다 높아지면 전체를 줄여서 한눈에 보이게 한다
+    const tower = document.getElementById('tower');
+    const compareEl = document.getElementById('compare');
+    const noteEl = document.getElementById('note');
+
+    // 건물이 화면보다 높아지면 건물과 비교 대상을 함께 줄여서 한눈에 보이게 한다
     function fitBuilding() {
       const cs = getComputedStyle(scene);
       const availH = scene.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 80;
       const availW = scene.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      const scale = Math.min(1, availH / building.offsetHeight, availW / building.offsetWidth);
-      building.style.transform = `scale(${scale})`;
+      const scale = Math.min(1, availH / tower.offsetHeight, availW / tower.offsetWidth);
+      tower.style.transform = `scale(${scale})`;
     }
     addEventListener('resize', fitBuilding);
+
+    // 높이 비교 대상: 한 층 = 3m = 42px (1m = 14px)
+    const FLOOR_M = 3, PX_PER_M = 14;
+    const LANDMARKS = [
+      { m: 1.7, name: '사람', emoji: '🧍', vb: [20, 50], svg:
+        '<circle cx="10" cy="6" r="5" fill="#fff3d6"/>' +
+        '<path d="M4 14 Q10 11 16 14 L15 32 L13 32 L12.5 50 L8.5 50 L7 32 L5 32Z" fill="#fff3d6"/>' },
+      { m: 5.5, name: '기린', emoji: '🦒', vb: [64, 100], svg:
+        '<g fill="#f2b84b"><rect x="12" y="66" width="5" height="34" rx="2"/><rect x="20" y="66" width="5" height="34" rx="2"/>' +
+        '<rect x="36" y="66" width="5" height="34" rx="2"/><rect x="44" y="66" width="5" height="34" rx="2"/>' +
+        '<ellipse cx="30" cy="62" rx="22" ry="11"/><path d="M40 58 L46 10 L54 10 L52 60Z"/><ellipse cx="54" cy="10" rx="9" ry="5"/></g>' +
+        '<g fill="#a0612b"><circle cx="22" cy="60" r="3"/><circle cx="32" cy="66" r="2.5"/><circle cx="38" cy="57" r="2.5"/>' +
+        '<circle cx="48" cy="40" r="2"/><circle cx="50" cy="25" r="2"/><rect x="50" y="1" width="2" height="6"/><rect x="55" y="1" width="2" height="6"/></g>' +
+        '<circle cx="58" cy="9" r="1.2" fill="#2d1f45"/>' },
+      { m: 13, name: '브라키오사우루스', emoji: '🦕', vb: [90, 100], svg:
+        '<g fill="#5fae6e"><ellipse cx="38" cy="68" rx="28" ry="14"/><path d="M2 74 Q14 64 22 68 L22 76 Q10 78 2 74Z"/>' +
+        '<rect x="20" y="72" width="7" height="28" rx="3"/><rect x="30" y="74" width="7" height="26" rx="3"/>' +
+        '<rect x="48" y="72" width="7" height="28" rx="3"/><rect x="56" y="70" width="7" height="30" rx="3"/>' +
+        '<path d="M52 60 Q62 30 70 10 L80 12 Q72 36 64 66Z"/><ellipse cx="79" cy="10" rx="9" ry="6"/></g>' +
+        '<circle cx="83" cy="8" r="1.3" fill="#1d3b2a"/>' },
+      { m: 30, name: '등대', emoji: '🗼', vb: [36, 100], svg:
+        '<path d="M10 22 L26 22 L32 100 L4 100Z" fill="#f4f1de"/>' +
+        '<g fill="#ed553b"><path d="M9.2 32 L26.8 32 L27.7 44 L8.3 44Z"/><path d="M7.4 56 L28.6 56 L29.5 68 L6.5 68Z"/>' +
+        '<path d="M5.5 80 L30.5 80 L31.4 92 L4.6 92Z"/><path d="M9 9 L18 1 L27 9Z"/></g>' +
+        '<rect x="7" y="19" width="22" height="3" fill="#2d1f45"/><rect x="11" y="9" width="14" height="10" fill="#ffe66d"/>' +
+        '<path d="M25 11 L36 7 L36 19 L25 16Z" fill="#ffe66d" opacity=".5"/>' },
+      { m: 60, name: '타워크레인', emoji: '🏗️', vb: [76, 100], overlap: .6, svg:
+        '<g fill="none" stroke="#f6c445" stroke-width="1.6"><rect x="50" y="14" width="6" height="86"/>' +
+        '<path d="M50 14 L56 24 L50 34 L56 44 L50 54 L56 64 L50 74 L56 84 L50 94"/>' +
+        '<path d="M2 10 L72 10 M2 14 L72 14 M2 14 L6 10 L10 14 L14 10 L18 14 L22 10 L26 14 L30 10 L34 14 L38 10 L42 14 L46 10 L50 14"/>' +
+        '<path d="M53 0 L50 10 M53 0 L56 10 M53 0 L4 10 M53 0 L72 10" stroke-width="1"/></g>' +
+        '<rect x="62" y="14" width="10" height="7" fill="#56638f"/><rect x="44" y="14" width="6" height="6" fill="#56638f"/>' +
+        '<path d="M14 14 L14 46" stroke="#2d1f45" stroke-width=".8"/><path d="M12 46 L16 46 L14 50Z" fill="#2d1f45"/>' },
+      { m: 139, name: '대피라미드', emoji: '🔺', vb: [160, 100], behind: true, svg:
+        '<path d="M0 100 L80 0 L160 100Z" fill="#e2b96f"/><path d="M80 0 L160 100 L80 100Z" fill="#c4954f"/>' +
+        '<g stroke="#a8783a" stroke-width=".6" opacity=".5"><path d="M16 80 H144 M32 60 H128 M48 40 H112 M64 20 H96"/></g>' },
+      { m: 300, name: '동네 뒷산', emoji: '⛰️', vb: [220, 100], behind: true, svg:
+        '<path d="M0 100 C30 60 60 40 90 20 C105 8 118 0 128 4 C150 14 175 50 220 100Z" fill="#4f8f60"/>' +
+        '<path d="M0 100 C40 72 70 62 100 70 C130 78 160 70 220 100Z" fill="#7bbf7f"/>' },
+      { m: 1947, name: '한라산', emoji: '🌋', vb: [300, 100], behind: true, svg:
+        '<path d="M0 100 C60 70 100 20 130 6 L140 10 L160 10 L170 6 C200 20 240 70 300 100Z" fill="#3f7d5a"/>' +
+        '<path d="M0 100 C70 80 230 80 300 100Z" fill="#6fae74"/><ellipse cx="150" cy="9" rx="10" ry="2" fill="#57c4c9"/>' },
+      { m: 8849, name: '에베레스트', emoji: '🏔️', vb: [200, 100], behind: true, svg:
+        '<path d="M0 100 L40 50 L60 62 L95 0 L120 30 L135 22 L200 100Z" fill="#6d7fa8"/>' +
+        '<path d="M95 0 L82 24 L90 20 L96 28 L104 18 L110 22Z" fill="#fff"/><path d="M135 22 L128 32 L136 30 L142 34Z" fill="#fff"/>' },
+    ];
+    let shownIdx = -1;
+
+    // 지금 높이를 넘어선 가장 큰 대상을 건물 옆(또는 뒤)에 실제 비율로 그린다
+    function updateCompare(floors) {
+      const h = floors * FLOOR_M;
+      let idx = -1;
+      LANDMARKS.forEach((l, i) => { if (h >= l.m) idx = i; });
+      const next = LANDMARKS[idx + 1];
+      const changed = idx !== shownIdx && idx >= 0;
+      if (changed) {
+        const l = LANDMARKS[idx];
+        const hp = l.m * PX_PER_M, wp = hp * l.vb[0] / l.vb[1];
+        compareEl.className = 'compare pop' + (l.behind ? ' behind' : '');
+        compareEl.style.height = `${hp}px`;
+        compareEl.style.width = `${wp}px`;
+        // 크레인처럼 팔이 긴 대상은 건물 위로 걸치도록 겹쳐 놓는다
+        compareEl.style.marginLeft = l.overlap ? `${-wp * l.overlap}px` : '';
+        compareEl.innerHTML = `<svg viewBox="0 0 ${l.vb[0]} ${l.vb[1]}" preserveAspectRatio="none">${l.svg}</svg>`;
+        shownIdx = idx;
+      }
+      const cur = LANDMARKS[idx];
+      if (changed) {
+        const verb = h > cur.m ? '보다 높아졌어요!' : ' 높이에 도달했어요!';
+        noteEl.textContent = `${cur.emoji} ${cur.name}(${cur.m.toLocaleString()}m)${verb}`;
+      } else if (next) {
+        const need = Math.ceil(next.m / FLOOR_M) - floors;
+        noteEl.textContent = `📏 다음 목표: ${next.emoji} ${next.name}까지 ${need.toLocaleString()}층`;
+      } else {
+        noteEl.textContent = '🚀 세상에서 가장 높은 산보다 높아요!';
+      }
+      return changed;
+    }
 
     // 트렌카디스(깨진 타일 모자이크) 무늬를 SVG로 만든다
     const tiles = ['#2e86ab', '#57c4c9', '#9ad1d4', '#f6d55c', '#ed553b', '#3caea3',
@@ -443,24 +563,26 @@
       building.insertBefore(floor, roof);
       building.classList.add('has-floors');
       emptyLot.remove();
-      fitBuilding();
       return floor;
     }
 
     btn.addEventListener('click', () => {
       clicks++;
       const floor = addFloor(clicks);
+      const passed = updateCompare(clicks);
+      fitBuilding();
       if (!reduceMotion) {
         const r = btn.getBoundingClientRect();
         burst(r.left + r.width / 2, r.top + r.height / 2);
-        if (clicks % 10 === 0) {
+        if (clicks % 10 === 0 || passed) {
           const f = floor.getBoundingClientRect();
           burst(f.left + f.width / 2, f.top);
         }
       }
+      const meters = (clicks * FLOOR_M).toLocaleString();
       countEl.textContent = clicks % 10 === 0
-        ? `🎉 ${clicks}층 돌파!`
-        : `🏢 ${clicks}층까지 올라갔어요`;
+        ? `🎉 ${clicks.toLocaleString()}층 돌파! (${meters}m)`
+        : `🏢 ${clicks.toLocaleString()}층 · ${meters}m`;
     });
   </script>
 </body>
