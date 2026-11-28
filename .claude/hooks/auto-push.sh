@@ -5,7 +5,7 @@ cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 0
 [ -z "$(git status --porcelain)" ] && exit 0
 
 git add -A
-files=$(git diff --cached --name-only | head -5 | paste -sd ', ')
+files=$(git diff --cached --name-only | head -5 | paste -sd ',' | sed 's/,/, /g')
 git commit -q -m "Auto-commit: ${files}" || exit 0
 
 if git pull -q --rebase origin main && git push -q origin HEAD:main 2>/dev/null; then
