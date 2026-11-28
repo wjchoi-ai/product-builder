@@ -190,6 +190,28 @@
       top: 50%;
       border-top: 2px dashed rgba(255, 255, 255, .7);
     }
+    /* 비교 대상 설명 말풍선 */
+    .compare { cursor: help; outline: none; }
+    /* 건물·배너의 빈 공간은 마우스를 통과시켜 뒤의 비교 대상에 닿게 한다 */
+    .building, .stage { pointer-events: none; }
+    .tw, .card { pointer-events: auto; }
+    .tip {
+      position: fixed;
+      z-index: 10;
+      max-width: 260px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: rgba(28, 18, 48, .92);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.5;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .15s ease;
+    }
+    .tip.show { opacity: 1; }
+    .tip strong { display: block; font-size: 14px; margin-bottom: 3px; }
     @keyframes appear {
       from { opacity: 0; }
     }
@@ -320,7 +342,7 @@
         <div class="tw side" id="twA"></div>
         <div class="tw main" id="twMain"></div>
       </div>
-      <div class="compare" id="compare" aria-hidden="true"></div>
+      <div class="compare" id="compare" role="img" tabindex="0"></div>
     </div>
   </section>
 
@@ -332,6 +354,8 @@
       <p class="note" id="note" aria-live="polite"></p>
     </main>
   </div>
+
+  <div class="tip" id="tip" role="tooltip"></div>
 
   <canvas id="fx"></canvas>
 
@@ -418,100 +442,100 @@
     // fly: 하늘을 나는 대상은 그 고도에 띄워서 표시 (크기는 실제 비율이 아님)
     // behind: 넓은 대상은 건물 뒤 배경으로, overlap: 건물 위로 걸치는 비율, approx: 대략적인 값
     const LANDMARKS = [
-      { m: 1.7, name: '사람', emoji: '🧍', vb: [20, 50], svg:
+      { m: 1.7, name: '사람', desc: '성인 평균 키는 약 1.7m예요. 아파트 한 층(약 3m)의 절반 남짓이에요.', emoji: '🧍', vb: [20, 50], svg:
         '<circle cx="10" cy="6" r="5" fill="#fff3d6"/>' +
         '<path d="M4 14 Q10 11 16 14 L15 32 L13 32 L12.5 50 L8.5 50 L7 32 L5 32Z" fill="#fff3d6"/>' },
-      { m: 5.5, name: '기린', emoji: '🦒', vb: [64, 100], svg:
+      { m: 5.5, name: '기린', desc: '지구에서 키가 가장 큰 동물이에요. 다 자란 수컷은 5.5m가 넘기도 해요.', emoji: '🦒', vb: [64, 100], svg:
         '<g fill="#f2b84b"><rect x="12" y="66" width="5" height="34" rx="2"/><rect x="20" y="66" width="5" height="34" rx="2"/>' +
         '<rect x="36" y="66" width="5" height="34" rx="2"/><rect x="44" y="66" width="5" height="34" rx="2"/>' +
         '<ellipse cx="30" cy="62" rx="22" ry="11"/><path d="M40 58 L46 10 L54 10 L52 60Z"/><ellipse cx="54" cy="10" rx="9" ry="5"/></g>' +
         '<g fill="#a0612b"><circle cx="22" cy="60" r="3"/><circle cx="32" cy="66" r="2.5"/><circle cx="38" cy="57" r="2.5"/>' +
         '<circle cx="48" cy="40" r="2"/><circle cx="50" cy="25" r="2"/><rect x="50" y="1" width="2" height="6"/><rect x="55" y="1" width="2" height="6"/></g>' +
         '<circle cx="58" cy="9" r="1.2" fill="#2d1f45"/>' },
-      { m: 10, name: '전봇대', emoji: '⚡', approx: true, vb: [20, 100], svg:
+      { m: 10, name: '전봇대', desc: '길가의 전봇대는 보통 10~16m 높이예요. 꼭대기에 전선을 거는 팔이 달려 있어요.', emoji: '⚡', approx: true, vb: [20, 100], svg:
         '<rect x="8.8" y="2" width="2.4" height="98" fill="#9aa0aa"/><rect x="2" y="8" width="16" height="2" fill="#9aa0aa"/>' +
         '<rect x="4" y="15" width="12" height="1.6" fill="#9aa0aa"/>' +
         '<g fill="#e8f4ff"><circle cx="3" cy="7" r="1.2"/><circle cx="17" cy="7" r="1.2"/><circle cx="5" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></g>' },
-      { m: 13, name: '브라키오사우루스', emoji: '🦕', vb: [90, 100], svg:
+      { m: 13, name: '브라키오사우루스', desc: '약 1억 5천만 년 전 쥐라기에 살았던 초식 공룡이에요. 긴 목으로 높은 나뭇잎을 뜯어 먹었어요.', emoji: '🦕', vb: [90, 100], svg:
         '<g fill="#5fae6e"><ellipse cx="38" cy="68" rx="28" ry="14"/><path d="M2 74 Q14 64 22 68 L22 76 Q10 78 2 74Z"/>' +
         '<rect x="20" y="72" width="7" height="28" rx="3"/><rect x="30" y="74" width="7" height="26" rx="3"/>' +
         '<rect x="48" y="72" width="7" height="28" rx="3"/><rect x="56" y="70" width="7" height="30" rx="3"/>' +
         '<path d="M52 60 Q62 30 70 10 L80 12 Q72 36 64 66Z"/><ellipse cx="79" cy="10" rx="9" ry="6"/></g>' +
         '<circle cx="83" cy="8" r="1.3" fill="#1d3b2a"/>' },
-      { m: 20, name: '큰 소나무', emoji: '🌲', approx: true, vb: [50, 100], svg:
+      { m: 20, name: '큰 소나무', desc: '우리나라 산에서 흔히 보는 소나무는 다 자라면 보통 20m 안팎까지 커요.', emoji: '🌲', approx: true, vb: [50, 100], svg:
         '<path d="M22 100 L28 100 L29 60 Q30 40 26 18 L24 18 Q27 40 24 60Z" fill="#7a4e2d"/>' +
         '<g fill="#2f7d4f"><ellipse cx="25" cy="18" rx="14" ry="8"/><ellipse cx="16" cy="34" rx="15" ry="7"/><ellipse cx="34" cy="46" rx="15" ry="7"/></g>' },
-      { m: 30, name: '등대', emoji: '🗼', approx: true, vb: [36, 100], svg:
+      { m: 30, name: '등대', desc: '밤바다의 배에게 길을 알려 주는 탑이에요. 높이는 제각각인데, 큰 등대는 30m가 넘어요.', emoji: '🗼', approx: true, vb: [36, 100], svg:
         '<path d="M10 22 L26 22 L32 100 L4 100Z" fill="#f4f1de"/>' +
         '<g fill="#ed553b"><path d="M9.2 32 L26.8 32 L27.7 44 L8.3 44Z"/><path d="M7.4 56 L28.6 56 L29.5 68 L6.5 68Z"/>' +
         '<path d="M5.5 80 L30.5 80 L31.4 92 L4.6 92Z"/><path d="M9 9 L18 1 L27 9Z"/></g>' +
         '<rect x="7" y="19" width="22" height="3" fill="#2d1f45"/><rect x="11" y="9" width="14" height="10" fill="#ffe66d"/>' +
         '<path d="M25 11 L36 7 L36 19 L25 16Z" fill="#ffe66d" opacity=".5"/>' },
-      { m: 46, name: '자유의 여신상 동상', emoji: '🗽', vb: [40, 100], svg:
+      { m: 46, name: '자유의 여신상 동상', desc: '1886년 프랑스가 미국에 선물한 동상이에요. 동상만 46m이고, 받침대까지 포함하면 약 93m예요.', emoji: '🗽', vb: [40, 100], svg:
         '<g fill="#6fb3a0"><path d="M12 100 L14 40 Q15 28 20 26 Q25 28 26 40 L28 100Z"/><circle cx="20" cy="20" r="4.5"/>' +
         '<path d="M14 17 L12 12 L16 15 L18 10 L20 14 L22 10 L24 15 L28 12 L26 17Z"/><path d="M24 30 L27 8 L30 8 L28 32Z"/>' +
         '<path d="M14 36 L8 46 L12 48 L16 40Z"/><path d="M26.5 8 L30.5 8 L29.5 5 L27.5 5Z"/></g>' +
         '<path d="M28.5 5 Q26.5 2.5 28.5 0 Q30.5 2.5 28.5 5Z" fill="#ffd54a"/>' },
-      { m: 60, name: '타워크레인', emoji: '🏗️', approx: true, vb: [76, 100], overlap: .6, svg:
+      { m: 60, name: '타워크레인', desc: '고층 건물을 지을 때 쓰는 크레인이에요. 건물이 올라가면 기둥을 이어 붙여 함께 높아져요.', emoji: '🏗️', approx: true, vb: [76, 100], overlap: .6, svg:
         '<g fill="none" stroke="#f6c445" stroke-width="1.6"><rect x="50" y="14" width="6" height="86"/>' +
         '<path d="M50 14 L56 24 L50 34 L56 44 L50 54 L56 64 L50 74 L56 84 L50 94"/>' +
         '<path d="M2 10 L72 10 M2 14 L72 14 M2 14 L6 10 L10 14 L14 10 L18 14 L22 10 L26 14 L30 10 L34 14 L38 10 L42 14 L46 10 L50 14"/>' +
         '<path d="M53 0 L50 10 M53 0 L56 10 M53 0 L4 10 M53 0 L72 10" stroke-width="1"/></g>' +
         '<rect x="62" y="14" width="10" height="7" fill="#56638f"/><rect x="44" y="14" width="6" height="6" fill="#56638f"/>' +
         '<path d="M14 14 L14 46" stroke="#2d1f45" stroke-width=".8"/><path d="M12 46 L16 46 L14 50Z" fill="#2d1f45"/>' },
-      { m: 96, name: '빅벤 시계탑', emoji: '🕰️', vb: [24, 100], svg:
+      { m: 96, name: '빅벤 시계탑', desc: '영국 런던 국회의사당의 시계탑으로, 정식 이름은 엘리자베스 타워예요. 1859년에 완공됐어요.', emoji: '🕰️', vb: [24, 100], svg:
         '<rect x="5" y="30" width="14" height="70" fill="#d9b779"/><rect x="4" y="18" width="16" height="16" fill="#c9a35f"/>' +
         '<circle cx="12" cy="26" r="5" fill="#fff8e1"/><path d="M12 26 L12 22.5 M12 26 L14.5 26" stroke="#2d1f45" stroke-width=".8"/>' +
         '<path d="M4 18 L12 2 L20 18Z" fill="#4b5d6b"/><path d="M9 34 V100 M15 34 V100" stroke="#b8935a" stroke-width=".6"/>' },
-      { m: 116, name: '가장 높은 나무 세쿼이아', emoji: '🌳', vb: [30, 100], svg:
+      { m: 116, name: '가장 높은 나무 세쿼이아', desc: '미국 캘리포니아의 레드우드 나무 ‘하이페리온’이에요. 2006년에 발견된, 세계에서 가장 키 큰 나무예요.', emoji: '🌳', vb: [30, 100], svg:
         '<rect x="13" y="30" width="4" height="70" fill="#8b4a2b"/>' +
         '<path d="M15 0 L22 20 L19 20 L25 40 L21 40 L26 62 L4 62 L9 40 L5 40 L11 20 L8 20Z" fill="#2f6b45"/>' },
-      { m: 139, name: '대피라미드', emoji: '🔺', vb: [160, 100], behind: true, svg:
+      { m: 139, name: '대피라미드', desc: '약 4,500년 전에 지은 이집트 쿠푸 왕의 무덤이에요. 처음엔 약 146m였지만 꼭대기가 깎여 지금은 약 139m예요.', emoji: '🔺', vb: [160, 100], behind: true, svg:
         '<path d="M0 100 L80 0 L160 100Z" fill="#e2b96f"/><path d="M80 0 L160 100 L80 100Z" fill="#c4954f"/>' +
         '<g stroke="#a8783a" stroke-width=".6" opacity=".5"><path d="M16 80 H144 M32 60 H128 M48 40 H112 M64 20 H96"/></g>' },
-      { m: 150, name: '드론 비행 제한 높이', emoji: '🛸', fly: true, vb: [60, 30], svg:
+      { m: 150, name: '드론 비행 제한 높이', desc: '우리나라에서는 허가 없이 드론을 150m 이상 높이 띄울 수 없어요.', emoji: '🛸', fly: true, vb: [60, 30], svg:
         '<rect x="22" y="12" width="16" height="7" rx="3" fill="#e8f4ff"/><path d="M10 10 L50 22 M50 10 L10 22" stroke="#e8f4ff" stroke-width="2"/>' +
         '<g fill="#fff" opacity=".85"><ellipse cx="10" cy="8" rx="9" ry="2"/><ellipse cx="50" cy="8" rx="9" ry="2"/>' +
         '<ellipse cx="10" cy="24" rx="9" ry="2"/><ellipse cx="50" cy="24" rx="9" ry="2"/></g><circle cx="30" cy="20" r="2" fill="#ff4d4d"/>' },
-      { m: 236, name: 'N서울타워', emoji: '📡', vb: [30, 100], svg:
+      { m: 236, name: 'N서울타워', desc: '남산 꼭대기에 있는 서울의 상징 타워예요. 산 높이까지 더하면 해발 약 480m예요.', emoji: '📡', vb: [30, 100], svg:
         '<path d="M13 100 L14 40 L16 40 L17 100Z" fill="#e8e8ee"/><rect x="9" y="30" width="12" height="10" rx="3" fill="#f4f1de"/>' +
         '<rect x="10" y="33" width="10" height="2" fill="#57c4c9"/><rect x="14.3" y="2" width="1.4" height="28" fill="#e8e8ee"/>' +
         '<path d="M11 100 L13 92 L17 92 L19 100Z" fill="#cfcfdc"/>' },
-      { m: 249, name: '63빌딩', emoji: '🏢', vb: [30, 100], svg:
+      { m: 249, name: '63빌딩', desc: '1985년 여의도에 세워진 금빛 빌딩이에요. 한때 아시아에서 가장 높은 건물이었어요.', emoji: '🏢', vb: [30, 100], svg:
         '<defs><linearGradient id="g63" x1="0" x2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#c9902f"/></linearGradient></defs>' +
         '<path d="M4 100 L4 10 Q15 0 26 4 L26 100Z" fill="url(#g63)"/>' +
         '<path d="M4 25 H26 M4 45 H26 M4 65 H26 M4 85 H26" stroke="#b07a22" stroke-width=".5" opacity=".6"/>' },
-      { m: 300, name: '동네 뒷산', emoji: '⛰️', approx: true, vb: [220, 100], behind: true, svg:
+      { m: 300, name: '동네 뒷산', desc: '서울 남산은 약 270m, 인왕산은 약 340m예요. 동네 뒷산 하나쯤 되는 높이예요.', emoji: '⛰️', approx: true, vb: [220, 100], behind: true, svg:
         '<path d="M0 100 C30 60 60 40 90 20 C105 8 118 0 128 4 C150 14 175 50 220 100Z" fill="#4f8f60"/>' +
         '<path d="M0 100 C40 72 70 62 100 70 C130 78 160 70 220 100Z" fill="#7bbf7f"/>' },
-      { m: 330, name: '에펠탑', emoji: '🇫🇷', vb: [60, 100], svg:
+      { m: 330, name: '에펠탑', desc: '1889년 파리 만국박람회 때 세운 철탑이에요. 안테나까지 포함한 지금 높이는 약 330m예요.', emoji: '🇫🇷', vb: [60, 100], svg:
         '<path d="M30 0 L31 12 L36 40 L44 62 L56 100 L44 100 Q30 76 16 100 L4 100 L16 62 L24 40 L29 12Z" fill="#8a6f55"/>' +
         '<rect x="15" y="60" width="30" height="3" fill="#6d5641"/><rect x="23" y="38" width="14" height="2.5" fill="#6d5641"/>' },
-      { m: 500, name: '독수리가 활공하는 높이', emoji: '🦅', approx: true, fly: true, vb: [80, 40], svg:
+      { m: 500, name: '독수리가 활공하는 높이', desc: '독수리는 따뜻한 상승기류를 타고 날갯짓 없이 빙빙 돌며 올라가요. 보통 수백 m 높이에서 먹이를 찾아요.', emoji: '🦅', approx: true, fly: true, vb: [80, 40], svg:
         '<path d="M40 22 Q30 10 2 8 Q18 16 24 22 Q14 24 10 30 Q26 26 36 26 L38 34 L42 34 L44 26 Q54 26 70 30 Q66 24 56 22 Q62 16 78 8 Q50 10 40 22Z" fill="#5a3b24"/>' +
         '<circle cx="40" cy="20" r="3" fill="#fff"/><path d="M40 21 L43 23 L40 23Z" fill="#f6c445"/>' },
-      { m: 555, name: '롯데월드타워', emoji: '🏙️', vb: [24, 100], svg:
+      { m: 555, name: '롯데월드타워', desc: '2017년 문을 연 123층 건물로, 우리나라에서 가장 높은 빌딩이에요.', emoji: '🏙️', vb: [24, 100], svg:
         '<defs><linearGradient id="glt" x1="0" x2="1"><stop offset="0" stop-color="#eef5fb"/><stop offset="1" stop-color="#8fa9c4"/></linearGradient></defs>' +
         '<path d="M2 100 L7 6 Q12 -2 17 6 L22 100Z" fill="url(#glt)"/><path d="M12 2 V100" stroke="#fff" stroke-width=".6" opacity=".7"/>' },
-      { m: 828, name: '부르즈 할리파', emoji: '🌆', vb: [30, 100], svg:
+      { m: 828, name: '부르즈 할리파', desc: '아랍에미리트 두바이에 있는 163층 건물로, 2010년 완공된 세계에서 가장 높은 건물이에요.', emoji: '🌆', vb: [30, 100], svg:
         '<defs><linearGradient id="gbk" x1="0" x2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="1" stop-color="#8b9bb0"/></linearGradient></defs>' +
         '<path d="M15 0 L16 18 L17 30 L19 30 L19 45 L22 45 L22 62 L25 62 L25 80 L28 80 L28 100 L2 100 L2 84 L5 84 L5 66 L8 66 L8 48 L11 48 L11 32 L13 32 L14 18Z" fill="url(#gbk)"/>' },
-      { m: 1000, name: '뭉게구름', emoji: '☁️', approx: true, fly: true, vb: [100, 50], svg:
+      { m: 1000, name: '뭉게구름', desc: '맑은 날 보이는 솜사탕 같은 구름이에요. 구름 아랫면은 보통 수백 m에서 2km 사이에 떠 있어요.', emoji: '☁️', approx: true, fly: true, vb: [100, 50], svg:
         '<g fill="#fff"><circle cx="30" cy="30" r="16"/><circle cx="50" cy="22" r="20"/><circle cx="72" cy="30" r="15"/><rect x="15" y="30" width="72" height="16" rx="8"/></g>' },
-      { m: 1947, name: '한라산', emoji: '🌋', vb: [300, 100], behind: true, svg:
+      { m: 1947, name: '한라산', desc: '제주도에 있는 남한에서 가장 높은 산이에요. 꼭대기에 백록담이라는 호수가 있어요.', emoji: '🌋', vb: [300, 100], behind: true, svg:
         '<path d="M0 100 C60 70 100 20 130 6 L140 10 L160 10 L170 6 C200 20 240 70 300 100Z" fill="#3f7d5a"/>' +
         '<path d="M0 100 C70 80 230 80 300 100Z" fill="#6fae74"/><ellipse cx="150" cy="9" rx="10" ry="2" fill="#57c4c9"/>' },
-      { m: 7000, name: '히말라야를 넘는 줄기러기', emoji: '🪿', approx: true, fly: true, vb: [80, 40], svg:
+      { m: 7000, name: '히말라야를 넘는 줄기러기', desc: '히말라야산맥을 넘어 이동하는 새예요. 산소가 아주 희박한 7,000m 안팎에서도 날 수 있어요.', emoji: '🪿', approx: true, fly: true, vb: [80, 40], svg:
         '<g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M34 8 L40 12 L46 8"/><path d="M22 16 L28 20 L34 16"/>' +
         '<path d="M46 16 L52 20 L58 16"/><path d="M10 24 L16 28 L22 24"/><path d="M58 24 L64 28 L70 24"/></g>' },
-      { m: 8849, name: '에베레스트', emoji: '🏔️', vb: [200, 100], behind: true, svg:
+      { m: 8849, name: '에베레스트', desc: '세계에서 가장 높은 산이에요. 2020년 네팔과 중국이 함께 다시 재서 8,848.86m로 발표했어요.', emoji: '🏔️', vb: [200, 100], behind: true, svg:
         '<path d="M0 100 L40 50 L60 62 L95 0 L120 30 L135 22 L200 100Z" fill="#6d7fa8"/>' +
         '<path d="M95 0 L82 24 L90 20 L96 28 L104 18 L110 22Z" fill="#fff"/><path d="M135 22 L128 32 L136 30 L142 34Z" fill="#fff"/>' },
-      { m: 10000, name: '여객기 순항 고도', emoji: '✈️', approx: true, fly: true, vb: [100, 40], svg:
+      { m: 10000, name: '여객기 순항 고도', desc: '큰 여객기는 공기 저항이 적은 약 10~12km 높이에서 날아요.', emoji: '✈️', approx: true, fly: true, vb: [100, 40], svg:
         '<path d="M6 20 Q4 16 12 16 L84 16 Q96 18 96 20 Q96 22 84 24 L12 24 Q4 24 6 20Z" fill="#f4f6fb"/>' +
         '<path d="M40 17 L58 2 L64 2 L54 17Z M40 23 L58 38 L64 38 L54 23Z" fill="#dfe5ef"/><path d="M8 17 L4 6 L10 6 L18 17Z" fill="#ff4d6d"/>' +
         '<g fill="#57c4c9"><circle cx="70" cy="19" r="1.2"/><circle cx="64" cy="19" r="1.2"/><circle cx="58" cy="19" r="1.2"/><circle cx="52" cy="19" r="1.2"/></g>' },
-      { m: 11300, name: '루펠독수리 최고 비행 기록', emoji: '🦅', fly: true, vb: [80, 40], svg:
+      { m: 11300, name: '루펠독수리 최고 비행 기록', desc: '1973년 코트디부아르 상공 11,300m에서 여객기와 부딪힌 기록이 있어요. 새가 날았던 가장 높은 기록이에요.', emoji: '🦅', fly: true, vb: [80, 40], svg:
         '<path d="M40 22 Q30 10 2 8 Q18 16 24 22 Q14 24 10 30 Q26 26 36 26 L38 34 L42 34 L44 26 Q54 26 70 30 Q66 24 56 22 Q62 16 78 8 Q50 10 40 22Z" fill="#3b2f2a"/>' +
         '<circle cx="40" cy="20" r="3.2" fill="#f1e6d6"/><path d="M40 21 L43 23 L40 23Z" fill="#9a8a78"/>' },
     ];
@@ -532,6 +556,31 @@
       line.style.width = `${building.offsetWidth + 18 / scale}px`;
       line.style.borderTopWidth = `${2 / scale}px`;
     }
+
+    // 비교 대상에 마우스를 올리거나 탭하면 설명 말풍선을 보여 준다
+    const tip = document.getElementById('tip');
+    function showTip(x, y) {
+      const l = curLandmark;
+      if (!l) return;
+      tip.innerHTML = `<strong>${l.emoji} ${l.name} · ${fmtM(l)}</strong>${l.desc}`;
+      tip.classList.add('show');
+      const r = tip.getBoundingClientRect();
+      let left = x + 14, top = y + 14;
+      if (left + r.width > innerWidth - 8) left = x - r.width - 14;
+      if (top + r.height > innerHeight - 8) top = y - r.height - 14;
+      tip.style.left = `${Math.max(8, left)}px`;
+      tip.style.top = `${Math.max(8, top)}px`;
+    }
+    function hideTip() { tip.classList.remove('show'); }
+    compareEl.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showTip(e.clientX, e.clientY); });
+    compareEl.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+    compareEl.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') showTip(e.clientX, e.clientY); });
+    document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && !compareEl.contains(e.target)) hideTip(); });
+    compareEl.addEventListener('focus', () => {
+      const r = compareEl.getBoundingClientRect();
+      showTip(r.left + r.width / 2, Math.max(r.top, 0) + 20);
+    });
+    compareEl.addEventListener('blur', hideTip);
 
     // 지금 높이를 넘어선 가장 큰 대상을 건물 옆(또는 뒤, 하늘)에 표시한다
     function updateCompare(floors) {
@@ -556,6 +605,8 @@
           if (l.behind) compareEl.style.left = `${building.offsetWidth / 2}px`;
         }
         shownIdx = idx;
+        compareEl.setAttribute('aria-label', `${l.name} ${fmtM(l)}. ${l.desc}`);
+        hideTip();
       }
       const cur = LANDMARKS[idx];
       if (changed) {
