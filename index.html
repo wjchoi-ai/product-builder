@@ -167,7 +167,7 @@
       align-items: flex-end;
       gap: 16px;
       transform-origin: bottom center;
-      transition: transform .4s ease;
+      /* 축소 비율에는 transition을 걸지 않는다: 층이 많을 때 거대한 건물을 매 프레임 다시 그려 매우 느려진다 */
     }
     .compare { flex-shrink: 0; position: relative; z-index: -1; }
     .compare:empty { display: none; }
@@ -229,7 +229,6 @@
       display: none;
       align-items: flex-end;
       gap: 6px;
-      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .28));
     }
     .building.has-floors { display: flex; }
     .tw {
@@ -269,26 +268,21 @@
     }
     @keyframes blink { 50% { opacity: .25; } }
 
-    /* 층: 푸른 유리 커튼월 + 불 켜진 창 */
+    /* 층: 푸른 유리 커튼월 + 불 켜진 창
+       층이 수천 개까지 쌓이므로 창문을 요소로 만들지 않고 배경 그림 한 장(--panes)으로 그린다 */
     .lfloor {
       height: 42px;
       padding: 5px 5px 6px;
-      display: grid;
-      grid-template-columns: repeat(var(--cols), 1fr);
-      gap: 3px;
-      background: linear-gradient(90deg, #b9def5, #6aa3d1 30%, #3d73a8 70%, #24486f);
-      box-shadow: inset 0 -2px 0 rgba(235, 245, 255, .8),
-                  inset 6px 0 10px rgba(255, 255, 255, .25),
-                  inset -6px 0 10px rgba(0, 20, 50, .3);
-      animation: drop .45s cubic-bezier(.3, 1.4, .5, 1) both;
+      --glass: linear-gradient(90deg, #b9def5, #6aa3d1 30%, #3d73a8 70%, #24486f);
+      background:
+        var(--panes) content-box no-repeat,
+        linear-gradient(rgba(235, 245, 255, .8), rgba(235, 245, 255, .8)) bottom / 100% 2px no-repeat,
+        var(--glass);
     }
-    .pane { border-radius: 1px; background: rgba(15, 40, 75, .5); }
-    .pane.lit {
-      background: linear-gradient(#fffbe8, #ffe8a3);
-      box-shadow: 0 0 6px rgba(255, 236, 170, .85);
-    }
-    .lfloor.lobby { background: linear-gradient(90deg, #ffe9b8, #f0c26b 50%, #b98a3c); }
-    .lfloor.lobby .pane { background: rgba(255, 250, 230, .75); }
+    .lfloor.new { animation: drop .45s cubic-bezier(.3, 1.4, .5, 1) both; }
+    .lfloor.lobby { --glass: linear-gradient(90deg, #ffe9b8, #f0c26b 50%, #b98a3c); }
+    /* 오래된 아래층들을 합친 블록: 미리 그린 층 그림을 세로로 반복한다 */
+    .lstack { flex: none; background-repeat: repeat-y; background-position: bottom; }
 
     .flabel {
       position: absolute;
@@ -378,8 +372,10 @@
     addEventListener('resize', resize);
     resize();
 
+    const MAX_PARTICLES = 400;   // 빠르게 연타해도 꽃가루가 끝없이 쌓이지 않게 한다
     function burst(x, y) {
-      for (let i = 0; i < 120; i++) {
+      if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+      for (let i = 0; i < 80; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 4 + Math.random() * 9;
         particles.push({
@@ -406,14 +402,14 @@
         p.y += p.vy;
         p.rot += p.vr;
         p.life -= 0.008;
-        ctx.save();
+        const d = devicePixelRatio, c = Math.cos(p.rot) * d, s = Math.sin(p.rot) * d;
+        ctx.setTransform(c, s, -s, c, p.x * d, p.y * d);
         ctx.globalAlpha = Math.max(p.life, 0);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
         ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
-        ctx.restore();
       }
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      ctx.globalAlpha = 1;
       if (particles.length) requestAnimationFrame(tick);
       else running = false;
     }
@@ -657,15 +653,72 @@
       const el = towers[key];
       const n = ++counts[key];
       const floor = document.createElement('div');
-      floor.className = 'lfloor' + (n === 1 ? ' lobby' : '');
-      const cols = key === 'main' ? 5 : 4;
-      for (let i = 0; i < cols; i++) {
-        const p = document.createElement('div');
-        p.className = 'pane' + (Math.random() < 0.45 ? ' lit' : '');
-        floor.appendChild(p);
-      }
+      floor.className = 'lfloor new' + (n === 1 ? ' lobby' : '');
+      floor.style.setProperty('--panes', panesGradient(key === 'main' ? 5 : 4, n === 1));
+      // 떨어지는 애니메이션이 끝나면 클래스를 떼서 이후에는 정지된 그림으로 남긴다
+      floor.addEventListener('animationend', () => floor.classList.remove('new'), { once: true });
       el.insertBefore(floor, el.lastElementChild);   // 크라운 바로 아래에 쌓는다
       return floor;
+    }
+
+    // 창문 줄: 칸 사이 3px 틈을 두고, 칸마다 불이 켜졌는지 무작위로 정한다
+    function panesGradient(cols, lobby) {
+      const w = `((100% - ${(cols - 1) * 3}px) / ${cols})`;
+      const stops = [];
+      for (let i = 0; i < cols; i++) {
+        const color = lobby ? 'rgba(255, 250, 230, .75)'
+          : Math.random() < 0.45 ? '#ffefb8' : 'rgba(15, 40, 75, .5)';
+        const a = `calc(${w} * ${i} + ${i * 3}px)`, b = `calc(${w} * ${i + 1} + ${i * 3}px)`;
+        if (i) stops.push(`transparent ${a}`);
+        stops.push(`${color} ${a}`, `${color} ${b}`, `transparent ${b}`);
+      }
+      return `linear-gradient(90deg, ${stops.join(', ')})`;
+    }
+
+    // 층이 수천 개가 되면 요소가 너무 많아 느려지므로, 최근 층만 요소로 두고
+    // 오래된 아래층은 한 블록(.lstack)으로 합친다. 이때 건물은 층 하나가 몇 px밖에 안 될 만큼 줄어 있다.
+    const TILE_FLOORS = 20, KEEP_REAL = 100, MERGE_AT = 200;
+    const stacks = {};
+
+    // 층 TILE_FLOORS개를 캔버스에 미리 그려 반복용 그림으로 만든다
+    function floorTile(cols, w) {
+      const d = devicePixelRatio || 1, h = TILE_FLOORS * 42;
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * d); c.height = Math.round(h * d);
+      const g = c.getContext('2d');
+      g.scale(d, d);
+      const glass = g.createLinearGradient(0, 0, w, 0);
+      [[0, '#b9def5'], [.3, '#6aa3d1'], [.7, '#3d73a8'], [1, '#24486f']].forEach(([o, col]) => glass.addColorStop(o, col));
+      const pw = (w - 10 - (cols - 1) * 3) / cols;
+      for (let f = 0; f < TILE_FLOORS; f++) {
+        const y = f * 42;
+        g.fillStyle = glass; g.fillRect(0, y, w, 42);
+        g.fillStyle = 'rgba(235, 245, 255, .8)'; g.fillRect(0, y + 40, w, 2);
+        for (let i = 0; i < cols; i++) {
+          g.fillStyle = Math.random() < 0.45 ? '#ffefb8' : 'rgba(15, 40, 75, .5)';
+          g.fillRect(5 + i * (pw + 3), y + 5, pw, 31);
+        }
+      }
+      return c.toDataURL();
+    }
+
+    function mergeOldFloors(key) {
+      const el = towers[key];
+      let st = stacks[key];
+      const real = counts[key] - 1 - (st ? st.floors : 0);   // 로비를 뺀, 요소로 남아 있는 층 수
+      if (real <= MERGE_AT) return;
+      if (!st) {
+        const div = document.createElement('div');
+        div.className = 'lstack';
+        div.style.backgroundImage = `url(${floorTile(key === 'main' ? 5 : 4, el.clientWidth)})`;
+        div.style.backgroundSize = `100% ${TILE_FLOORS * 42}px`;
+        el.insertBefore(div, el.children[1]);   // 로비 바로 위
+        st = stacks[key] = { el: div, floors: 0 };
+      }
+      const k = real - KEEP_REAL;
+      for (let i = 0; i < k; i++) st.el.nextElementSibling.remove();
+      st.floors += k;
+      st.el.style.height = `${st.floors * 42}px`;
     }
 
     function addFloor(n) {
@@ -673,6 +726,7 @@
       const sideTarget = Math.round(n * SIDE_RATIO);
       while (counts.a < sideTarget) addTowerFloor('a');
       while (counts.b < sideTarget) addTowerFloor('b');
+      for (const key in towers) mergeOldFloors(key);
       if (n === 1 || n % 5 === 0) {
         const label = document.createElement('div');
         label.className = 'flabel';
