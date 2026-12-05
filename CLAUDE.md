@@ -13,6 +13,7 @@
 - 화면 변경 후에는 헤드리스 브라우저(Playwright)로 스크린샷을 찍어 확인합니다.
   - 로컬 서버: `python3 -m http.server 8000`
   - Playwright는 코드스페이스를 새로 만들면 다시 설치해야 합니다 (`pip install playwright && playwright install --with-deps chromium`).
+- Claude Code 상태줄에 모델·컨텍스트·5시간/주간 사용 한도·세션 비용이 보입니다. 저장소의 `.claude/statusline.sh`를 `.claude/settings.json`의 `statusLine`으로 등록해 두어서, 코드스페이스를 새로 만들어도 자동으로 적용됩니다(`jq` 필요).
 - 코드스페이스의 기본 GitHub 토큰으로는 저장소 설정(Pages 등)을 바꿀 수 없습니다. 이런 작업은 사용자에게 웹에서 해 달라고 안내합니다.
 
 ## 현재 구현된 기능 (2026-12-05 기준)
