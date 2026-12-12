@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>동물 친구와 영어 대화</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    [hidden] { display: none !important; }
+
+    body {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      color: #2d1f45;
+      background: linear-gradient(120deg, #ff3cac, #784ba0, #2b86c5, #00d4c8, #ff3cac);
+      background-size: 400% 400%;
+      animation: bg 14s ease infinite;
+    }
+    @keyframes bg {
+      0%, 100% { background-position: 0% 50%; }
+      50%      { background-position: 100% 50%; }
+    }
+    button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+    /* 위쪽 막대: 돌아가기, 제목, 한글 뜻 켜고 끄기 */
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      color: #fff;
+    }
+    .top h1 { flex: 1; text-align: center; font-size: 20px; font-weight: 800; text-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
+    .pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .18);
+      border: 1px solid rgba(255, 255, 255, .4);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .pill:hover { background: rgba(255, 255, 255, .3); }
+    .pill[aria-pressed="false"] { opacity: .7; }
+
+    /* 친구 고르기 화면 */
+    .pick {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+      padding: 10px 20px 40px;
+      color: #fff;
+    }
+    .pick h2 { font-size: clamp(26px, 5vw, 40px); font-weight: 900; text-align: center; text-shadow: 0 4px 20px rgba(0, 0, 0, .2); }
+    .pick h2 small { display: block; font-size: .5em; font-weight: 700; opacity: .9; margin-top: 4px; }
+    .friends { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
+    .friend {
+      position: relative;
+      width: 230px;
+      padding: 18px 18px 22px;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, .9);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .2);
+      color: #2d1f45;
+      text-align: center;
+      transition: transform .18s ease;
+      animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) both;
+    }
+    .friend:nth-child(2) { animation-delay: .08s; }
+    .friend:hover { transform: translateY(-6px) scale(1.03); }
+    .friend svg { display: block; width: 150px; height: 165px; margin: 0 auto 8px; }
+    .friend b { display: block; font-size: 28px; font-weight: 900; }
+    .friend span { font-size: 15px; font-weight: 600; color: #6b5a85; }
+    .friend .badge { position: absolute; top: 10px; right: 12px; font-size: 30px; }
+    @keyframes pop { from { opacity: 0; transform: translateY(20px) scale(.92); } }
+
+    /* 대화 화면: 왼쪽 무대, 오른쪽 답 고르기 */
+    .chat {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr minmax(300px, 400px);
+      gap: 16px;
+      padding: 0 16px 16px;
+    }
+    .scene {
+      position: relative;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 20px 0;
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .2);
+      background: linear-gradient(#9fdcff, #d9f3ff 62%, #7ccf6a 62%, #5fb554);
+    }
+    .scene.forest { background: linear-gradient(#bfe8c8, #e8f7df 62%, #8fca6a 62%, #6aa94c); }
+    .scene .sun {
+      position: absolute; top: 18px; right: 24px;
+      width: 54px; height: 54px; border-radius: 50%;
+      background: #ffe66d; box-shadow: 0 0 40px 10px rgba(255, 230, 109, .7);
+    }
+    .scene .trunk {
+      position: absolute; left: 6%; bottom: 38%;
+      width: 60px; height: 70%;
+      border-radius: 14px 14px 0 0;
+      background: linear-gradient(90deg, #7a4e2d, #a06a3d 50%, #7a4e2d);
+    }
+    .scene .trunk::before {
+      content: ""; position: absolute; left: -70px; top: -60px;
+      width: 200px; height: 140px; border-radius: 50%;
+      background: #4f9a55; box-shadow: 60px 30px 0 -10px #5fb05f;
+    }
+    .scene:not(.forest) .trunk, .scene.forest .sun { display: none; }
+
+    /* 말풍선 */
+    .bubble {
+      position: relative;
+      z-index: 2;
+      max-width: min(560px, 100%);
+      padding: 16px 52px 16px 22px;
+      border-radius: 24px;
+      background: #fff;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .15);
+      animation: pop .35s cubic-bezier(.2, 1.4, .4, 1) both;
+    }
+    .bubble::after {
+      content: ""; position: absolute; left: 50%; bottom: -14px;
+      border: 14px solid transparent; border-bottom: 0; border-top-color: #fff;
+      translate: -50% 0;
+    }
+    .bubble .en { font-size: clamp(22px, 2.8vw, 30px); font-weight: 800; line-height: 1.3; }
+    .bubble .ko { margin-top: 6px; font-size: 16px; font-weight: 600; color: #7a6a92; }
+    .say-again {
+      position: absolute; top: 10px; right: 10px;
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #f1ecfa; font-size: 18px;
+    }
+    .say-again:hover { background: #e4dcf5; }
+    .say-again:disabled { opacity: .4; cursor: default; }
+    body.no-ko .ko { display: none; }
+
+    /* 캐릭터 */
+    .actor {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 4%;
+      padding-top: 18px;
+    }
+    .actor .char { height: 100%; max-height: 420px; aspect-ratio: 200 / 220; }
+    .char svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .actor .char { animation: bob 3s ease-in-out infinite; transform-origin: bottom center; }
+    .actor .char.hop { animation: hop .6s ease; }
+    @keyframes bob { 50% { transform: translateY(-6px); } }
+    @keyframes hop { 30% { transform: translateY(-40px) scale(1.04); } 60% { transform: none; } 75% { transform: translateY(-12px); } }
+    .prop { align-self: flex-end; margin-bottom: 4%; animation: pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .prop svg { display: block; height: clamp(60px, 12vh, 110px); width: auto; }
+    .prop:empty { display: none; }
+
+    /* 캐릭터 SVG 움직임: 눈 깜빡임, 말할 때 입, 꼬리 */
+    .eye { transform-box: fill-box; transform-origin: center; animation: blink 4.2s infinite; }
+    @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+    .mouth { transform-box: fill-box; transform-origin: center top; transform: scaleY(.35); transition: transform .1s; }
+    .talking .mouth { animation: talk .24s ease-in-out infinite alternate; }
+    @keyframes talk { from { transform: scaleY(.35); } to { transform: scaleY(1.2); } }
+    .tail { transform-box: fill-box; }
+    .dog .tail { transform-origin: left bottom; animation: wag .5s ease-in-out infinite alternate; }
+    .squirrel .tail { transform-origin: left bottom; animation: swish 2.4s ease-in-out infinite alternate; }
+    @keyframes wag { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
+    @keyframes swish { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+
+    /* 오른쪽: 답 고르기 */
+    .panel {
+      min-height: 0;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, .2);
+      border: 1px solid rgba(255, 255, 255, .45);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .15);
+    }
+    .dots { display: flex; justify-content: center; gap: 8px; }
+    .dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, .45); }
+    .dots i.on { background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+    .hint { color: #fff; font-size: 15px; font-weight: 700; text-align: center; }
+    .me {
+      align-self: flex-end;
+      max-width: 90%;
+      padding: 10px 16px;
+      border-radius: 18px 18px 4px 18px;
+      background: #ffe66d;
+      font-size: 18px;
+      font-weight: 800;
+      animation: pop .3s ease both;
+    }
+    .me::before { content: "나: "; font-size: 13px; color: #8a6d00; }
+    .me:empty { display: none; }
+    .choices { display: flex; flex-direction: column; gap: 10px; }
+    .choice {
+      padding: 14px 18px;
+      border-radius: 20px;
+      background: #fff;
+      text-align: left;
+      box-shadow: 0 6px 0 #d6cde6, 0 10px 20px rgba(0, 0, 0, .1);
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .choice:hover:not(:disabled) { transform: translateY(-2px); }
+    .choice:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #d6cde6; }
+    .choice .en { display: block; font-size: 22px; font-weight: 800; }
+    .choice .ko { display: block; margin-top: 2px; font-size: 14px; font-weight: 600; color: #7a6a92; }
+    .choice:disabled { cursor: default; }
+    .choices.busy .choice { opacity: .6; }
+    .choice.picked { background: #ffe66d; opacity: 1 !important; }
+    .choice.wrong { opacity: .4 !important; text-decoration: line-through; }
+
+    .mic {
+      align-self: center;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 26px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ff3cac, #784ba0);
+      box-shadow: 0 10px 24px rgba(255, 60, 172, .45);
+    }
+    .mic:disabled { opacity: .5; cursor: default; }
+    .mic.listening { background: linear-gradient(135deg, #ff4d4d, #ff9a3c); animation: listen 1s ease-in-out infinite; }
+    @keyframes listen { 50% { box-shadow: 0 0 0 14px rgba(255, 77, 77, 0); transform: scale(1.05); } }
+    .heard { min-height: 1.3em; color: #fff; font-size: 14px; font-weight: 600; text-align: center; }
+
+    /* 끝: 스티커 */
+    .finish { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #fff; text-align: center; }
+    .finish .sticker { font-size: 80px; animation: spin .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+    @keyframes spin { from { transform: scale(0) rotate(-180deg); } }
+    .finish p { font-size: 20px; font-weight: 800; }
+    .finish .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .finish button { padding: 12px 20px; border-radius: 999px; background: #fff; color: #2d1f45; font-size: 16px; font-weight: 800; }
+
+    /* 휴대폰: 무대를 위에, 답 고르기를 아래에 */
+    @media (max-width: 760px) {
+      .top { padding: 8px 10px; }
+      .top h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pill { padding: 5px 11px; font-size: 12px; }
+      .chat { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; padding: 0 10px 10px; }
+      .scene { padding: 12px 12px 0; border-radius: 22px; }
+      .bubble { padding: 12px 46px 12px 16px; border-radius: 20px; }
+      .bubble .en { font-size: 20px; }
+      .bubble .ko { font-size: 14px; }
+      .prop svg { height: clamp(40px, 7vh, 60px); }
+      .panel { max-height: 52vh; padding: 12px; gap: 8px; border-radius: 22px; }
+      .choice { padding: 10px 14px; }
+      .choice .en { font-size: 18px; }
+      .choice .ko { font-size: 13px; }
+      .me { font-size: 16px; padding: 8px 14px; }
+      .mic { padding: 10px 20px; font-size: 16px; }
+      .hint { font-size: 13px; }
+      .friend { width: 160px; padding: 12px 12px 16px; }
+      .friend svg { width: 110px; height: 121px; }
+      .friend b { font-size: 22px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .mouth { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="pill" href="../../">← 게임 목록</a>
+    <h1>동물 친구와 영어 대화</h1>
+    <button class="pill" id="koToggle" type="button" aria-pressed="true">한글 뜻 보기</button>
+  </header>
+
+  <section class="pick" id="pick">
+    <h2>누구랑 이야기할까요?<small>Who do you want to talk to?</small></h2>
+    <div class="friends" id="friends"></div>
+  </section>
+
+  <section class="chat" id="chat" hidden>
+    <div class="scene" id="scene">
+      <div class="sun"></div>
+      <div class="trunk"></div>
+      <div class="bubble" id="bubble" aria-live="polite">
+        <p class="en" id="sayEn"></p>
+        <p class="ko" id="sayKo"></p>
+        <button class="say-again" id="sayAgain" type="button" aria-label="다시 듣기" title="다시 듣기">🔊</button>
+      </div>
+      <div class="actor">
+        <div class="char" id="char"></div>
+        <div class="prop" id="prop"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <p class="me" id="me" aria-live="polite"></p>
+      <div id="answer">
+        <p class="hint" id="hint">대답을 골라 보세요</p>
+        <div class="choices" id="choices"></div>
+      </div>
+      <button class="mic" id="mic" type="button" hidden>🎤 <span id="micLabel">영어로 말해 보기</span></button>
+      <p class="heard" id="heard" aria-live="polite"></p>
+      <div class="finish" id="finish" hidden>
+        <div class="sticker" id="sticker">🏅</div>
+        <p>대화를 끝까지 했어요! 스티커를 받았어요</p>
+        <div class="row">
+          <button type="button" id="again">↺ 다시 이야기하기</button>
+          <button type="button" id="other">다른 친구 만나기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // ───────────────────────── 캐릭터 그림 ─────────────────────────
+    // .eye는 깜빡이고, .mouth는 말할 때 움직이고, .tail은 흔들린다
+    const DOG_SVG = `
+      <svg viewBox="0 0 200 220" class="dog" aria-hidden="true">
+        <path class="tail" d="M146 176 Q178 160 176 124 Q184 128 186 140 Q190 176 150 190Z" fill="#c98b4f"/>
+        <ellipse cx="100" cy="172" rx="56" ry="46" fill="#dba26a"/>
+        <ellipse cx="100" cy="182" rx="32" ry="32" fill="#f7e2c4"/>
+        <ellipse cx="74" cy="212" rx="18" ry="10" fill="#e8b77f"/>
+        <ellipse cx="126" cy="212" rx="18" ry="10" fill="#e8b77f"/>
+        <path d="M58 130 Q100 146 142 130 L140 140 Q100 156 60 140Z" fill="#ff4d6d"/>
+        <circle cx="100" cy="150" r="7" fill="#ffd54a" stroke="#d9a400" stroke-width="2"/>
+        <ellipse cx="44" cy="80" rx="20" ry="40" fill="#8b5a2b" transform="rotate(18 44 80)"/>
+        <ellipse cx="156" cy="80" rx="20" ry="40" fill="#8b5a2b" transform="rotate(-18 156 80)"/>
+        <circle cx="100" cy="86" r="56" fill="#e7b37a"/>
+        <ellipse cx="72" cy="58" rx="16" ry="12" fill="#f3cd9e" opacity=".7"/>
+        <ellipse cx="100" cy="112" rx="30" ry="22" fill="#fff4e3"/>
+        <g class="eye"><circle cx="78" cy="80" r="8" fill="#2d1f45"/><circle cx="81" cy="77" r="2.6" fill="#fff"/></g>
+        <g class="eye"><circle cx="122" cy="80" r="8" fill="#2d1f45"/><circle cx="125" cy="77" r="2.6" fill="#fff"/></g>
+        <circle cx="64" cy="100" r="8" fill="#ff9aa8" opacity=".6"/>
+        <circle cx="136" cy="100" r="8" fill="#ff9aa8" opacity=".6"/>
+        <ellipse cx="100" cy="100" rx="10" ry="7" fill="#3a2a20"/>
+        <path d="M100 107 V113 M88 113 Q100 120 112 113" stroke="#3a2a20" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <g class="mouth"><ellipse cx="100" cy="124" rx="10" ry="9" fill="#a3324a"/><ellipse cx="100" cy="129" rx="6" ry="4" fill="#ff8fa3"/></g>
+      </svg>`;
+
+    const SQUIRREL_SVG = `
+      <svg viewBox="0 0 200 220" class="squirrel" aria-hidden="true">
+        <path class="tail" d="M140 210 Q196 200 196 140 Q196 70 150 40 Q120 22 112 48 Q140 60 150 96 Q160 140 132 170Z" fill="#c4692f"/>
+        <path d="M150 190 Q182 176 182 136 Q180 86 150 58 Q136 50 132 58 Q156 76 162 112 Q168 150 146 176Z" fill="#e39556" opacity=".8"/>
+        <ellipse cx="94" cy="172" rx="46" ry="44" fill="#d98443"/>
+        <ellipse cx="94" cy="180" rx="28" ry="32" fill="#f8dcb6"/>
+        <ellipse cx="72" cy="212" rx="16" ry="9" fill="#c4692f"/>
+        <ellipse cx="116" cy="212" rx="16" ry="9" fill="#c4692f"/>
+        <path d="M54 34 L64 4 L80 38Z" fill="#c4692f"/><path d="M62 30 L65 14 L74 34Z" fill="#f8b89a"/>
+        <path d="M134 34 L124 4 L108 38Z" fill="#c4692f"/><path d="M126 30 L123 14 L114 34Z" fill="#f8b89a"/>
+        <circle cx="94" cy="82" r="52" fill="#e08a48"/>
+        <ellipse cx="94" cy="108" rx="34" ry="24" fill="#fbe6cb"/>
+        <g class="eye"><ellipse cx="72" cy="76" rx="9" ry="11" fill="#2d1f45"/><circle cx="75" cy="72" r="3.2" fill="#fff"/></g>
+        <g class="eye"><ellipse cx="116" cy="76" rx="9" ry="11" fill="#2d1f45"/><circle cx="119" cy="72" r="3.2" fill="#fff"/></g>
+        <circle cx="56" cy="98" r="9" fill="#ff8f8f" opacity=".55"/>
+        <circle cx="132" cy="98" r="9" fill="#ff8f8f" opacity=".55"/>
+        <ellipse cx="94" cy="96" rx="6" ry="4.5" fill="#8a3b3b"/>
+        <path d="M94 100 V105 M84 105 Q94 111 104 105" stroke="#8a3b3b" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <g class="mouth"><ellipse cx="94" cy="114" rx="8" ry="7" fill="#9b2f3f"/></g>
+        <rect x="89" y="106" width="5" height="7" rx="1" fill="#fff"/><rect x="95" y="106" width="5" height="7" rx="1" fill="#fff"/>
+        <ellipse cx="94" cy="158" rx="13" ry="15" fill="#a8672e"/>
+        <path d="M80 152 Q94 136 108 152 Q94 146 80 152Z" fill="#6b4220"/>
+        <ellipse cx="78" cy="160" rx="9" ry="7" fill="#e08a48"/>
+        <ellipse cx="110" cy="160" rx="9" ry="7" fill="#e08a48"/>
+      </svg>`;
+
+    // 문제에 쓰는 소품
+    const ACORN = '<g><ellipse cx="0" cy="8" rx="13" ry="16" fill="#b5713a"/><path d="M-16 -2 Q0 -18 16 -2 Q0 4 -16 -2Z" fill="#6b4220"/><rect x="-1.5" y="-18" width="3" height="8" fill="#6b4220"/></g>';
+    const PROPS = {
+      ball: '<svg viewBox="0 0 80 80" aria-label="빨간 공"><circle cx="40" cy="40" r="36" fill="#ff3b3b"/><path d="M8 34 Q40 50 72 34" stroke="#fff" stroke-width="6" fill="none"/><circle cx="28" cy="24" r="8" fill="#fff" opacity=".5"/></svg>',
+      acorns: `<svg viewBox="0 0 120 50" aria-label="도토리 세 개">${[20, 60, 100].map(x => `<g transform="translate(${x} 26)">${ACORN}</g>`).join('')}</svg>`
+    };
+
+    // ───────────────────────── 대화 대본 ─────────────────────────
+    // 노드: say(영어), ko(한글 뜻), prop(소품), choices(답)
+    // 답: en, ko, reply/replyKo(캐릭터의 대꾸), next(다음 노드 id 또는 'end'), wrong(틀린 답: 대꾸만 하고 다시 고르게 함)
+    const FRIENDS = {
+      dog: {
+        name: 'Buddy', ko: '강아지 버디', svg: DOG_SVG, scene: 'park', pitch: 1.3, rate: .85,
+        order: ['start', 'feel', 'play', 'ball', 'pet', 'bye'],
+        end: { say: 'See you next time! Woof woof!', ko: '다음에 또 만나! 멍멍!' },
+        nodes: {
+          start: { say: "Hi! I'm Buddy. I'm a puppy. Woof woof!", ko: '안녕! 나는 버디야. 나는 강아지야. 멍멍!', choices: [
+            { en: 'Hi, Buddy!', ko: '안녕, 버디!', next: 'feel' },
+            { en: 'Hello! Nice to meet you!', ko: '안녕! 만나서 반가워!', reply: 'Nice to meet you, too!', replyKo: '나도 만나서 반가워!', next: 'feel' }
+          ] },
+          feel: { say: 'How are you today?', ko: '오늘 기분이 어때?', choices: [
+            { en: "I'm happy!", ko: '나는 행복해!', reply: 'Yay! Me too! Look, my tail is wagging!', replyKo: '야호! 나도! 봐, 내 꼬리가 흔들려!', next: 'play' },
+            { en: "I'm tired.", ko: '나는 피곤해.', reply: "Oh no! Let's rest a little.", replyKo: '저런! 조금 쉬자.', next: 'play' },
+            { en: "I'm hungry.", ko: '나는 배고파.', reply: 'Me too! I love bones. Yum!', replyKo: '나도! 나는 뼈다귀가 좋아. 냠!', next: 'play' }
+          ] },
+          play: { say: 'Do you like to play?', ko: '너는 노는 거 좋아해?', choices: [
+            { en: 'Yes, I do!', ko: '응, 좋아해!', reply: 'Great! I love to play, too!', replyKo: '좋아! 나도 노는 거 정말 좋아해!', next: 'ball' },
+            { en: "No, I don't.", ko: '아니, 안 좋아해.', reply: "That's okay. We can sit and talk.", replyKo: '괜찮아. 우리 앉아서 이야기하자.', next: 'ball' }
+          ] },
+          ball: { say: 'This is my ball. What color is it?', ko: '이건 내 공이야. 무슨 색이야?', prop: 'ball', choices: [
+            { en: "It's blue.", ko: '파란색이야.', reply: 'Hmm, look again!', replyKo: '음, 다시 봐!', wrong: true },
+            { en: "It's red.", ko: '빨간색이야.', reply: "That's right! It's red!", replyKo: '맞았어! 빨간색이야!', next: 'pet', hop: true },
+            { en: "It's yellow.", ko: '노란색이야.', reply: 'Hmm, look again!', replyKo: '음, 다시 봐!', wrong: true }
+          ] },
+          pet: { say: 'Do you have a pet at home?', ko: '너는 집에 반려동물이 있어?', choices: [
+            { en: 'Yes, I have a cat.', ko: '응, 고양이가 있어.', reply: 'A cat? Meow! I want to meet your cat!', replyKo: '고양이? 야옹! 너의 고양이를 만나고 싶어!', next: 'bye' },
+            { en: 'Yes, I have a dog.', ko: '응, 강아지가 있어.', reply: 'A dog? We can be best friends!', replyKo: '강아지? 우리 단짝 친구가 될 수 있겠다!', next: 'bye' },
+            { en: "No, I don't.", ko: '아니, 없어.', reply: "That's okay. I can be your friend!", replyKo: '괜찮아. 내가 너의 친구가 되어 줄게!', next: 'bye' }
+          ] },
+          bye: { say: "I'm sleepy now. Goodbye, my friend!", ko: '이제 졸려. 잘 가, 친구야!', choices: [
+            { en: 'Bye, Buddy!', ko: '잘 가, 버디!', next: 'end' },
+            { en: 'See you later!', ko: '나중에 또 봐!', next: 'end' }
+          ] }
+        }
+      },
+      squirrel: {
+        name: 'Nutty', ko: '다람쥐 너티', svg: SQUIRREL_SVG, scene: 'forest', pitch: 1.7, rate: .9,
+        order: ['start', 'food', 'count', 'home', 'climb', 'bye'],
+        end: { say: 'See you next time!', ko: '다음에 또 만나!' },
+        nodes: {
+          start: { say: "Hello! I'm Nutty. I'm a squirrel.", ko: '안녕! 나는 너티야. 나는 다람쥐야.', choices: [
+            { en: 'Hi, Nutty!', ko: '안녕, 너티!', next: 'food' },
+            { en: 'Nice to meet you!', ko: '만나서 반가워!', reply: 'Nice to meet you, too!', replyKo: '나도 만나서 반가워!', next: 'food' }
+          ] },
+          food: { say: 'I love acorns! What do you like to eat?', ko: '나는 도토리가 좋아! 너는 뭐 먹는 거 좋아해?', choices: [
+            { en: 'I like apples.', ko: '나는 사과가 좋아.', reply: 'Apples are yummy! Crunch, crunch!', replyKo: '사과는 맛있지! 아삭아삭!', next: 'count' },
+            { en: 'I like pizza.', ko: '나는 피자가 좋아.', reply: 'Pizza? Wow! I want to try it!', replyKo: '피자? 우와! 나도 먹어 보고 싶다!', next: 'count' },
+            { en: 'I like ice cream.', ko: '나는 아이스크림이 좋아.', reply: 'Ice cream is cold and sweet!', replyKo: '아이스크림은 차갑고 달콤하지!', next: 'count' }
+          ] },
+          count: { say: 'How many acorns do I have?', ko: '내 도토리는 몇 개일까?', prop: 'acorns', choices: [
+            { en: 'Two.', ko: '두 개.', reply: "Let's count again!", replyKo: '다시 세어 보자!', wrong: true },
+            { en: 'Three.', ko: '세 개.', reply: 'Yes! One, two, three!', replyKo: '맞아! 하나, 둘, 셋!', next: 'home', hop: true },
+            { en: 'Four.', ko: '네 개.', reply: "Let's count again!", replyKo: '다시 세어 보자!', wrong: true }
+          ] },
+          home: { say: 'I live in a tree. Where do you live?', ko: '나는 나무에 살아. 너는 어디에 살아?', choices: [
+            { en: 'I live in a house.', ko: '나는 주택에 살아.', reply: 'A house! That sounds cozy.', replyKo: '주택! 아늑하겠다.', next: 'climb' },
+            { en: 'I live in an apartment.', ko: '나는 아파트에 살아.', reply: 'An apartment! Is it very tall?', replyKo: '아파트! 엄청 높아?', next: 'climb' }
+          ] },
+          climb: { say: 'Can you climb a tree?', ko: '너는 나무에 올라갈 수 있어?', choices: [
+            { en: 'Yes, I can!', ko: '응, 할 수 있어!', reply: 'Wow! You are so cool!', replyKo: '우와! 너 정말 멋지다!', next: 'bye', hop: true },
+            { en: "No, I can't.", ko: '아니, 못 해.', reply: "That's okay. I can help you!", replyKo: '괜찮아. 내가 도와줄게!', next: 'bye' }
+          ] },
+          bye: { say: 'Oh! I have to hide my acorns now. Bye-bye!', ko: '앗! 이제 도토리를 숨기러 가야 해. 안녕!', choices: [
+            { en: 'Bye, Nutty!', ko: '잘 가, 너티!', next: 'end' },
+            { en: 'Take care!', ko: '잘 지내!', next: 'end' }
+          ] }
+        }
+      }
+    };
+
+    // ───────────────────────── 화면 요소 ─────────────────────────
+    const $ = id => document.getElementById(id);
+    const pickEl = $('pick'), chatEl = $('chat'), sceneEl = $('scene'), charEl = $('char'), propEl = $('prop');
+    const bubbleEl = $('bubble'), sayEn = $('sayEn'), sayKo = $('sayKo');
+    const choicesEl = $('choices'), meEl = $('me'), hintEl = $('hint'), answerEl = $('answer');
+    const micBtn = $('mic'), micLabel = $('micLabel'), heardEl = $('heard'), finishEl = $('finish'), dotsEl = $('dots');
+
+    const STICKER_KEY = 'talk-stickers', KO_KEY = 'talk-show-ko';
+    const load = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+    const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 저장이 막힌 브라우저는 무시 */ } };
+    const stickers = () => JSON.parse(load(STICKER_KEY, '{}'));
+
+    // 한글 뜻 켜고 끄기 (기본: 켜짐)
+    const koToggle = $('koToggle');
+    function setKo(on) {
+      document.body.classList.toggle('no-ko', !on);
+      koToggle.setAttribute('aria-pressed', String(on));
+      koToggle.textContent = on ? '한글 뜻 보기 ✓' : '한글 뜻 보기';
+      save(KO_KEY, on ? '1' : '0');
+    }
+    koToggle.addEventListener('click', () => setKo(document.body.classList.contains('no-ko')));
+    setKo(load(KO_KEY, '1') === '1');
+
+    // ───────────────────────── 목소리 (브라우저 음성 합성) ─────────────────────────
+    const synth = window.speechSynthesis;
+    let voice = null;
+    function pickVoice() {
+      if (!synth) return;
+      const vs = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+      voice = vs.find(v => /en[-_]US/i.test(v.lang) && /google|samantha|aria|jenny|natural/i.test(v.name))
+           || vs.find(v => /en[-_]US/i.test(v.lang)) || vs[0] || null;
+    }
+    if (synth) { pickVoice(); synth.addEventListener?.('voiceschanged', pickVoice); }
+
+    let speakId = 0, currentUtter = null;
+    // 말이 끝나면 풀리는 Promise. 음성이 없거나 끝 신호가 안 와도 글자 수에 맞춰 넘어간다
+    function speak(text, { pitch = 1, rate = .9, talker = null } = {}) {
+      const id = ++speakId;
+      return new Promise(resolve => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          if (talker) talker.classList.remove('talking');
+          resolve(id === speakId);
+        };
+        if (talker) talker.classList.add('talking');
+        const fallback = Math.max(1600, text.length * 95 / rate);
+        if (!synth) { setTimeout(finish, fallback); return; }
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-US'; u.pitch = pitch; u.rate = rate;
+        if (voice) u.voice = voice;
+        u.onend = u.onerror = finish;
+        currentUtter = u;               // 크롬에서 참조가 없으면 끝 신호가 오지 않는 문제를 막는다
+        synth.speak(u);
+        setTimeout(finish, fallback + 4000);
+      });
+    }
+    function stopSpeaking() { speakId++; if (synth) synth.cancel(); charEl.classList.remove('talking'); }
+
+    // ───────────────────────── 대화 진행 ─────────────────────────
+    let friend = null, friendKey = null, node = null, busy = false;
+
+    function renderPick() {
+      const got = stickers();
+      const box = $('friends');
+      box.innerHTML = '';
+      for (const [key, f] of Object.entries(FRIENDS)) {
+        const b = document.createElement('button');
+        b.className = 'friend';
+        b.type = 'button';
+        b.innerHTML = `${f.svg}<b>${f.name}</b><span>${f.ko}</span>${got[key] ? '<em class="badge" title="스티커 받음">🏅</em>' : ''}`;
+        b.addEventListener('click', () => startChat(key));
+        box.append(b);
+      }
+    }
+
+    function showLine(en, ko) {
+      sayEn.textContent = en;
+      sayKo.textContent = ko;
+      bubbleEl.style.animation = 'none';
+      void bubbleEl.offsetWidth;          // 말풍선 등장 애니메이션 다시 재생
+      bubbleEl.style.animation = '';
+    }
+    const charSay = (en, ko) => { showLine(en, ko); return speak(en, { pitch: friend.pitch, rate: friend.rate, talker: charEl }); };
+
+    function startChat(key) {
+      friendKey = key;
+      friend = FRIENDS[key];
+      pickEl.hidden = true;
+      chatEl.hidden = false;
+      sceneEl.classList.toggle('forest', friend.scene === 'forest');
+      charEl.innerHTML = friend.svg;
+      finishEl.hidden = true;
+      answerEl.hidden = false;
+      micBtn.hidden = !SpeechRec;
+      meEl.textContent = '';
+      heardEl.textContent = '';
+      dotsEl.innerHTML = friend.order.map(() => '<i></i>').join('');
+      goTo('start');
+    }
+
+    async function goTo(id) {
+      node = friend.nodes[id];
+      propEl.innerHTML = node.prop ? PROPS[node.prop] : '';
+      [...dotsEl.children].forEach((d, i) => d.classList.toggle('on', i <= friend.order.indexOf(id)));
+      renderChoices();
+      setBusy(true);
+      hintEl.textContent = '잘 들어 보세요 👂';
+      const ok = await charSay(node.say, node.ko);
+      if (ok) setBusy(false);
+    }
+
+    function renderChoices() {
+      choicesEl.innerHTML = '';
+      node.choices.forEach((c, i) => {
+        const b = document.createElement('button');
+        b.className = 'choice';
+        b.type = 'button';
+        b.innerHTML = '<span class="en"></span><span class="ko"></span>';
+        b.querySelector('.en').textContent = c.en;
+        b.querySelector('.ko').textContent = c.ko;
+        b.addEventListener('click', () => choose(i));
+        choicesEl.append(b);
+      });
+    }
+
+    function setBusy(on) {
+      busy = on;
+      choicesEl.classList.toggle('busy', on);
+      for (const b of choicesEl.children) b.disabled = on || b.classList.contains('wrong');
+      micBtn.disabled = on;
+      $('sayAgain').disabled = on;
+      if (!on) hintEl.textContent = SpeechRec ? '대답을 고르거나 영어로 말해 보세요' : '대답을 골라 보세요';
+    }
+
+    async function choose(i) {
+      if (busy) return;
+      const c = node.choices[i], btn = choicesEl.children[i];
+      setBusy(true);
+      btn.classList.add('picked');
+      meEl.textContent = c.en;
+      hintEl.textContent = '';
+      // 아이가 고른 문장을 한 번 읽어 준다 (따라 말하기)
+      if (!await speak(c.en, { pitch: 1.1, rate: .85 })) return;
+      if (c.hop) hop();
+      if (c.reply && !await charSay(c.reply, c.replyKo)) return;
+      if (c.wrong) {
+        btn.classList.remove('picked');
+        btn.classList.add('wrong');
+        showLine(node.say, node.ko);
+        setBusy(false);
+        return;
+      }
+      if (c.next === 'end') return finish();
+      heardEl.textContent = '';
+      goTo(c.next);
+    }
+
+    function hop() {
+      charEl.classList.remove('hop');
+      void charEl.offsetWidth;
+      charEl.classList.add('hop');
+      setTimeout(() => charEl.classList.remove('hop'), 700);
+    }
+
+    async function finish() {
+      propEl.innerHTML = '';
+      answerEl.hidden = true;
+      micBtn.hidden = true;
+      heardEl.textContent = '';
+      hop();
+      const got = stickers();
+      got[friendKey] = true;
+      save(STICKER_KEY, JSON.stringify(got));
+      $('sticker').textContent = friendKey === 'dog' ? '🦴' : '🌰';
+      finishEl.hidden = false;
+      if (await charSay(friend.end.say, friend.end.ko)) setBusy(false);
+    }
+
+    // 다시 듣기: 말하는 중에는 쓸 수 없다 (진행 중인 대화가 끊기지 않게)
+    $('sayAgain').addEventListener('click', async () => {
+      if (busy) return;
+      setBusy(true);
+      if (await speak(sayEn.textContent, { pitch: friend.pitch, rate: friend.rate * .9, talker: charEl })) setBusy(false);
+    });
+    $('again').addEventListener('click', () => startChat(friendKey));
+    $('other').addEventListener('click', () => {
+      stopSpeaking();
+      chatEl.hidden = true;
+      pickEl.hidden = false;
+      renderPick();
+    });
+
+    // ───────────────────────── 마이크로 말하기 (음성 인식) ─────────────────────────
+    // 크롬·엣지·사파리에서만 동작한다. 지원하지 않는 브라우저에서는 마이크 버튼을 숨긴다
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SAME = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', too: 'two', to: 'two', won: 'one', for: 'four',
+                   naughty: 'nutty', nuddy: 'nutty', body: 'buddy', bodhi: 'buddy', hey: 'hi', hello: 'hi' };
+    const LIGHT = new Set(['i', 'am', 'a', 'an', 'the', 'is', 'it', 'do', 'you', 'my', 'in', 'not', 'can', 'are', 'have', 'two']);
+    function words(s) {
+      return s.toLowerCase()
+        .replace(/['’]/g, '')
+        .replace(/\bim\b/g, 'i am').replace(/\bdont\b/g, 'do not').replace(/\bcant\b/g, 'can not')
+        .replace(/\bits\b/g, 'it is').replace(/\blets\b/g, 'let us').replace(/\bcannot\b/g, 'can not')
+        .split(/[^a-z0-9]+/).filter(Boolean)
+        .map(w => SAME[w] || w)
+        .map(w => w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+    }
+    // 고른 답의 단어 중 들린 단어의 비율 (뜻이 있는 단어에 무게를 더 준다)
+    function score(choice, heardSet) {
+      let total = 0, got = 0;
+      for (const w of words(choice)) {
+        const wt = LIGHT.has(w) ? .3 : 1;
+        total += wt;
+        if (heardSet.has(w)) got += wt;
+      }
+      return total ? got / total : 0;
+    }
+    // 들린 후보 문장들 중 가장 잘 맞는 답. 애매하면(두 답이 똑같이 맞으면) 고르지 않는다
+    function match(alts) {
+      const heards = alts.map(a => new Set(words(a)));
+      const scores = node.choices.map((c, i) =>
+        choicesEl.children[i].classList.contains('wrong') ? 0 : Math.max(...heards.map(h => score(c.en, h))));
+      const sorted = [...scores].sort((a, b) => b - a);
+      return sorted[0] >= .5 && sorted[0] > (sorted[1] || 0) ? scores.indexOf(sorted[0]) : -1;
+    }
+
+    let rec = null;
+    if (SpeechRec) {
+      micBtn.hidden = false;
+      micBtn.addEventListener('click', () => {
+        if (rec) { rec.stop(); return; }
+        if (busy) return;
+        stopSpeaking();
+        rec = new SpeechRec();
+        rec.lang = 'en-US';
+        rec.interimResults = false;
+        rec.maxAlternatives = 5;
+        let gotResult = false;
+        micBtn.classList.add('listening');
+        micLabel.textContent = '듣고 있어요… (다시 누르면 멈춤)';
+        heardEl.textContent = '';
+        rec.onresult = e => {
+          gotResult = true;
+          const alts = [...e.results[0]].map(r => r.transcript);
+          const i = match(alts);
+          if (i >= 0) {
+            heardEl.textContent = `“${alts[0]}” 잘 말했어요! 👍`;
+            choose(i);
+          } else {
+            heardEl.textContent = `“${alts[0]}”(이)라고 들렸어요. 다시 말하거나 답을 눌러 보세요.`;
+            setBusy(true);
+            charSay("Sorry? Can you say it again?", '응? 다시 말해 줄래?').then(ok => { showLine(node.say, node.ko); if (ok) setBusy(false); });
+          }
+        };
+        rec.onerror = e => {
+          heardEl.textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed'
+            ? '마이크를 쓸 수 있게 허락해 주세요 (주소창 옆 🔒 또는 🎤 아이콘).'
+            : e.error === 'no-speech' ? '소리가 안 들렸어요. 다시 해 볼까요?'
+            : '잘 못 알아들었어요. 다시 해 보거나 답을 눌러 보세요.';
+        };
+        rec.onend = () => {
+          rec = null;
+          micBtn.classList.remove('listening');
+          micLabel.textContent = '영어로 말해 보기';
+          if (!gotResult && !heardEl.textContent) heardEl.textContent = '소리가 안 들렸어요. 다시 해 볼까요?';
+        };
+        try { rec.start(); } catch (e) { rec = null; micBtn.classList.remove('listening'); micLabel.textContent = '영어로 말해 보기'; }
+      });
+    }
+
+    renderPick();
+  </script>
+</body>
+</html>
