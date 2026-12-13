@@ -7,3 +7,6 @@
 node_modules/
 __pycache__/
 .DS_Store
+
+# Claude Code 워크트리 (작업용 복사본, 저장소에 올리지 않음)
+.claude/worktrees/
