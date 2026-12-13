@@ -1,0 +1,8 @@
+{
+  "name": "talk-voices",
+  "private": true,
+  "description": "games/talk 대사 녹음 도구가 쓰는 자바스크립트 파서",
+  "dependencies": {
+    "acorn": "^8.14.0"
+  }
+}
