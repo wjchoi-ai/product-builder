@@ -135,11 +135,11 @@
         href: 'games/talk/',
         icon: '🐶',
         title: '동물 친구와 영어 대화',
-        desc: '강아지 버디, 다람쥐 너티와 영어로 이야기해요. 답을 누르거나 마이크로 직접 말해 보세요.',
+        desc: '강아지 버디, 다람쥐 너티와 영어로 이야기해요. 마이크로 말하거나 글자로 써서 아무 말이나 해 보세요.',
         meta() {
           const done = JSON.parse(localStorage.getItem('talk-stickers') || '{}');
           const n = Object.keys(done).length;
-          return n ? `친구 ${n}명과 대화를 끝냈어요 🏅` : '';
+          return n ? `친구 ${n}명에게 스티커를 받았어요 🏅` : '';
         }
       }
     ];
