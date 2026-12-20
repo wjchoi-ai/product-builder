@@ -165,6 +165,12 @@ function startDrill(r) {
   const top = $('drill').getBoundingClientRect().top + scrollY - (matchMedia('(max-width: 760px)').matches ? 4 : 16);
   scrollTo({ top, behavior: 'smooth' });
 }
+// 단계를 넘길 때: 휴대폰에서는 그림 단계가 한 화면(설명·코트·버튼)에 꽉 차게, 다른 단계는 단계 표시줄부터 보이게
+function toStep() {
+  if (!matchMedia('(max-width: 760px)').matches) return scrollTo(0, 0);
+  const el = cur.step === 1 ? document.querySelector('.frames') : cur.step === 2 ? document.querySelector('.q') : $('l-steps');
+  scrollTo(0, el.getBoundingClientRect().top + scrollY - (cur.step === 1 ? 4 : 10));
+}
 function drawFrame() {
   const { L, f } = cur, F = L.frames[f];
   drawScene($('l-body').querySelector('svg'), F.s);
@@ -206,6 +212,9 @@ function answer(el, v) {
   tmp.innerHTML = qHtml(Q[0], k, v, label);
   const nw = tmp.firstElementChild;
   el.replaceWith(nw); hydrate(nw);
+  // 휴대폰에서 해설이 화면 밖에 생기면 보이도록 살짝 내려 줍니다
+  const ex = nw.querySelector('.ex');
+  if (ex && ex.getBoundingClientRect().bottom > innerHeight) scrollBy({ top: ex.getBoundingClientRect().bottom - innerHeight + 12, behavior: 'smooth' });
   if (cur && !$('lesson').classList.contains('hide')) {
     const b = $('snext');
     if (b && cur.L.quiz.every((q, i) => cur.ans[i] !== undefined)) { b.disabled = false; b.removeAttribute('title'); }
@@ -239,8 +248,8 @@ document.addEventListener('click', e => {
   if (tq) return answer(tq.closest('.q'), svgPoint(tq, e));
   const rb = t.closest('[data-role]');
   if (rb && cur) return startDrill(rb.dataset.role);
-  if (t.id === 'snext') { if (cur.step === 2) finishLesson(); cur.step++; cur.role = undefined; drawLesson(); scrollTo(0, 0); }
-  else if (t.id === 'sprev') { if (drill) { drill.stop(); drill = null; } cur.step--; drawLesson(); scrollTo(0, 0); }
+  if (t.id === 'snext') { if (cur.step === 2) finishLesson(); cur.step++; cur.role = undefined; drawLesson(); toStep(); }
+  else if (t.id === 'sprev') { if (drill) { drill.stop(); drill = null; } cur.step--; drawLesson(); toStep(); }
   else if (t.id === 'fnext') { cur.f = (cur.f + 1) % cur.L.frames.length; drawFrame(); }
   else if (t.id === 'fprev') { cur.f = Math.max(0, cur.f - 1); drawFrame(); }
   else if (t.id === 'reset' ) { $('reset-box').classList.toggle('hide'); }
