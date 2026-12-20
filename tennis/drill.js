@@ -26,6 +26,7 @@ const Drill = (() => {
         <div id="d-opts" class="opts"></div>
         <div class="tbar" id="d-tbar"><i id="d-bar"></i></div>
         <div id="d-res" aria-live="polite"></div>
+        <div class="pad hide" id="d-pad" aria-label="방향 버튼"><button data-d="0,-1" aria-label="위">▲</button><button data-d="-1,0" aria-label="왼쪽">◀</button><button data-d="0,1" aria-label="아래">▼</button><button data-d="1,0" aria-label="오른쪽">▶</button></div>
         <div class="fnav"><button id="d-go" class="pri">시작</button><button id="d-retry" class="hide">다시 해 보기 ↺</button></div>
         <ol class="dots" id="d-dots"></ol>
       </div></div>`;
@@ -58,15 +59,16 @@ const Drill = (() => {
       $('d-bar').style.width = '100%';
       $('d-tbar').classList.toggle('hide', b.k !== 'run');
       if (b.k === 'run') {
-        $('d-help').textContent = b.ball ? '시작을 누르면 공이 날아갑니다. 코트를 누르거나 끌면 내 선수(노란 테두리)가 그쪽으로 달립니다.' : `시작을 누르면 ${b.t}초가 흐릅니다. 코트를 누르거나 끌면 내 선수(노란 테두리)가 그쪽으로 달립니다.`;
+        $('d-help').textContent = `코트에서 갈 곳을 누르거나 끌면 내 선수(노란 테두리)가 그쪽으로 달립니다. 아래 방향 버튼을 누르고 있어도 됩니다. 누르는 순간 ${b.ball ? '공이 날아가기' : `${b.t}초가 흐르기`} 시작합니다.`;
         $('d-opts').innerHTML = '';
         $('d-go').textContent = '시작'; $('d-go').classList.remove('hide');
       } else {
-        $('d-help').textContent = b.opts.some(o => o.z) ? '보기를 누르거나 코트의 영역을 누르세요.' : '';
+        $('d-help').textContent = (b.opts.some(o => o.z) ? '보기를 누르거나 코트의 영역을 누르세요. ' : '보기에서 고르세요. ') + '이 장면은 고르는 장면이라 선수는 움직이지 않습니다.';
         $('d-opts').innerHTML = b.opts.map((o, j) => `<button data-j="${j}">${e(o.t)}</button>`).join('');
         $('d-go').classList.add('hide');
       }
       svg.classList.toggle('placing', b.k === 'run');
+      $('d-pad').classList.toggle('hide', b.k !== 'run');
       dots();
     }
     function run() {
@@ -85,6 +87,7 @@ const Drill = (() => {
         const u = Math.min(1, (now - t0) / dur), dt = (now - last) / 1000; last = now;
         if (b.ball) put(ball, ...ballAt(b.ball, u));
         const dx = st.tgt[0] - st.pos[0], dy = st.tgt[1] - st.pos[1], d = Math.hypot(dx, dy), step = SPEED * dt;
+        if (st.dir) st.tgt = [st.pos[0] + st.dir[0] * 3, st.pos[1] + st.dir[1] * 3];
         if (d > .01) { const r = Math.min(1, step / d); st.pos = [st.pos[0] + dx * r, st.pos[1] + dy * r]; put(me, ...st.pos); }
         $('d-bar').style.width = `${(1 - u) * 100}%`;
         if (u < 1) st.raf = requestAnimationFrame(tick); else judgeRun();
@@ -122,6 +125,7 @@ const Drill = (() => {
       $('d-go').textContent = last ? '결과 보기' : '다음 장면 →';
       $('d-go').classList.remove('hide');
       svg.classList.remove('placing');
+      $('d-pad').classList.add('hide'); st.dir = null;
       dots();
     }
     function next() {
@@ -148,7 +152,8 @@ const Drill = (() => {
       st.tgt = [Math.max(-1.5, Math.min(12.4, x)), Math.max(-2, Math.min(25.8, y))];
       markTap(svg, st.tgt[0], st.tgt[1], '');
     }
-    svg.addEventListener('pointerdown', ev => {
+    // 휴대폰에서 포인터 이벤트가 오지 않는 경우를 대비해 터치 이벤트도 받습니다
+    const down = ev => {
       const b = B();
       if (b.k === 'pick' && st.phase === 'ready') {
         const [x, y] = svgPoint(svg, ev), j = b.opts.findIndex(o => o.z && distToZone(x, y, o.z) === 0);
@@ -157,10 +162,28 @@ const Drill = (() => {
       }
       if (st.phase === 'ready' && b.k === 'run') run();
       st.drag = true; try { svg.setPointerCapture(ev.pointerId); } catch (_) {}
-      aim(ev); ev.preventDefault();
-    });
-    svg.addEventListener('pointermove', ev => { if (st.drag) aim(ev); });
-    svg.addEventListener('pointerup', () => { st.drag = false; });
+      aim(ev); if (ev.cancelable) ev.preventDefault();
+    };
+    let lastTouch = 0;
+    svg.addEventListener('touchstart', ev => { lastTouch = Date.now(); down(ev); }, { passive: false });
+    svg.addEventListener('touchmove', ev => { if (st.drag) { aim(ev); ev.preventDefault(); } }, { passive: false });
+    svg.addEventListener('touchend', () => { st.drag = false; });
+    svg.addEventListener('pointerdown', ev => { if (Date.now() - lastTouch > 600) down(ev); });
+    svg.addEventListener('pointermove', ev => { if (st.drag && Date.now() - lastTouch > 600) aim(ev); });
+    addEventListener('pointerup', () => { st.drag = false; });
+    // 방향 버튼: 누르고 있는 동안 그쪽으로 달립니다
+    const padDown = ev => {
+      const bt = ev.target.closest('#d-pad button'); if (!bt) return;
+      if (ev.cancelable) ev.preventDefault();
+      if (st.phase === 'ready' && B().k === 'run') run();
+      if (st.phase !== 'run') return;
+      st.dir = bt.dataset.d.split(',').map(Number);
+    };
+    const padUp = () => { if (st.dir) { st.dir = null; st.tgt = st.pos.slice(); } };
+    $('d-pad').addEventListener('touchstart', padDown, { passive: false });
+    $('d-pad').addEventListener('mousedown', padDown);
+    $('d-pad').addEventListener('touchend', padUp); $('d-pad').addEventListener('touchcancel', padUp);
+    addEventListener('mouseup', padUp);
     el.addEventListener('click', ev => {
       const t = ev.target;
       if (t.closest('#d-opts button')) return pick(+t.closest('button').dataset.j);

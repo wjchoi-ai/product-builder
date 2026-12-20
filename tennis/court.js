@@ -83,10 +83,13 @@ function drawScene(svg, sc) {
 
 /* 화면을 누른 곳을 코트 좌표(미터)로 바꿉니다 */
 function svgPoint(svg, ev) {
-  const pt = svg.createSVGPoint();
-  pt.x = ev.clientX; pt.y = ev.clientY;
-  const r = pt.matrixTransform(svg.getScreenCTM().inverse());
-  return [Math.round(r.x * 100) / 100, Math.round(r.y * 100) / 100];
+  // getScreenCTM은 일부 휴대폰 브라우저(iframe 안, 스크롤 중)에서 어긋나므로 화면 상자와 viewBox로 직접 계산합니다
+  const t = ev.touches && ev.touches[0] || ev.changedTouches && ev.changedTouches[0] || ev;
+  const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+  const k = Math.min(r.width / vb.width, r.height / vb.height);
+  const ox = r.left + (r.width - vb.width * k) / 2, oy = r.top + (r.height - vb.height * k) / 2;
+  const x = (t.clientX - ox) / k + vb.x, y = (t.clientY - oy) / k + vb.y;
+  return [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
 }
 
 function markTap(svg, x, y, cls) {
