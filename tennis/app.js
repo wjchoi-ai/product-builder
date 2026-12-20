@@ -75,13 +75,18 @@ function drawHome() {
   $('st-l').textContent = `${doneN} / ${LESSONS.length}`;
   $('st-r').textContent = due;
   $('st-g').textContent = `${Object.values(S.drills || {}).filter(v => v >= .99).length} / ${LESSONS.length * 2}`;
-  $('units').innerHTML = UNITS.map(u => `<div class="unit"><h3>${esc(u.title)} <span class="mute">${esc(u.sub)}</span></h3><ol class="lessons">${
-    LESSONS.filter(l => l.unit === u.id).map(l => {
+  const openU = (nx || LESSONS[LESSONS.length - 1]).unit;
+  $('units').innerHTML = UNITS.map(u => {
+    const ls = LESSONS.filter(l => l.unit === u.id), dn = ls.filter(l => (S.lessons[l.id] || {}).done).length;
+    return `<details class="unit"${u.id === openU ? ' open' : ''}><summary><h3>${esc(u.title)}</h3><span class="up">${dn} / ${ls.length}</span>
+      <span class="mute">${esc(u.sub)}</span><span class="ubar"><i style="width:${dn / ls.length * 100}%"></i></span></summary><ol class="lessons">${
+    ls.map(l => {
       const n = LESSONS.indexOf(l) + 1, st = S.lessons[l.id] || {};
       return `<li><a href="#l-${n}"><span class="ln ${st.done ? 'done' : l === nx ? 'next' : ''}">${n}</span>
         <span class="lt">${esc(l.title)}<small>${l.tags.map(esc).join(' · ')} · 약 ${l.min}분</small></span>
         <span class="ls">${st.done ? `${st.score}/${l.quiz.length} 정답` : l === nx ? '다음 레슨' : ''}</span></a></li>`;
-    }).join('')}</ol></div>`).join('');
+    }).join('')}</ol></details>`;
+  }).join('');
   $('gloss').innerHTML = Object.values(GLOSS).map(([t, d, lid]) => `<div><dt>${esc(t)}<small>레슨 ${LESSONS.findIndex(l => l.id === lid) + 1}</small></dt><dd>${esc(d)}</dd></div>`).join('');
   $('srcs').innerHTML = Object.values(SRC).map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('');
   drawScene($('hero').querySelector('svg'), { p: SERVE(), a: [[8.2, 24.3, 2.2, 8.4, 'shot']], b: [2.2, 8.4] });
@@ -100,7 +105,8 @@ function openLesson(n, step, role) {
 function drawLesson() {
   const { L, n, step, ans } = cur, st = S.lessons[L.id] || {};
   const allAns = L.quiz.every((q, i) => ans[i] !== undefined);
-  $('l-no').textContent = `레슨 ${n} / ${LESSONS.length}`;
+  const U = UNITS.find(u => u.id === L.unit);
+  $('l-no').textContent = `레슨 ${n} / ${LESSONS.length}${U ? ` · ${U.title}` : ''}`;
   $('l-title').textContent = L.title;
   $('l-steps').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'ok' : ''}"><b>${i + 1}</b><span>${s.replace(/^\d+\. /, '')}</span></li>`).join('');
   QUIZ = {};
@@ -120,7 +126,7 @@ function drawLesson() {
       ${L.quiz.map((q, i) => { QUIZ[`${L.id}:${i}`] = [q, () => cur.ans[i], v => { cur.ans[i] = v; }]; return qHtml(q, `${L.id}:${i}`, ans[i]); }).join('')}`;
   } else if (step === 4) {
     body = `<h2>실전 연습</h2><p class="mute">방금 배운 전술을 직접 해 봅니다. 내 선수를 움직여 자리를 잡고, 서브·리턴·발리 방향을 고르세요.</p>
-      <div class="roles">${['back', 'net'].map(r => `<button data-role="${r}" class="role${cur.role === r ? ' on' : ''}"><b>${r === 'back' ? '후위' : '전위'}로 하기</b><span>${esc(DRILLS[L.id][r].name)} · 장면 ${DRILLS[L.id][r].beats.length}개</span><span class="st">${stars(best(L.id, r)) || '아직 안 함'}</span></button>`).join('')}</div>
+      <div class="roles">${['back', 'net'].map(r => `<button data-role="${r}" class="role${cur.role === r ? ' on' : ''}"><b>${esc(ro(roleName(L.id, r)))} 하기</b><span>${esc(DRILLS[L.id][r].name)} · 장면 ${DRILLS[L.id][r].beats.length}개</span><span class="st">${stars(best(L.id, r)) || '아직 안 함'}</span></button>`).join('')}</div>
       <div id="drill"></div>`;
   } else {
     const sc = L.quiz.filter((q, i) => ans[i] !== undefined && isRight(q, ans[i])).length;
@@ -149,7 +155,7 @@ function startDrill(r) {
     S.drills[dkey(lid, r)] = Math.max(v, S.drills[dkey(lid, r)] || 0); save();
     const rc = document.querySelector(`.role[data-role="${r}"] .st`); if (rc) rc.textContent = stars(S.drills[dkey(lid, r)]);
     const o = r === 'back' ? 'net' : 'back';
-    $('drill').querySelector('.fnav').innerHTML = `<button data-role="${r}">다시 하기 ↺</button><button data-role="${o}" class="pri">${o === 'back' ? '후위' : '전위'}로 해 보기 →</button>`;
+    $('drill').querySelector('.fnav').innerHTML = `<button data-role="${r}">다시 하기 ↺</button><button data-role="${o}" class="pri">${esc(ro(roleName(lid, o)))} 해 보기 →</button>`;
   });
   $('drill').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
@@ -203,11 +209,20 @@ function answer(el, v) {
 /* ───────── 실전 연습 모음 ───────── */
 const dkey = (lid, r) => `${lid}-${r}`;
 const best = (lid, r) => (S.drills || {})[dkey(lid, r)];
+const roleName = (lid, r) => DRILLS[lid][r].tag || (r === 'back' ? '후위' : '전위');
+// 받침에 맞춰 '로/으로'를 붙입니다 (ㄹ 받침은 '로')
+const ro = w => { const c = w.charCodeAt(w.length - 1) - 0xAC00, j = c >= 0 && c < 11172 ? c % 28 : 0; return w + (j && j !== 8 ? '으로' : '로'); };
 const stars = v => v === undefined ? '' : v >= .99 ? '★★★' : v >= .6 ? '★★☆' : '★☆☆';
 function openGame() {
   show('game');
-  $('g-list').innerHTML = LESSONS.map((l, i) => `<li><span class="lt">${i + 1}. ${esc(l.title)}</span><span class="rb">${
-    ['back', 'net'].map(r => `<a class="btn" href="#p-${i + 1}-${r}">${r === 'back' ? '후위' : '전위'} · ${esc(DRILLS[l.id][r].name)} <b class="st">${stars(best(l.id, r))}</b></a>`).join('')}</span></li>`).join('');
+  $('g-list').innerHTML = UNITS.map(u => {
+    const ls = LESSONS.filter(l => l.unit === u.id), three = ls.reduce((a, l) => a + ['back', 'net'].filter(r => best(l.id, r) >= .99).length, 0);
+    return `<section class="gunit"><h2>${esc(u.title)}<small>별 셋 ${three} / ${ls.length * 2}</small></h2><ol class="glist">${ls.map(l => {
+      const i = LESSONS.indexOf(l);
+      return `<li><span class="lt">${i + 1}. ${esc(l.title)}</span><span class="rb">${
+        ['back', 'net'].map(r => `<a class="btn" href="#p-${i + 1}-${r}">${esc(DRILLS[l.id][r].name)} <b class="st">${stars(best(l.id, r))}</b></a>`).join('')}</span></li>`;
+    }).join('')}</ol></section>`;
+  }).join('');
 }
 /* ───────── 클릭 처리 ───────── */
 document.addEventListener('click', e => {
@@ -236,6 +251,5 @@ document.addEventListener('keydown', e => {
 addEventListener('claude:export', e => e.detail.setRows('#units', LESSONS.map((l, i) => ({ '번호': String(i + 1), '레슨': l.title, '주제': l.tags.join(', '), '완료': (S.lessons[l.id] || {}).done ? '완료' : '' }))));
 
 $('hero').innerHTML = courtSVG('복식 기본 대형: 우리 팀 서브');
-if (matchMedia('(max-width: 760px)').matches) document.querySelector('.gl').open = false;
 route();
 }

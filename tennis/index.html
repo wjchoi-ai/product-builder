@@ -104,9 +104,19 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .stats b{display:block;font-size:clamp(28px,4vw,38px);font-weight:900;line-height:1.1}
 .stats span{font-size:14px;color:#c4d4ea}
 .pill{display:inline-block;background:var(--ball);color:#10243d;font-weight:800;font-size:14px;border-radius:999px;padding:2px 12px;margin-bottom:14px}
-.units{display:grid;gap:28px;margin-top:20px}
-.unit h3{margin-bottom:8px}
-.unit h3 .mute{font-weight:400;font-size:15px}
+.units{display:grid;gap:10px;margin-top:20px}
+.unit{border:1px solid var(--line);border-radius:14px;padding:0 14px;background:#fff}
+.unit>summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 0}
+.unit>summary::-webkit-details-marker{display:none}
+.unit>summary h3{margin:0;font-size:18px}
+.unit>summary .mute{grid-column:1/-1;font-size:14px}
+.unit>summary .up{font-size:14px;font-weight:800;color:var(--us);white-space:nowrap}
+.unit>summary .up::after{content:' ＋';color:var(--mute);font-weight:400}
+.unit[open]>summary .up::after{content:' －'}
+.ubar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.ubar i{display:block;height:100%;background:var(--us);border-radius:3px}
+.unit ol.lessons{margin-bottom:6px}
+.unit ol.lessons li:last-child a{border-bottom:0}
 ol.lessons{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 ol.lessons a{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;min-height:60px}
 ol.lessons a:hover,ol.lessons a:focus-visible{background:var(--soft)}
@@ -203,6 +213,8 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .role b{font-size:19px}.role span{color:var(--mute);font-size:15px}
 .role.on{border-color:var(--us);background:color-mix(in srgb,var(--us) 10%,var(--bg))}
 .st{color:#e3a400;letter-spacing:.05em}
+.gunit{margin-top:26px}.gunit:first-child{margin-top:0}
+.gunit h2{font-size:20px;margin-bottom:8px}.gunit h2 small{font-weight:400;font-size:14px;color:var(--mute);margin-left:8px}
 .glist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .glist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 4px;border-bottom:1px solid var(--line)}
 .rb{display:flex;flex-wrap:wrap;gap:8px}
@@ -219,14 +231,14 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <main id="home">
   <section class="band" id="hero-band"><div class="wrap hero">
     <div>
-      <span class="pill">시범판 · 레슨 5개</span>
+      <span class="pill">시범판 · 레슨 33개</span>
       <h1>복식 전술 가이드</h1>
       <p>테니스 복식의 자리와 움직임을 코트 그림으로 배웁니다. 하루 한 레슨, 그림을 보고 푸는 퀴즈, 틀린 문제는 간격을 두고 다시 복습합니다.</p>
       <div id="cta"></div>
       <div class="stats">
-        <div><b id="st-l">0 / 5</b><span>마친 레슨</span></div>
+        <div><b id="st-l">0 / 33</b><span>마친 레슨</span></div>
         <div><b id="st-r">0</b><span>오늘 복습</span></div>
-        <div><b id="st-g">0 / 10</b><span>별 셋 연습</span></div>
+        <div><b id="st-g">0 / 66</b><span>별 셋 연습</span></div>
       </div>
     </div>
     <div id="hero"></div>
@@ -236,7 +248,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
     <div>
       <h2>레슨</h2>
       <div class="units" id="units"></div>
-      <p class="soon">공식 자료에서 뽑은 복식 전술은 44개입니다(서브 10 · 리턴 10 · 네트 9 · 베이스라인 6 · 전환 5 · 소통 4). 시범판에는 그중 기초 5개 레슨이 들어 있습니다.</p>
+      <p class="soon">공식 자료에서 뽑은 복식 전술은 44개입니다(서브 10 · 리턴 10 · 네트 9 · 베이스라인 6 · 전환 5 · 소통 4). 이 44개를 7단원 33개 레슨에 모두 담았습니다(1단원 레슨은 여러 전술을 함께 다룹니다).</p>
     </div>
     <div>
       <h2>게임</h2>
@@ -245,7 +257,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
         <p>레슨이 끝나면 바로 그 전술을 직접 해 봅니다. 후위나 전위를 골라 내 선수를 움직이고, 공이 날아가는 동안 제자리를 찾고, 서브·리턴 방향을 고르세요.</p>
         <a class="btn pri" href="#game">연습 모음 보기</a>
       </div>
-      <details class="gl" open><summary><h2>용어</h2></summary>
+      <details class="gl"><summary><h2>용어</h2></summary>
       <dl class="gloss" id="gloss"></dl></details>
     </div>
   </div></section>
@@ -280,9 +292,9 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
   <section class="band lhead"><div class="wrap">
     <a href="#">← 목록</a>
     <h1>실전 연습 모음</h1>
-    <p style="color:#dce7f5;max-width:60ch">레슨마다 후위·전위 두 역할로 연습할 수 있습니다. 내 선수를 직접 움직여 자리를 잡고, 서브·리턴·발리 방향을 고릅니다.</p>
+    <p style="color:#dce7f5;max-width:60ch">레슨마다 두 역할로 연습할 수 있습니다. 내 선수를 직접 움직여 자리를 잡고, 서브·리턴·발리 방향을 고릅니다.</p>
   </div></section>
-  <section class="band"><div class="wrap"><ol class="glist" id="g-list"></ol></div></section>
+  <section class="band"><div class="wrap" id="g-list"></div></section>
 </main>
 
 <script src="court.js"></script>
