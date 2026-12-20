@@ -157,7 +157,9 @@ function startDrill(r) {
     const o = r === 'back' ? 'net' : 'back';
     $('drill').querySelector('.fnav').innerHTML = `<button data-role="${r}">다시 하기 ↺</button><button data-role="${o}" class="pri">${esc(ro(roleName(lid, o)))} 해 보기 →</button>`;
   });
-  $('drill').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  // 휴대폰에서는 연습 화면(질문·코트·보기)이 한 화면에 꽉 차도록 맨 위에 맞춥니다
+  const top = $('drill').getBoundingClientRect().top + scrollY - (matchMedia('(max-width: 760px)').matches ? 4 : 16);
+  scrollTo({ top, behavior: 'smooth' });
 }
 function drawFrame() {
   const { L, f } = cur, F = L.frames[f];

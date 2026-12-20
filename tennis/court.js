@@ -51,7 +51,11 @@ function drawScene(svg, sc) {
   }).join('');
   q('.zones').innerHTML = (sc.z || []).map(([x1, y1, x2, y2, k, t]) => {
     const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1);
-    return `<g class="zone ${k || 'hint'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".3"/>${t ? `<text x="${x + w / 2}" y="${h < 2 ? y - .3 : y + h / 2 + .28}">${escS(t)}</text>` : ''}</g>`;
+    // 좁고 긴 영역은 글자가 옆 영역과 겹치지 않게 세로로 씁니다
+    const tw = t ? String(t).length * .68 : 0, vert = t && tw > w + .2 && h > w && h >= tw;
+    const label = !t ? '' : vert ? `<text transform="translate(${x + w / 2 + .24} ${y + h / 2}) rotate(-90)">${escS(t)}</text>`
+      : `<text x="${x + w / 2}" y="${h < 2 ? y - .3 : y + h / 2 + .28}">${escS(t)}</text>`;
+    return `<g class="zone ${k || 'hint'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".3"/>${label}</g>`;
   }).join('');
   q('.arrows').innerHTML = (sc.a || []).map(([x1, y1, x2, y2, k]) => {
     // 화살촉이 선수·공 그림에 가리지 않게 끝을 조금 줄입니다
