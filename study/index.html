@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI 공부 지도</title>
-<meta name="claude:search" content="AI를 처음 공부하는 사람이 AICE Basic, ADsP, 파이썬, AICE Associate 순서로 따라가는 학습 안내 페이지. 단계마다 할 일을 체크하고 무료 강의 링크를 눌러 공부하며, 진행률이 노선도처럼 표시된다. 자격증 공부 로드맵, 스터디 플래너, 커리큘럼 체크리스트.">
+<meta name="claude:search" content="AI를 처음 공부하는 사람을 위한 하루 한 레슨 학습 사이트. 오늘의 개념 소개, 영상 보기, 떠올리기 퀴즈, 핵심 요약 순서로 공부하고, 틀린 문제는 며칠 뒤 복습으로 다시 나온다. 진행 상황과 연속 학습일이 저장되고 백업 코드로 기기를 옮길 수 있다. AICE, ADsP 자격증 공부 로드맵, 스터디 플래너, 온라인 강의 커리큘럼.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
@@ -12,62 +12,146 @@
 :root{color-scheme:light dark;
   --bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8eaee);--mute:light-dark(#5a606c,#9aa1ad);
   --line:light-dark(#dfe2e7,#262b34);--soft:light-dark(#f4f6f9,#171b22);
-  --red:light-dark(#c1121f,#ff5a64);--blue:light-dark(#0b4f8a,#6fb3ff);--py:light-dark(#2f7d4f,#5fd08f)}
+  --red:light-dark(#c1121f,#ff5a64);--blue:light-dark(#0b4f8a,#6fb3ff);--py:light-dark(#2f7d4f,#5fd08f);
+  --ok:light-dark(#e6f4ec,#14301f);--bad:light-dark(#fbe9ea,#3a1518)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 body{margin:0;word-break:keep-all;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
 a{color:var(--blue)}
-h1,h2,h3{font-family:Literata,"Noto Sans KR",serif;line-height:1.1;margin:0}
-h1{font-size:clamp(34px,6vw,52px);font-weight:600}
-h2{font-size:clamp(26px,3.6vw,36px);font-weight:600}
-h3{font-size:19px;font-weight:600;font-family:"Noto Sans KR",sans-serif}
+h1,h2{font-family:Literata,"Noto Sans KR",serif;line-height:1.1;margin:0;font-weight:600}
+h1{font-size:clamp(34px,6vw,52px)}
+h2{font-size:clamp(26px,3.6vw,36px)}
+h3{font-size:19px;font-weight:600;margin:0}
 .band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1180px;margin:0 auto}
-header{border-bottom:3px solid var(--ink)}
-.lede{max-width:62ch;margin:14px 0 0;color:var(--mute);font-size:17px}
+.lede{max-width:62ch;margin:12px 0 0;color:var(--mute);font-size:17px}
+.mute{color:var(--mute)}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.pri:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+textarea{font:inherit;font-size:16px;width:100%;min-height:90px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.tag{display:inline-block;font-size:13px;border-radius:6px;padding:0 7px;margin-left:6px;vertical-align:1px;background:var(--soft);color:var(--ink);font-weight:400}
+.tag.free{background:color-mix(in srgb,var(--py) 18%,transparent)}
+.tag.warn{background:color-mix(in srgb,var(--red) 15%,transparent)}
+.hide{display:none!important}
 
-/* 노선도 */
-.route{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative}
+/* 첫 화면: 오늘의 레슨 */
+header{border-bottom:3px solid var(--ink)}
+.today{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;margin-top:28px}
+@media(max-width:760px){.today{grid-template-columns:1fr}}
+.tcard{background:var(--soft);border-radius:18px;padding:clamp(20px,3vw,32px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-items:start}
+.tnum{font:600 clamp(64px,10vw,110px)/.9 Literata,serif;color:var(--red)}
+.tcard small{display:block;color:var(--mute);font-size:14px}
+.tcard .tt{font-size:clamp(21px,2.6vw,28px);font-weight:800;line-height:1.3;margin:4px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chips span{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:2px 12px;font-size:14px}
+.tacts{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:480px){.tcard{grid-template-columns:1fr}.tnum{font-size:64px}}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-content:start}
+.stat{border-top:3px solid var(--ink);padding-top:8px}
+.stat b{display:block;font:600 clamp(32px,4.5vw,44px)/1.05 Literata,serif}
+.stat span{font-size:14px;color:var(--mute)}
+.stat.r b{color:var(--red)}
+.stat.g b{color:var(--py)}
+.stat .btn{margin-top:6px;min-height:40px;font-size:15px;padding:0 12px}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:22px;font-size:15px}
+
+/* 레슨 목록 */
+.units{display:grid;gap:28px;margin-top:24px}
+.unit h3{margin-bottom:8px}
+.unit h3 .mute{font-weight:400;font-size:15px}
+ol.lessons{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+ol.lessons a{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;min-height:60px}
+ol.lessons a:hover,ol.lessons a:focus-visible{background:var(--soft)}
+.ln{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:600 16px Literata,serif}
+.ln.done{background:var(--red);border-color:var(--red);color:#fff}
+.ln.next{border-color:var(--red);color:var(--red)}
+.lt{font-weight:600}
+.lt small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.ls{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap}
+.soon{margin-top:10px;font-size:15px;color:var(--mute)}
+
+/* 레슨 화면 */
+#lesson{min-height:100vh}
+.lhead{border-bottom:3px solid var(--ink)}
+.back{margin-bottom:16px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:22px;list-style:none;padding:0}
+.steps li{border-top:4px solid var(--line);padding-top:6px;font-size:14px;color:var(--mute)}
+.steps li.on{border-color:var(--red);color:var(--ink);font-weight:600}
+.steps li.ok{border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.pane{max-width:820px}
+.pane h2{margin-bottom:14px}
+.goal{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.goal li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;font-size:17px}
+.goal li b{width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:600 15px Literata,serif}
+.box{background:var(--soft);border-radius:14px;padding:16px 18px;margin:16px 0}
+.box b{display:block;margin-bottom:4px}
+.video{display:grid;gap:16px}
+.vid{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.vid .frame{position:relative;aspect-ratio:16/9;background:#000}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vid .vi{padding:12px 16px}
+.vid .vi a{font-weight:600}
+.vid .vi small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.vid.opt{border-style:dashed}
+.watch{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:15px}
+.watch input{width:22px;height:22px;accent-color:var(--red)}
+.q{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.q p{margin:0 0 10px;font-weight:600;font-size:17px}
+.q .opts{display:grid;gap:8px}
+.q .opts button{justify-content:flex-start;text-align:left;width:100%;padding:10px 14px;line-height:1.45}
+.q .opts button:disabled{opacity:1;cursor:default;color:var(--mute)}
+.q .opts button.right,.q .opts button.wrong{color:var(--ink)}
+.q .opts button.right{background:var(--ok);border-color:var(--py)}
+.q .opts button.wrong{background:var(--bad);border-color:var(--red)}
+.q .ex{margin-top:10px;font-size:15px;padding:10px 12px;border-radius:10px;background:var(--soft)}
+.q .ex b{margin-right:6px}
+.sum{margin:0 0 16px;padding-left:20px;display:grid;gap:8px;font-size:17px}
+.score{font:600 clamp(40px,6vw,56px)/1 Literata,serif;color:var(--red)}
+.pnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.links{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.links a{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:44px}
+.links a:hover,.links a:focus-visible{border-color:var(--blue)}
+.links .t{font-weight:600;color:var(--blue)}
+.links .t::after{content:" ↗"}
+.links .d{display:block;font-size:14px;color:var(--mute);margin-top:2px}
+
+/* 용어 사전 */
+.gloss-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.gloss-top input{font:inherit;font-size:16px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 240px}
+dl.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin:16px 0 0}
+dl.gloss div{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+dl.gloss dt{font-weight:800}
+dl.gloss dt small{font-weight:400;color:var(--mute);margin-left:6px}
+dl.gloss dd{margin:4px 0 0;font-size:15px}
+
+/* 로드맵(기존) */
+.road{border-top:3px solid var(--ink)}
+.route{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative}
 .route::before{content:"";position:absolute;left:8%;right:8%;top:38px;height:6px;background:var(--red);border-radius:3px}
 .st{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;position:relative;padding-inline:6px}
-.st a{color:inherit;text-decoration:none;display:contents}
 .dot{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--red) calc(var(--p)*1%),var(--line) 0);box-shadow:0 0 0 6px var(--bg)}
 .dot b{width:62px;height:62px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font:600 18px Literata,serif}
 .st .txt{display:flex;flex-direction:column;align-items:inherit}
 .st .cert{font-weight:800;font-size:18px;margin-top:6px}
 .st .sub{color:var(--mute);font-size:14px}
 .st.opt .dot{background:conic-gradient(var(--blue) calc(var(--p)*1%),var(--line) 0)}
-.pyline{margin:18px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}
-.pybar{grid-column:2/4;height:30px;border-radius:15px;background:var(--line);position:relative;overflow:hidden}
-.pybar i{position:absolute;inset:0 auto 0 0;background:var(--py);width:calc(var(--p)*1%)}
-.pybar span{position:relative;display:block;padding:0 14px;line-height:30px;font-size:14px;font-weight:600;color:var(--ink)}
-.pyline .lbl{font-size:14px;color:var(--mute);text-align:right;padding-right:12px}
 @media(max-width:640px){
   .route{grid-template-columns:1fr;gap:18px}
   .route::before{left:40px;right:auto;top:20px;bottom:20px;width:6px;height:auto}
   .st{flex-direction:row;text-align:left;gap:14px}
-  .st .txt{display:flex;flex-direction:column}
   .st .cert{margin:0}
-  .pyline{grid-template-columns:1fr}.pybar{grid-column:1}.pyline .lbl{text-align:left;padding:0 0 4px}
 }
-
-/* 다음 할 일 */
-.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:28px}
-.nx{background:var(--soft);border-radius:14px;padding:18px 20px}
-.nx small{display:block;color:var(--mute);font-size:14px}
-.nx p{margin:4px 0 0;font-weight:600;font-size:17px}
-.total{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-top:22px}
-.total strong{font:600 clamp(44px,7vw,64px)/1 Literata,serif;color:var(--red)}
-.total span{color:var(--mute)}
-
-/* 단계 */
-.stage{border-top:1px solid var(--line)}
-.shead{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
-.meta{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mute);font-size:15px;margin-top:10px}
+details.stage{border-top:1px solid var(--line);padding-block:6px}
+details.stage summary{cursor:pointer;padding:14px 0;font-weight:800;font-size:19px;min-height:44px}
+details.stage summary .mute{font-weight:400;font-size:15px;margin-left:8px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mute);font-size:15px}
 .meta b{color:var(--ink)}
-.why{max-width:70ch;margin:14px 0 0}
-.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;margin-top:24px}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;margin:18px 0 22px}
 @media(max-width:820px){.cols{grid-template-columns:1fr}}
 .cols h3{margin-bottom:10px}
 ul.tasks{list-style:none;margin:0;padding:0}
@@ -76,55 +160,75 @@ ul.tasks label{display:flex;gap:12px;align-items:flex-start;padding:11px 0;curso
 ul.tasks input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--red)}
 ul.tasks .w{flex:none;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin-left:auto;white-space:nowrap}
 ul.tasks input:checked~span:first-of-type{text-decoration:line-through;color:var(--mute)}
-ul.links{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-ul.links a{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:44px}
-ul.links a:hover,ul.links a:focus-visible{border-color:var(--blue)}
-ul.links .t{font-weight:600;color:var(--blue)}
-ul.links .t::after{content:" ↗"}
-ul.links .d{display:block;font-size:14px;color:var(--mute);margin-top:2px}
-.tag{display:inline-block;font-size:13px;border-radius:6px;padding:0 7px;margin-left:6px;vertical-align:1px;background:var(--soft);color:var(--ink);font-weight:400}
-.tag.free{background:color-mix(in srgb,var(--py) 18%,transparent)}
-.tag.warn{background:color-mix(in srgb,var(--red) 15%,transparent)}
-.tip{margin-top:18px;background:var(--soft);border-left:4px solid var(--red);border-radius:0 12px 12px 0;padding:14px 16px;font-size:15px}
-.tip.py{border-color:var(--py)}
+.tip{margin-top:16px;background:var(--soft);border-left:4px solid var(--red);border-radius:0 12px 12px 0;padding:14px 16px;font-size:15px}
 .tip b{display:block;margin-bottom:2px}
-.pystage .dothead{color:var(--py)}
-.alt{background:var(--soft)}
-.alt .tip{background:var(--bg)}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:22px}
 .rules div{border-top:3px solid var(--py);padding-top:10px}
 .rules b{display:block;font-size:17px}
 .rules p{margin:4px 0 0;color:var(--mute);font-size:15px}
+
 footer{border-top:3px solid var(--ink);font-size:14px;color:var(--mute)}
 footer p{margin:0 0 8px;max-width:80ch}
-button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-button:hover{border-color:var(--ink)}
-:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:20px;font-size:15px}
-@media(prefers-reduced-motion:no-preference){.dot,.pybar i{transition:all .3s}}
+.backup{display:grid;gap:10px;max-width:820px;margin:14px 0 22px}
+.backup .row{display:flex;flex-wrap:wrap;gap:10px}
+.backup textarea{min-height:70px;font-size:14px}
+.msg{font-size:15px;color:var(--ink);min-height:1.5em}
+@media(prefers-reduced-motion:no-preference){.dot{transition:all .3s}}
 </style>
 </head>
 <body>
 
+<div id="home">
 <header class="band">
   <div class="wrap">
     <h1>AI 공부 지도</h1>
-    <p class="lede">코딩도 통계도 처음인 사람을 위한 순서입니다. 할 일을 하나씩 체크하고, 무료 강의 링크를 눌러 공부하세요. 체크한 내용은 이 브라우저에 저장됩니다.</p>
-
-    <ol class="route" id="route"></ol>
-    <div class="pyline"><div class="lbl">함께 하기 · 하루 30분</div><div class="pybar" id="pybar"><i></i><span>파이썬 기초</span></div></div>
-
-    <div class="total"><strong id="pct">0%</strong><span id="cnt">0 / 0 완료</span><span>예상 기간: 약 4~5개월 (하루 1시간 기준)</span></div>
-    <div class="next" id="next"></div>
-    <nav class="nav" aria-label="단계 바로가기">
-      <a href="#s1">1단계 AI 맛보기</a><a href="#s2">2단계 통계·데이터</a><a href="#py">파이썬</a><a href="#s3">3단계 머신러닝</a><a href="#alt">다른 길: 생성형 AI 활용</a>
+    <p class="lede">하루에 레슨 하나씩. 오늘의 개념을 보고, 영상을 보고, 퀴즈로 떠올려 보고, 요약으로 정리합니다. 틀린 문제는 며칠 뒤 복습에 다시 나옵니다.</p>
+    <div class="today">
+      <div class="tcard" id="tcard"></div>
+      <div class="stats">
+        <div class="stat r"><b id="st-streak">0일</b><span>연속 학습</span></div>
+        <div class="stat"><b id="st-lessons">0 / 10</b><span>시범 레슨 완료</span></div>
+        <div class="stat g"><b id="st-review">0</b><span>오늘 복습할 문제</span><br><a class="btn hide" id="st-review-btn" href="#review">복습 시작</a></div>
+        <div class="stat"><b id="st-acc">–</b><span>퀴즈 정답률</span></div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="바로가기">
+      <a href="#lessons-sec">레슨 목록</a><a href="#gloss-sec">용어 사전</a><a href="#road-sec">전체 로드맵</a><a href="#backup-sec">기록 백업</a>
     </nav>
   </div>
 </header>
 
-<main id="stages"></main>
+<section class="band" id="lessons-sec">
+  <div class="wrap">
+    <h2>레슨 목록</h2>
+    <p class="lede">시범판입니다. 1단계 전체(4개)와 2단계 앞부분(6개)이 준비되어 있습니다.</p>
+    <div class="units" id="units"></div>
+    <p class="soon">다음 레슨(확률, 파이썬 첫걸음 등)은 시범판을 써 본 의견을 반영해 이어서 만듭니다.</p>
+  </div>
+</section>
 
-<section class="band" id="rules-sec">
+<section class="band" id="gloss-sec" style="background:var(--soft)">
+  <div class="wrap">
+    <h2>용어 사전</h2>
+    <p class="lede">레슨에 나온 용어를 모았습니다. 완료한 레슨의 용어만 보거나 전체를 볼 수 있습니다.</p>
+    <div class="gloss-top">
+      <input type="search" id="gq" placeholder="용어 찾기 (예: 과적합)" aria-label="용어 찾기">
+      <label class="watch"><input type="checkbox" id="gall"> 아직 안 배운 용어도 보기</label>
+    </div>
+    <dl class="gloss" id="gloss"></dl>
+  </div>
+</section>
+
+<section class="band road" id="road-sec">
+  <div class="wrap">
+    <h2>전체 로드맵</h2>
+    <p class="lede">4~5개월 전체 순서입니다. 레슨이 아직 없는 부분은 아래 체크리스트와 자료로 공부하세요.</p>
+    <ol class="route" id="route"></ol>
+    <div id="stages" style="margin-top:28px"></div>
+  </div>
+</section>
+
+<section class="band">
   <div class="wrap">
     <h2>바이브 코딩을 해 봤다면 꼭 지킬 것</h2>
     <div class="rules">
@@ -136,188 +240,537 @@ button:hover{border-color:var(--ink)}
   </div>
 </section>
 
-<footer class="band">
+<footer class="band" id="backup-sec">
   <div class="wrap">
-    <p>링크와 시험 정보는 2026년 12월 기준으로 정리했습니다. 시험 일정·응시료·출제 범위는 해마다 바뀌니 응시 전에 데이터자격검정(dataq.or.kr)과 AICE(aice.study) 공식 사이트에서 꼭 확인하세요.</p>
-    <p>“무료”는 강의를 보는 비용 기준입니다. 자격증 응시료는 따로 듭니다. “유튜브 검색” 링크는 특정 채널이 아니라 검색 결과로 연결되니, 최근에 올라오고 조회수가 많은 강의를 고르세요.</p>
-    <button type="button" id="reset">체크 모두 지우기</button>
+    <h2 style="color:var(--ink)">기록 백업</h2>
+    <p>공부 기록은 이 브라우저에만 저장됩니다. 휴대폰과 PC를 함께 쓰거나 브라우저 데이터를 지울 예정이라면, 백업 코드를 만들어 다른 기기에 붙여 넣으세요.</p>
+    <div class="backup">
+      <div class="row"><button type="button" id="bk-make">백업 코드 만들기</button><button type="button" id="bk-copy" class="hide">복사</button></div>
+      <textarea id="bk-code" aria-label="백업 코드" placeholder="여기에 백업 코드가 나옵니다. 다른 기기에서는 여기에 붙여 넣고 ‘불러오기’를 누르세요."></textarea>
+      <div class="row"><button type="button" id="bk-load">불러오기</button><button type="button" id="reset">기록 모두 지우기</button></div>
+      <div class="msg" id="bk-msg" role="status"></div>
+    </div>
+    <p>영상은 각 채널이 올린 무료 강의이고, 영상이 있는지와 제목은 2026년 12월에 확인했습니다. 영상 내용과 퀴즈는 ADsP 표준 교재 내용을 기준으로 정리했지만, 시험 범위와 일정은 데이터자격검정(dataq.or.kr)과 AICE(aice.study) 공식 사이트에서 꼭 확인하세요.</p>
   </div>
 </footer>
+</div>
+
+<main id="lesson" class="hide"></main>
 
 <script>
 {
 const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
 
-const STAGES = [
-  { id:'s1', n:'1', name:'AI 맛보기', cert:'AICE Basic', weeks:'1~2주', opt:true,
-    why:'AI가 무엇이고 모델이 어떻게 만들어지는지 감을 잡는 단계입니다. 코딩 없이 화면을 눌러 모델을 만들어 봅니다. 건너뛰고 2단계부터 시작해도 됩니다.',
-    exam:'코딩 없는 실기 시험 · 국가공인 아님',
-    tasks:[
-      ['s1-1','AICE 홈페이지에서 Basic 시험 범위와 다음 시험 일정 확인','1일'],
-      ['s1-2','Elements of AI 1~2장 읽기: AI란 무엇인가, 문제를 푸는 방법','1주'],
-      ['s1-3','AICE 홈페이지의 실습 도구(AIDU ez)로 연습문제 풀어 보기','3일'],
-      ['s1-4','(선택) AICE Basic 응시','시험'],
-    ],
-    links:[
-      ['AICE 공식 홈페이지','https://aice.study/','시험 안내, 실습 도구 AIDU ez, 연습문제',['공식','한국어']],
-      ['Elements of AI','https://www.elementsofai.com/','헬싱키대학교의 AI 입문 강좌. 코딩 없이 개념만 배웁니다',['무료','영어 (브라우저 번역 추천)']],
-      ['유튜브: AICE Basic 강의','https://www.youtube.com/results?search_query='+encodeURIComponent('AICE Basic 강의'),'AIDU ez 사용법과 기출 풀이 영상',['무료','유튜브 검색']],
-    ],
-    tip:['한 줄 요약','“AI는 데이터에서 규칙을 스스로 찾는 프로그램”이라는 말을 자기 말로 설명할 수 있으면 이 단계는 충분합니다.']
-  },
-  { id:'s2', n:'2', name:'통계·데이터 기초', cert:'ADsP', weeks:'6~8주',
-    why:'머신러닝은 통계 위에 쌓은 기술입니다. 평균, 분산, 확률, 가설검정, 회귀를 알아야 “모델이 왜 이런 결과를 냈는지” 판단할 수 있습니다.',
-    exam:'필기(객관식) · 국가공인 민간자격 · 응시 자격 제한 없음',
-    tasks:[
-      ['s2-1','데이터자격검정 사이트에서 다음 ADsP 시험일을 확인하고 목표일 정하기','1일'],
-      ['s2-2','1과목 데이터 이해: 데이터와 정보, 데이터베이스, 빅데이터의 가치','1주'],
-      ['s2-3','2과목 데이터 분석 기획: 분석 방법론, 분석 과제 정하기','1주'],
-      ['s2-4','칸아카데미로 통계 기초: 평균·분산·확률·정규분포','2주'],
-      ['s2-5','3과목 데이터 분석: 통계 분석(가설검정·회귀)과 데이터 마이닝. 가장 어렵고 과락이 많은 과목','2~3주'],
-      ['s2-6','기출·예상문제 3회 이상 풀고 틀린 문제 정리','1주'],
-      ['s2-7','ADsP 응시','시험'],
-    ],
-    links:[
-      ['데이터자격검정 (ADsP 주관처)','https://www.dataq.or.kr/','시험 일정, 접수, 과목 안내',['공식','한국어']],
-      ['칸아카데미 통계와 확률','https://ko.khanacademy.org/math/statistics-probability','평균부터 가설검정까지 짧은 영상과 연습문제',['무료','한국어']],
-      ['유튜브: ADsP 무료 강의',yt('ADsP 무료 강의 비전공자'),'과목별 이론 강의',['무료','유튜브 검색']],
-      ['유튜브: ADsP 기출 해설',yt('ADsP 기출 해설'),'시험 2~3주 전부터 문제 풀이 영상',['무료','유튜브 검색']],
-      ['K-MOOC','https://www.kmooc.kr/','대학 통계 강의를 무료로 들을 수 있습니다. “통계” 검색',['무료','한국어']],
-      ['인프런: 노베이스를 위한 ADsP 생존 가이드','https://www.inflearn.com/course/노베이스를-위한-adsp-생존-가이드','비전공자용 입문 요약 강의',['가격 확인 필요','한국어']],
-    ],
-    tip:['교재 한 권은 사는 게 낫습니다','무료 강의만으로도 가능하지만, 대부분 특정 교재를 따라갑니다. 기출문제가 실린 최신판 교재 한 권을 정하고 영상을 거기에 맞추면 길을 잃지 않습니다. 3과목의 R 코드는 외우기보다 “결과표를 읽는 법”에 집중하세요.']
-  },
-  { id:'py', n:'Py', name:'파이썬 기초', cert:'함께 하기', weeks:'2단계와 함께, 하루 30분', python:true,
-    why:'3단계 실기 시험은 파이썬 코드를 직접 써야 합니다. ADsP를 공부하는 동안 하루 30분씩 미리 익혀 두면 3단계가 훨씬 수월합니다.',
-    exam:'자격증 없음 · Kaggle 과정을 마치면 무료 수료증',
-    tasks:[
-      ['py-1','Google Colab을 열고 print("hello") 실행해 보기 (설치 필요 없음)','1일'],
-      ['py-2','점프 투 파이썬 2장: 숫자, 문자열, 리스트, 딕셔너리','2주'],
-      ['py-3','점프 투 파이썬 3~4장: if, for, while, 함수','2주'],
-      ['py-4','Kaggle Learn: Python 과정 완료','1주'],
-      ['py-5','Kaggle Learn: Pandas 과정 완료 (표 데이터 다루기)','2주'],
-    ],
-    links:[
-      ['Google Colab','https://colab.research.google.com/','브라우저에서 바로 파이썬을 실행하는 무료 노트북',['무료','설치 없음']],
-      ['점프 투 파이썬','https://wikidocs.net/book/1','가장 많이 읽히는 한국어 파이썬 입문서. 본문 무료 공개',['무료','한국어']],
-      ['Kaggle Learn: Python','https://www.kaggle.com/learn/python','짧은 설명과 바로 풀어 보는 연습문제',['무료','영어']],
-      ['Kaggle Learn: Pandas','https://www.kaggle.com/learn/pandas','데이터 분석의 기본 도구 pandas',['무료','영어']],
-      ['유튜브: 파이썬 기초 강의',yt('파이썬 기초 강의 입문'),'글이 어려우면 영상으로',['무료','유튜브 검색']],
-    ],
-    tip:['영어 강의가 부담스럽다면','Kaggle은 영어지만 문장이 짧아 브라우저 번역으로 충분히 따라갈 수 있습니다. 모르는 부분은 AI에게 “이 연습문제가 뭘 요구하는지 설명해 줘”라고 물어보세요. 답 코드는 받지 않습니다.']
-  },
-  { id:'s3', n:'3', name:'머신러닝 실습', cert:'AICE Associate', weeks:'약 2개월',
-    why:'파이썬으로 데이터를 정리하고, 머신러닝 모델을 만들고, 성능을 평가하는 전 과정을 직접 해 봅니다. 앞에서 배운 통계와 파이썬이 실력으로 바뀌는 단계입니다.',
-    exam:'파이썬 실기 시험 · 국가공인 민간자격 (2024년 12월 공인)',
-    tasks:[
-      ['s3-1','Google 머신러닝 단기집중과정: 선형 회귀, 로지스틱 회귀, 분류','2주'],
-      ['s3-2','Kaggle Learn: Intro to Machine Learning 완료','1주'],
-      ['s3-3','Kaggle Learn: Intermediate Machine Learning 완료 (결측치, 범주형 데이터)','2주'],
-      ['s3-4','AICE 홈페이지에서 Associate 시험 범위와 샘플 문항 확인하고 풀어 보기','1주'],
-      ['s3-5','작은 프로젝트 하나: 공개 데이터로 예측 모델을 만들어 GitHub에 올리기','2주'],
-      ['s3-6','AICE Associate 응시','시험'],
-    ],
-    links:[
-      ['AICE 공식 홈페이지','https://aice.study/','Associate 시험 안내와 연습 환경',['공식','한국어']],
-      ['Google 머신러닝 단기집중과정','https://developers.google.com/machine-learning/crash-course?hl=ko','구글이 만든 머신러닝 입문. 그림과 실습이 많습니다',['무료','한국어 일부']],
-      ['Kaggle Learn: Intro to Machine Learning','https://www.kaggle.com/learn/intro-to-machine-learning','첫 모델 만들기: 의사결정나무, 랜덤 포레스트',['무료','영어']],
-      ['Kaggle Learn: Intermediate Machine Learning','https://www.kaggle.com/learn/intermediate-machine-learning','실제 데이터의 지저분한 부분 다루기',['무료','영어']],
-      ['유튜브: 혼자 공부하는 머신러닝+딥러닝',yt('혼자 공부하는 머신러닝 딥러닝 강의'),'한국어로 머신러닝 전 과정을 설명하는 강의',['무료','유튜브 검색']],
-      ['유튜브: AICE Associate 기출 풀이',yt('AICE Associate 문제 풀이'),'시험 형식에 익숙해지기',['무료','유튜브 검색']],
-    ],
-    tip:['여기까지 오면','이후 목표에 따라 갈라집니다. 공공기관·공기업이 목표면 빅데이터분석기사, 민간·실무가 목표면 AWS나 Google Cloud의 머신러닝 엔지니어 자격으로 이어가세요.']
-  },
+/* ───────── 레슨 데이터 ───────── */
+const UNITS = [
+  { id:'s1', title:'1단계 · AI 맛보기', sub:'AICE Basic 준비 · 레슨 4개' },
+  { id:'s2', title:'2단계 · 통계·데이터 기초', sub:'ADsP 1과목과 통계 첫걸음 · 레슨 6개 (2단계의 앞부분)' },
 ];
 
-const ALT = { id:'alt', name:'다른 길: 생성형 AI 활용', cert:'AWS Certified AI Practitioner', weeks:'2~4주',
-  why:'AI 개발자가 아니라 지금 하는 일에서 ChatGPT·Claude 같은 생성형 AI를 잘 쓰는 게 목적이라면, 통계와 코딩 대신 이 길이 더 빠릅니다. 생성형 AI, 프롬프트, RAG, 책임 있는 AI 개념을 다룹니다.',
-  exam:'객관식 · 한국어 응시 가능 · 응시료는 공식 페이지 확인',
-  tasks:[
-    ['a-1','공식 시험 안내에서 출제 범위(시험 가이드) 읽기','1일'],
-    ['a-2','AWS Skill Builder 무료 과정으로 개념 공부','2~3주'],
-    ['a-3','한국어 공식 연습문제 20문항 풀기','2일'],
-    ['a-4','AWS AI Practitioner 응시','시험'],
+const LESSONS = [
+{ id:'l1', unit:'s1', title:'AI, 머신러닝, 딥러닝은 어떻게 다를까', min:20,
+  goal:['인공지능(AI)은 가장 넓은 말이다','머신러닝은 데이터에서 규칙을 스스로 찾는다','딥러닝은 신경망을 여러 층 쌓은 머신러닝이다'],
+  why:'뉴스와 자격증 시험에 이 세 단어가 섞여 나옵니다. 관계를 한 번 정확히 잡아 두면 이후 모든 레슨이 이 그림 위에 쌓입니다.',
+  ana:['비유: 스팸 메일 거르기','사람이 “‘무료’라는 말이 들어가면 스팸”처럼 규칙을 직접 쓰면 규칙 기반 프로그램입니다. 스팸과 정상 메일 수천 통을 보여 주고 컴퓨터가 구별법을 스스로 찾게 하면 머신러닝입니다.'],
+  videos:[{id:'jPs3n9Vou9c',t:'이 영상 하나면 인공지능, 머신러닝, 딥러닝 이해가 됩니다',ch:'메타코드M',len:'6분'}],
+  quiz:[
+    {q:'세 용어의 관계로 옳은 것은?',o:['딥러닝 ⊃ 머신러닝 ⊃ 인공지능','인공지능 ⊃ 머신러닝 ⊃ 딥러닝','머신러닝 ⊃ 인공지능 ⊃ 딥러닝','셋은 서로 관계없는 기술이다'],a:1,e:'인공지능이 가장 넓은 개념이고, 그 안에 머신러닝, 다시 그 안에 딥러닝이 있습니다.'},
+    {q:'머신러닝의 핵심 특징은?',o:['사람이 모든 규칙을 직접 코드로 적는다','데이터에서 규칙(패턴)을 스스로 찾는다','반드시 로봇 몸체가 필요하다','인터넷 검색 결과를 그대로 보여 준다'],a:1,e:'머신러닝은 규칙을 사람이 다 쓰는 대신, 예시 데이터에서 규칙을 학습합니다.'},
+    {q:'“메일에 ‘무료’가 들어가면 스팸으로 분류”라고 사람이 규칙을 직접 적은 프로그램은?',o:['딥러닝','머신러닝','규칙 기반 프로그램','강화학습'],a:2,e:'사람이 규칙을 직접 정했으므로 데이터에서 배운 것이 아닙니다. 넓게는 AI라고 부를 수 있어도 머신러닝은 아닙니다.'},
+    {q:'딥러닝을 가장 잘 설명한 것은?',o:['여러 층의 인공신경망을 사용하는 머신러닝 방법','아주 깊은 바다를 탐사하는 AI','데이터 없이 동작하는 AI','엑셀의 고급 함수 모음'],a:0,e:'딥(deep)은 신경망의 층이 깊다(많다)는 뜻입니다.'},
   ],
-  links:[
-    ['AWS AI Practitioner 공식 안내','https://aws.amazon.com/ko/certification/certified-ai-practitioner/','시험 가이드, 응시료, 접수',['공식','한국어']],
-    ['AWS Skill Builder','https://skillbuilder.aws/','AWS 공식 학습 사이트. “AI Practitioner” 검색',['일부 무료','한국어 일부']],
-    ['유튜브: AWS AI Practitioner 강의',yt('AWS AI Practitioner AIF-C01 강의'),'요약 강의와 문제 풀이',['무료','유튜브 검색']],
+  sum:['인공지능(AI): 사람처럼 판단하는 것처럼 보이게 만드는 기술 전체','머신러닝: 데이터에서 규칙을 스스로 찾는 AI 방법','딥러닝: 여러 층의 인공신경망을 쓰는 머신러닝','규칙을 사람이 직접 적으면 머신러닝이 아니다'],
+  terms:['ai','ml','dl','rule'] },
+
+{ id:'l2', unit:'s1', title:'머신러닝은 어떻게 배울까', min:30,
+  goal:['데이터는 특성(입력)과 레이블(정답)로 이루어진다','지도학습은 정답이 있는 데이터로 배운다','비지도학습은 정답 없이 비슷한 것끼리 묶고, 강화학습은 보상으로 배운다'],
+  why:'시험에서 “이 문제는 어떤 학습 방법인가”를 묻는 문제가 자주 나옵니다. 데이터에 정답이 있는지만 보면 대부분 구별됩니다.',
+  ana:['비유: 공부하는 세 가지 방법','지도학습은 답지가 있는 문제집으로 공부하기, 비지도학습은 답지 없이 비슷한 문제끼리 묶어 보기, 강화학습은 게임처럼 해 보고 점수를 받으며 요령을 익히기입니다.'],
+  videos:[{id:'qJoqYKdDwKI',t:'머신러닝의 종류와 특징: 지도학습, 비지도학습, 강화학습',ch:'친절한 AI',len:'15분'}],
+  quiz:[
+    {q:'고양이와 개 사진마다 “고양이”, “개” 이름표를 붙인 데이터로 학습시켰다. 어떤 학습인가?',o:['지도학습','비지도학습','강화학습','규칙 기반'],a:0,e:'이름표(정답, 레이블)가 있는 데이터로 배우므로 지도학습입니다.'},
+    {q:'고객 구매 기록을 정답 없이 비슷한 고객끼리 몇 그룹으로 나눴다. 어떤 학습인가?',o:['지도학습','비지도학습(군집화)','강화학습','회귀'],a:1,e:'정답 없이 비슷한 것끼리 묶는 것은 비지도학습의 대표인 군집화(클러스터링)입니다.'},
+    {q:'게임 AI가 이기면 점수를 받고 지면 점수를 잃으며 전략을 익혔다. 어떤 학습인가?',o:['지도학습','비지도학습','강화학습','전이학습'],a:2,e:'행동에 대한 보상(점수)으로 배우는 방식이 강화학습입니다.'},
+    {q:'집값을 예측하는 모델에서 “집 크기, 방 개수”는 무엇에 해당하나?',o:['레이블(정답)','특성(feature, 입력)','모델','정확도'],a:1,e:'예측에 쓰는 입력 정보가 특성이고, 맞혀야 할 집값이 레이블입니다.'},
   ],
-  tip:['무료와 유료가 섞여 있습니다','Skill Builder에는 무료 과정과 유료 구독 과정이 함께 있습니다. 무료 과정과 공식 연습문제만으로 시작해 보고, 부족할 때만 구독을 고려하세요.']
+  sum:['특성(feature) = 입력 정보, 레이블(label) = 정답, 모델 = 입력에서 정답을 내는 규칙','지도학습: 정답이 있는 데이터로 학습','비지도학습: 정답 없이 패턴 찾기, 예) 군집화','강화학습: 시행착오와 보상으로 학습'],
+  terms:['feature','label','model','sup','unsup','rl'] },
+
+{ id:'l3', unit:'s1', title:'분류와 회귀, 그리고 과적합', min:30,
+  goal:['분류는 정해진 범주 중 하나를 고른다','회귀는 숫자를 예측한다','과적합은 학습 데이터만 외워 새 데이터에 약한 상태다'],
+  why:'AICE 실기에서 가장 먼저 판단할 것이 “이 문제는 분류인가 회귀인가”입니다. 그리고 모델을 평가할 때 늘 과적합을 의심해야 합니다.',
+  ana:['비유: 기출문제 답만 외운 학생','기출문제 답을 통째로 외운 학생은 같은 문제는 다 맞히지만, 숫자만 바뀐 새 문제는 못 풉니다. 이것이 과적합입니다. 그래서 시험 문제(테스트 데이터)는 공부할 때 보지 않고 따로 남겨 둡니다.'],
+  videos:[
+    {id:'7iQXJwKzDPw',t:'회귀(Regression)와 분류(Classification)란?',ch:'메타코드M',len:'15분'},
+    {id:'f4sP7OE68-A',t:'오버피팅(overfitting)',ch:'허민석',len:'4분'},
+  ],
+  quiz:[
+    {q:'내일의 최고 기온(℃)을 예측하는 문제는?',o:['분류','회귀','군집화','강화학습'],a:1,e:'기온처럼 연속된 숫자를 예측하면 회귀입니다.'},
+    {q:'메일이 스팸인지 아닌지 판단하는 문제는?',o:['분류','회귀','군집화','차원 축소'],a:0,e:'“스팸/정상” 두 범주 중 하나를 고르므로 분류(그중에서도 이진 분류)입니다.'},
+    {q:'학습 데이터 정확도는 99%인데 테스트 데이터 정확도는 60%다. 가장 의심되는 것은?',o:['과적합','데이터가 너무 적게 외워짐','정상적인 결과','회귀를 써야 함'],a:0,e:'학습 데이터에만 지나치게 맞춰져 새 데이터에서 성능이 떨어지는 전형적인 과적합입니다.'},
+    {q:'데이터를 학습용과 테스트용으로 나누는 이유는?',o:['계산을 빠르게 하려고','처음 보는 데이터에서도 잘 맞히는지 확인하려고','데이터를 두 배로 늘리려고','레이블을 지우려고'],a:1,e:'모델이 본 적 없는 데이터로 평가해야 실제 성능을 알 수 있습니다.'},
+  ],
+  sum:['분류: 범주 고르기 (스팸/정상, 합격/불합격)','회귀: 숫자 예측 (집값, 기온, 매출)','학습 데이터와 테스트 데이터를 나눠 처음 보는 데이터로 평가한다','과적합: 학습 데이터 성능은 높고 테스트 성능은 낮은 상태'],
+  terms:['cls','reg','split','overfit'] },
+
+{ id:'l4', unit:'s1', title:'신경망과 생성형 AI 맛보기', min:30,
+  goal:['인공신경망은 숫자를 받아 계산해 다음 층에 넘기는 단위들의 연결이다','학습이란 연결의 세기(가중치)를 조금씩 고치는 것이다','LLM은 다음에 올 단어를 예측하는 아주 큰 모델이다'],
+  why:'ChatGPT나 Claude 같은 생성형 AI가 어떻게 움직이는지 감을 잡으면, AI가 왜 가끔 틀린 말을 자신 있게 하는지도 이해됩니다.',
+  ana:['비유: 문장 이어 쓰기 달인','LLM은 엄청난 양의 글을 읽고 “이 다음엔 어떤 말이 올까”를 아주 잘 맞히게 된 모델입니다. 사실을 찾아보는 것이 아니라 그럴듯한 다음 말을 만들기 때문에, 틀린 내용을 그럴듯하게 말할 수 있습니다(환각).'],
+  videos:[
+    {id:'HnvitMTkXro',t:'LLM 설명 (요약버전)',ch:'3Blue1Brown 한국어',len:'8분'},
+    {id:'wrguEHxk_EI',t:'뉴럴네트워크라는 걸 들어 보셨다면 보셔야 할 영상 (DL1)',ch:'3Blue1Brown 한국어',len:'19분',opt:true},
+  ],
+  quiz:[
+    {q:'신경망이 “학습한다”는 것은 주로 무엇을 바꾸는 것인가?',o:['컴퓨터의 하드웨어','뉴런 사이 연결의 세기(가중치)','입력 데이터 자체','프로그램의 화면 디자인'],a:1,e:'학습은 정답에 가까워지도록 가중치를 조금씩 조정하는 과정입니다.'},
+    {q:'LLM(대규모 언어 모델)이 기본적으로 하는 일은?',o:['인터넷에서 정답을 검색해 그대로 보여 준다','다음에 올 단어(토큰)를 예측한다','사람의 뇌를 그대로 복사한다','숫자 계산만 한다'],a:1,e:'LLM은 앞의 글을 보고 다음 토큰의 확률을 예측해 문장을 이어 갑니다.'},
+    {q:'AI가 사실이 아닌 내용을 그럴듯하게 지어내는 현상을 무엇이라 하나?',o:['과적합','환각(hallucination)','군집화','정규화'],a:1,e:'환각은 생성형 AI의 대표적인 한계입니다. 중요한 정보는 반드시 출처를 확인해야 합니다.'},
+    {q:'다음 중 생성형 AI의 예로 가장 알맞은 것은?',o:['문장이나 그림을 새로 만들어 내는 챗봇·그림 AI','계산기','엑셀 정렬 기능','키보드 자동 반복'],a:0,e:'생성형 AI는 학습한 패턴으로 새로운 글, 그림, 소리를 만들어 냅니다.'},
+  ],
+  sum:['인공신경망: 입력에 가중치를 곱하고 더해 다음 층으로 넘기는 뉴런들의 연결','학습: 정답에 가까워지도록 가중치를 조정','LLM: 다음 단어(토큰)를 예측하는 거대한 신경망','환각: 그럴듯하지만 틀린 내용 → 출처 확인 습관','1단계를 마쳤다면 AICE Basic 응시 여부를 정하고 2단계로'],
+  terms:['nn','weight','llm','token','halluc','genai'],
+  extra:[['AICE 공식 홈페이지','https://aice.study/','AICE Basic 시험 안내와 코딩 없는 실습 도구(AIDU ez), 연습문제']] },
+
+{ id:'l5', unit:'s2', title:'데이터란 무엇인가', min:30,
+  goal:['정량적 데이터와 정성적 데이터를 구별한다','정형·반정형·비정형 데이터를 구별한다','데이터 → 정보 → 지식 → 지혜(DIKW) 순서를 안다'],
+  why:'ADsP 1과목 첫 단원이며 매회 나오는 내용입니다. 외울 것이 적고 예시로 이해하면 쉽게 점수를 얻는 부분입니다.',
+  ana:['예시: 연필 가격으로 보는 DIKW','데이터: A마트 연필 100원, B마트 200원 → 정보: A마트가 더 싸다 → 지식: 연필은 A마트에서 사야겠다 → 지혜: A마트의 다른 물건도 B마트보다 쌀 것이다.'],
+  videos:[{id:'g4ctGPOZV1M',t:'ADsP 1과목 데이터의 정의와 유형',ch:'데이터에듀',len:'11분'}],
+  quiz:[
+    {q:'JSON, XML, HTML처럼 구조는 있지만 표 형태는 아닌 데이터는?',o:['정형 데이터','반정형 데이터','비정형 데이터','정량 데이터'],a:1,e:'스키마(구조) 정보를 데이터 안에 함께 담고 있는 형태가 반정형 데이터입니다.'},
+    {q:'고객이 쓴 리뷰 문장, 사진, 동영상은 어떤 데이터인가?',o:['정형 데이터','반정형 데이터','비정형 데이터','메타데이터'],a:2,e:'정해진 구조가 없는 텍스트, 이미지, 영상, 음성은 비정형 데이터입니다. 언어·문자로 된 리뷰는 정성적 데이터이기도 합니다.'},
+    {q:'“A마트 연필이 B마트보다 싸다”는 DIKW 중 무엇인가?',o:['데이터','정보','지식','지혜'],a:1,e:'가격(데이터)을 비교해 의미를 끌어낸 것이 정보입니다.'},
+    {q:'DIKW 피라미드의 순서로 옳은 것은?',o:['정보 → 데이터 → 지식 → 지혜','데이터 → 정보 → 지식 → 지혜','데이터 → 지식 → 정보 → 지혜','지혜 → 지식 → 정보 → 데이터'],a:1,e:'아래에서부터 데이터(Data), 정보(Information), 지식(Knowledge), 지혜(Wisdom)입니다.'},
+  ],
+  sum:['데이터: 객관적 사실이면서 추론·예측의 근거','정량적 데이터(수치) / 정성적 데이터(언어·문자)','정형(DB 표) / 반정형(JSON·XML·HTML) / 비정형(텍스트·이미지·영상)','DIKW: 데이터 → 정보 → 지식 → 지혜'],
+  terms:['quant','qual','struct','semi','unstruct','dikw'] },
+
+{ id:'l6', unit:'s2', title:'지식과 데이터베이스', min:30,
+  goal:['암묵지와 형식지를 구별한다','지식이 바뀌는 네 단계(공통화·표출화·연결화·내면화)를 안다','데이터베이스의 네 가지 특징을 안다'],
+  why:'SECI 네 단계와 데이터베이스 특징은 ADsP에서 “옳지 않은 것은?” 형태로 자주 나옵니다. 단어 뜻으로 풀어 보면 외우지 않아도 맞힐 수 있습니다.',
+  ana:['예시: 할머니의 김치 손맛','할머니의 손맛은 말로 설명하기 어려운 암묵지입니다. 옆에서 같이 담그며 배우면 공통화, 레시피로 적으면 표출화, 여러 레시피를 합쳐 책을 만들면 연결화, 책을 보고 연습해 내 손에 익히면 내면화입니다.'],
+  videos:[
+    {id:'z-Uurr-YerY',t:'ADsP 1과목: 암묵지와 형식지의 상호작용',ch:'EduAtoZ',len:'6분'},
+    {id:'x5a3EzEIQKk',t:'ADsP 1과목 UNIT 02: 데이터베이스와 DBMS의 이해',ch:'EduAtoZ',len:'38분',opt:true},
+  ],
+  quiz:[
+    {q:'숙련된 요리사의 감각처럼 말이나 글로 설명하기 어려운 지식은?',o:['형식지','암묵지','메타데이터','정형 데이터'],a:1,e:'개인의 경험 속에 있어 겉으로 드러내기 어려운 지식이 암묵지입니다.'},
+    {q:'선배의 노하우를 업무 매뉴얼로 정리하는 단계는?',o:['공통화','표출화','연결화','내면화'],a:1,e:'암묵지를 문서 같은 형식지로 바꾸는 것이 표출화입니다.'},
+    {q:'매뉴얼을 읽고 반복 연습해 몸에 익히는 단계는?',o:['공통화','표출화','연결화','내면화'],a:3,e:'형식지를 다시 자기 것(암묵지)으로 만드는 것이 내면화입니다.'},
+    {q:'데이터베이스의 특징이 아닌 것은?',o:['통합된 데이터: 중복을 줄여 모아 둔다','저장된 데이터: 저장 장치에 보관한다','공용 데이터: 여러 사용자가 함께 쓴다','고정된 데이터: 한번 넣으면 바꿀 수 없다'],a:3,e:'데이터베이스의 네 번째 특징은 “변화되는 데이터”입니다. 데이터는 계속 추가·삭제·수정됩니다.'},
+  ],
+  sum:['암묵지: 경험 속 지식, 표현이 어려움 / 형식지: 문서·매뉴얼처럼 드러난 지식','공통화(암묵→암묵) → 표출화(암묵→형식) → 연결화(형식+형식) → 내면화(형식→암묵)','데이터베이스 특징: 통합된, 저장된, 공용, 변화되는 데이터','DBMS: 데이터베이스를 관리하는 소프트웨어, SQL: 데이터베이스를 다루는 언어'],
+  terms:['tacit','explicit','seci','db','dbms'] },
+
+{ id:'l7', unit:'s2', title:'빅데이터는 무엇이 다를까', min:30,
+  goal:['빅데이터의 3V(규모·다양성·속도)를 안다','빅데이터가 가져온 네 가지 변화를 안다','빅데이터의 가치를 값으로 매기기 어려운 이유를 안다'],
+  why:'“빅데이터가 만든 본질적 변화”는 ADsP 1과목의 단골 문제입니다. 짝으로 묶어서 기억하면 헷갈리지 않습니다.',
+  ana:['짝으로 외우기: 무엇에서 무엇으로','사전처리 → 사후처리, 표본조사 → 전수조사, 질 → 양, 인과관계 → 상관관계. 데이터를 일단 많이 모아 두고 나중에 분석하는 시대가 되었다는 한 문장으로 묶을 수 있습니다.'],
+  videos:[
+    {id:'vpzp97xYNzE',t:'빅데이터의 이해',ch:'EduAtoZ',len:'15분'},
+    {id:'xAeUBrWa2Zs',t:'ADsP 모든 것 05강: 빅데이터의 가치와 영향',ch:'아이리포',len:'4분'},
+  ],
+  quiz:[
+    {q:'빅데이터의 3V에 해당하지 않는 것은?',o:['Volume(규모)','Variety(다양성)','Velocity(속도)','Visualization(시각화)'],a:3,e:'3V는 규모, 다양성, 속도입니다. 여기에 가치(Value), 정확성(Veracity)을 더해 5V라고도 합니다.'},
+    {q:'빅데이터가 가져온 변화로 옳은 것은?',o:['전수조사에서 표본조사로','표본조사에서 전수조사로','상관관계에서 인과관계로','양에서 질로'],a:1,e:'저장·분석 비용이 낮아져 일부(표본)만 보던 것을 전체(전수)를 보게 되었습니다.'},
+    {q:'“왜 그런지”보다 “무엇과 무엇이 함께 일어나는지”를 중시하게 된 변화는?',o:['인과관계 → 상관관계','상관관계 → 인과관계','사후처리 → 사전처리','양 → 질'],a:0,e:'빅데이터 분석은 원인을 밝히기 전에도 상관관계만으로 쓸모 있는 예측을 할 수 있게 했습니다.'},
+    {q:'빅데이터의 가치를 정확히 매기기 어려운 이유가 아닌 것은?',o:['데이터를 재사용하거나 섞어서 쓰는 일이 많아서','지금은 없는 새로운 가치가 나중에 생겨서','분석 기술이 발전하면 버려진 데이터도 가치가 생겨서','데이터는 한 번 쓰면 다시 쓸 수 없어서'],a:3,e:'오히려 데이터는 여러 번, 여러 목적으로 재사용할 수 있어서 가치를 미리 매기기 어렵습니다.'},
+  ],
+  sum:['3V: Volume(규모), Variety(다양성), Velocity(속도) + Value, Veracity = 5V','본질적 변화: 사전처리→사후처리, 표본조사→전수조사, 질→양, 인과→상관','가치 산정이 어려운 이유: 재사용·재조합, 새로운 가치 창출, 분석 기술 발전'],
+  terms:['bigdata','v3','corr'] },
+
+{ id:'l8', unit:'s2', title:'데이터 사이언티스트와 빅데이터의 위기', min:30,
+  goal:['데이터 사이언티스트에게 필요한 하드 스킬과 소프트 스킬을 안다','빅데이터의 세 가지 위기 요인을 안다','위기 요인마다 짝이 되는 통제 방안을 안다'],
+  why:'위기 요인과 통제 방안은 짝을 맞추는 문제로 거의 매회 나옵니다. 1과목의 마지막 큰 덩어리입니다.',
+  ana:['짝으로 외우기: 위기 → 통제','사생활 침해 → 동의에서 책임으로 / 책임 원칙 훼손 → 결과 기반 책임 원칙 / 데이터 오용 → 알고리즘 접근 허용(알고리즈미스트).'],
+  videos:[
+    {id:'oB2llRSbGI8',t:'ADsP 1과목: 빅데이터 위기요인과 통제방안',ch:'EduAtoZ',len:'12분'},
+    {id:'9emPMQ22wAU',t:'ADsP 모든 것 08강: 전략 인사이트 도출을 위한 필요 역량',ch:'아이리포',len:'9분'},
+    {id:'rClfO1GdmFM',t:'ADsP 1·2과목 요약강의 (1과목 마치고 복습용)',ch:'아답터',len:'46분',opt:true},
+  ],
+  quiz:[
+    {q:'데이터 사이언티스트의 소프트 스킬에 해당하는 것은?',o:['머신러닝 이론 지식','분석 도구를 다루는 기술','설득력 있는 전달(스토리텔링, 시각화)','데이터베이스 설계 기술'],a:2,e:'하드 스킬은 이론 지식과 분석 기술, 소프트 스킬은 통찰력 있는 분석, 설득력 있는 전달, 다분야 협력입니다.'},
+    {q:'사생활 침해 위기에 대한 통제 방안은?',o:['결과 기반 책임 원칙','동의에서 책임으로','알고리즘 접근 허용','데이터 전면 삭제'],a:1,e:'매번 개인의 동의를 받는 대신, 데이터를 쓰는 쪽이 책임을 지도록 바꾸는 것입니다.'},
+    {q:'“범죄를 저지를 것으로 예측된다”는 이유만으로 사람을 처벌하면 생기는 위기와 통제 방안은?',o:['데이터 오용 → 동의에서 책임으로','책임 원칙 훼손 → 결과 기반 책임 원칙','사생활 침해 → 알고리즘 접근 허용','데이터 오용 → 결과 기반 책임 원칙'],a:1,e:'예측이 아니라 실제 행동한 결과에 대해서만 책임을 묻는다는 원칙을 지켜야 합니다.'},
+    {q:'알고리즘 때문에 부당한 피해를 본 사람을 구제하는 전문가는?',o:['데이터 엔지니어','알고리즈미스트','DBA','UX 디자이너'],a:1,e:'데이터 오용 위기의 통제 방안으로 알고리즘 접근을 허용하고, 이를 해석·구제하는 알고리즈미스트가 제시됩니다.'},
+  ],
+  sum:['하드 스킬: 이론 지식, 분석 기술 숙련','소프트 스킬: 통찰력 있는 분석, 설득력 있는 전달, 다분야 간 협력','사생활 침해 → 동의에서 책임으로','책임 원칙 훼손 → 결과 기반 책임 원칙','데이터 오용 → 알고리즘 접근 허용, 알고리즈미스트'],
+  terms:['hard','soft','algorithmist'] },
+
+{ id:'l9', unit:'s2', title:'통계 첫걸음: 평균, 중앙값, 최빈값', min:30,
+  goal:['평균, 중앙값, 최빈값을 구한다','극단적인 값(이상값)이 있을 때 평균이 흔들린다는 것을 안다','상황에 맞는 대표값을 고른다'],
+  why:'ADsP 3과목(통계)과 이후 머신러닝 전부가 여기서 시작합니다. 중학교 수학 수준이니 부담 없이 시작하세요.',
+  ana:['예시: 연봉 평균의 함정','다섯 명의 연봉이 2, 3, 3, 4, 38(천만 원)이면 평균은 10(천만 원)입니다. 하지만 다섯 명 중 네 명은 4 이하입니다. 이럴 때는 가운데 값인 중앙값 3이 더 현실을 잘 보여 줍니다.'],
+  videos:[{id:'3zDb6OVAHqM',t:'평균, 중앙값, 최빈값 (10분 달달 수학)',ch:'밀크티타임',len:'12분'}],
+  quiz:[
+    {q:'2, 3, 3, 4, 8 의 평균은?',o:['3','4','5','20'],a:1,e:'모두 더하면 20, 개수 5로 나누면 4입니다.'},
+    {q:'같은 자료 2, 3, 3, 4, 8 의 중앙값은?',o:['3','4','3.5','8'],a:0,e:'크기순으로 놓았을 때 한가운데(세 번째) 값인 3입니다.'},
+    {q:'1, 2, 3, 4 의 중앙값은?',o:['2','2.5','3','중앙값이 없다'],a:1,e:'개수가 짝수면 가운데 두 값(2와 3)의 평균인 2.5가 중앙값입니다.'},
+    {q:'아주 큰 연봉을 받는 사람이 한 명 섞여 있을 때, 일반적인 연봉 수준을 나타내기에 더 알맞은 것은?',o:['평균','중앙값','최댓값','합계'],a:1,e:'평균은 극단적인 값에 크게 끌려가지만, 중앙값은 거의 영향을 받지 않습니다.'},
+  ],
+  sum:['평균: 모두 더해 개수로 나눈 값','중앙값: 크기순 한가운데 값 (짝수 개면 가운데 두 값의 평균)','최빈값: 가장 많이 나온 값','이상값이 있으면 평균보다 중앙값이 대표값으로 알맞다'],
+  terms:['mean','median','mode','outlier'],
+  extra:[['칸아카데미 통계와 확률','https://ko.khanacademy.org/math/statistics-probability','“데이터 요약하기” 단원에서 대표값 연습문제를 더 풀어 보세요']] },
+
+{ id:'l10', unit:'s2', title:'흩어진 정도: 분산과 표준편차', min:35,
+  goal:['평균이 같아도 흩어진 정도가 다를 수 있다','분산은 “평균에서 떨어진 거리 제곱”의 평균이다','표준편차는 분산의 제곱근이고 원래 단위와 같다'],
+  why:'분산과 표준편차는 정규분포, 가설검정, 머신러닝의 데이터 표준화까지 계속 나옵니다. 계산 방법보다 “얼마나 퍼져 있나”라는 뜻을 먼저 잡으세요.',
+  ana:['예시: 평균은 같은 두 반','A반 점수 4, 5, 6과 B반 점수 1, 5, 9는 평균이 둘 다 5입니다. 하지만 B반이 훨씬 들쭉날쭉합니다. 이 차이를 숫자로 나타낸 것이 분산과 표준편차입니다.'],
+  videos:[{id:'naJQNDMbViY',t:'분산, 표준편차 구하는 방법 (정승제의 확률과 통계)',ch:'EBSi',len:'12분'}],
+  quiz:[
+    {q:'2, 2, 6, 6 의 분산은? (평균에서 떨어진 거리를 제곱해 평균 내기, 개수 n으로 나눔)',o:['2','4','8','16'],a:1,e:'평균은 4. 거리는 각각 -2, -2, 2, 2 → 제곱하면 4, 4, 4, 4 → 평균은 4입니다.'},
+    {q:'같은 자료의 표준편차는?',o:['1','2','4','16'],a:1,e:'표준편차는 분산의 제곱근입니다. √4 = 2.'},
+    {q:'두 반의 평균 점수는 같은데 A반 점수가 평균 근처에 더 모여 있다. 옳은 것은?',o:['A반의 표준편차가 더 크다','A반의 표준편차가 더 작다','두 반의 표준편차는 같다','평균이 같으면 비교할 수 없다'],a:1,e:'고르게 모여 있을수록 흩어진 정도, 즉 분산과 표준편차가 작습니다.'},
+    {q:'분산보다 표준편차를 더 자주 쓰는 이유는?',o:['계산이 더 어려워서','원래 자료와 단위가 같아 해석이 쉬워서','항상 0이 되어서','평균과 항상 같아서'],a:1,e:'분산은 단위가 제곱(점²)이 되지만, 표준편차는 원래 단위(점)로 돌아와 이해하기 쉽습니다.'},
+  ],
+  sum:['범위: 최댓값 - 최솟값','편차: 각 값 - 평균','분산: 편차 제곱의 평균 (표본분산은 n-1로 나눈다는 것도 알아 두기)','표준편차: 분산의 제곱근, 원래 단위와 같음','흩어짐이 클수록 분산·표준편차가 크다'],
+  terms:['range','var','sd'] },
+];
+
+const GLOSS = {
+  ai:['인공지능 (AI)','사람처럼 판단·인식하는 것처럼 보이게 만드는 기술 전체.','l1'],
+  ml:['머신러닝','데이터에서 규칙(패턴)을 스스로 찾는 인공지능 방법.','l1'],
+  dl:['딥러닝','여러 층의 인공신경망을 사용하는 머신러닝 방법.','l1'],
+  rule:['규칙 기반 프로그램','사람이 규칙을 직접 적어 동작하는 프로그램. 데이터에서 배우지 않는다.','l1'],
+  feature:['특성 (feature)','예측에 쓰는 입력 정보. 예) 집 크기, 방 개수.','l2'],
+  label:['레이블 (label)','맞혀야 할 정답. 예) 집값, 고양이/개.','l2'],
+  model:['모델','입력(특성)을 받아 출력(예측)을 내는, 데이터로 학습한 규칙.','l2'],
+  sup:['지도학습','정답(레이블)이 있는 데이터로 학습하는 방법. 분류와 회귀.','l2'],
+  unsup:['비지도학습','정답 없이 데이터의 구조를 찾는 방법. 예) 군집화.','l2'],
+  rl:['강화학습','행동의 결과로 받는 보상을 이용해 시행착오로 학습하는 방법.','l2'],
+  cls:['분류','정해진 범주 중 하나를 고르는 문제. 예) 스팸/정상.','l3'],
+  reg:['회귀','연속된 숫자를 예측하는 문제. 예) 집값, 기온.','l3'],
+  split:['학습·테스트 데이터','학습에 쓰는 데이터와, 성능 평가를 위해 따로 남겨 둔 데이터.','l3'],
+  overfit:['과적합 (overfitting)','학습 데이터에만 지나치게 맞춰져 새 데이터에서 성능이 떨어지는 상태.','l3'],
+  nn:['인공신경망','입력에 가중치를 곱해 더하고 다음 층으로 넘기는 뉴런들을 층으로 연결한 모델.','l4'],
+  weight:['가중치','신경망에서 연결의 세기를 나타내는 숫자. 학습은 가중치를 조정하는 일이다.','l4'],
+  llm:['LLM (대규모 언어 모델)','아주 많은 글로 학습해 다음 단어(토큰)를 예측하는 거대한 신경망.','l4'],
+  token:['토큰','LLM이 글을 처리하는 단위. 단어나 단어 조각.','l4'],
+  halluc:['환각 (hallucination)','AI가 사실이 아닌 내용을 그럴듯하게 만들어 내는 현상.','l4'],
+  genai:['생성형 AI','학습한 패턴으로 새로운 글·그림·소리를 만들어 내는 AI.','l4'],
+  quant:['정량적 데이터','수치로 표현되는 데이터. 예) 키, 매출.','l5'],
+  qual:['정성적 데이터','언어·문자 등으로 표현되는 데이터. 예) 설문 서술형 답변.','l5'],
+  struct:['정형 데이터','행과 열이 정해진 표 형태의 데이터. 예) 관계형 데이터베이스.','l5'],
+  semi:['반정형 데이터','구조 정보를 함께 담고 있지만 표 형태는 아닌 데이터. 예) JSON, XML, HTML.','l5'],
+  unstruct:['비정형 데이터','정해진 구조가 없는 데이터. 예) 텍스트, 이미지, 영상, 음성.','l5'],
+  dikw:['DIKW 피라미드','데이터 → 정보 → 지식 → 지혜로 가치가 높아지는 단계.','l5'],
+  tacit:['암묵지','개인의 경험 속에 있어 말이나 글로 표현하기 어려운 지식.','l6'],
+  explicit:['형식지','문서·매뉴얼처럼 겉으로 드러나 공유할 수 있는 지식.','l6'],
+  seci:['지식 전환 4단계 (SECI)','공통화 → 표출화 → 연결화 → 내면화.','l6'],
+  db:['데이터베이스','여러 사람이 공유하도록 체계적으로 모아 저장한 데이터. 통합·저장·공용·변화되는 데이터.','l6'],
+  dbms:['DBMS','데이터베이스를 만들고 관리하는 소프트웨어.','l6'],
+  bigdata:['빅데이터','기존 방식으로는 저장·관리·분석하기 어려울 만큼 크고 다양하며 빠르게 생기는 데이터.','l7'],
+  v3:['3V','빅데이터의 특징: Volume(규모), Variety(다양성), Velocity(속도).','l7'],
+  corr:['상관관계','두 값이 함께 변하는 관계. 인과관계(원인과 결과)와는 다르다.','l7'],
+  hard:['하드 스킬','데이터 사이언티스트의 이론 지식과 분석 기술 숙련.','l8'],
+  soft:['소프트 스킬','통찰력 있는 분석, 설득력 있는 전달, 다분야 간 협력 능력.','l8'],
+  algorithmist:['알고리즈미스트','알고리즘을 해석해 그로 인해 피해를 본 사람을 구제하는 전문가.','l8'],
+  mean:['평균','모든 값을 더해 개수로 나눈 값.','l9'],
+  median:['중앙값','크기순으로 놓았을 때 한가운데 값.','l9'],
+  mode:['최빈값','가장 많이 나타난 값.','l9'],
+  outlier:['이상값','다른 값들과 동떨어진 극단적인 값.','l9'],
+  range:['범위','최댓값에서 최솟값을 뺀 값.','l10'],
+  var:['분산','각 값이 평균에서 떨어진 거리(편차)를 제곱해 평균 낸 값.','l10'],
+  sd:['표준편차','분산의 제곱근. 원래 자료와 단위가 같다.','l10'],
 };
 
-const ALL = [...STAGES, ALT];
-const KEY = 'ai-study-done';
-let done = {};
-try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { done = {}; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} };
+/* ───────── 로드맵(기존 체크리스트) ───────── */
+const STAGES = [
+  { id:'s1', n:'1', name:'AI 맛보기', cert:'AICE Basic', weeks:'1~2주', opt:true,
+    exam:'코딩 없는 실기 시험 · 국가공인 아님',
+    tasks:[['s1-1','AICE 홈페이지에서 Basic 시험 범위와 다음 시험 일정 확인','1일'],['s1-2','레슨 1~4 마치기','1~2주'],['s1-3','AICE 홈페이지의 실습 도구(AIDU ez)로 연습문제 풀어 보기','3일'],['s1-4','(선택) AICE Basic 응시','시험']],
+    links:[['AICE 공식 홈페이지','https://aice.study/','시험 안내, 실습 도구 AIDU ez, 연습문제',['공식','한국어']],['Elements of AI','https://www.elementsofai.com/','헬싱키대학교의 AI 입문 강좌. 코딩 없이 개념만 배웁니다',['무료','영어']]] },
+  { id:'s2', n:'2', name:'통계·데이터 기초', cert:'ADsP', weeks:'6~8주',
+    exam:'필기(객관식) · 국가공인 민간자격 · 응시 자격 제한 없음',
+    tasks:[['s2-1','데이터자격검정 사이트에서 다음 ADsP 시험일을 확인하고 목표일 정하기','1일'],['s2-2','1과목 데이터 이해 (레슨 5~8)','1~2주'],['s2-3','2과목 데이터 분석 기획: 분석 방법론, 분석 과제 정하기','1주'],['s2-4','통계 기초: 평균·분산(레슨 9~10), 확률·정규분포','2주'],['s2-5','3과목 데이터 분석: 통계 분석(가설검정·회귀)과 데이터 마이닝. 가장 어렵고 과락이 많은 과목','2~3주'],['s2-6','기출·예상문제 3회 이상 풀고 틀린 문제 정리','1주'],['s2-7','ADsP 응시','시험']],
+    links:[['데이터자격검정 (ADsP 주관처)','https://www.dataq.or.kr/','시험 일정, 접수, 과목 안내',['공식','한국어']],['칸아카데미 통계와 확률','https://ko.khanacademy.org/math/statistics-probability','평균부터 가설검정까지 짧은 영상과 연습문제',['무료','한국어']],['ADsP 1·2과목 요약강의 (아답터)','https://www.youtube.com/watch?v=rClfO1GdmFM','1·2과목 총정리 46분',['무료','한국어']],['ADsP 3과목 요약강의 (아답터)','https://www.youtube.com/watch?v=zYTBA76aUCw','3과목 총정리 2시간 21분',['무료','한국어']]] },
+  { id:'py', n:'Py', name:'파이썬 기초', cert:'함께 하기', weeks:'2단계와 함께, 하루 30분', python:true,
+    exam:'자격증 없음 · Kaggle 과정을 마치면 무료 수료증',
+    tasks:[['py-1','Google Colab을 열고 print("hello") 실행해 보기 (설치 필요 없음)','1일'],['py-2','점프 투 파이썬 2장: 숫자, 문자열, 리스트, 딕셔너리','2주'],['py-3','점프 투 파이썬 3~4장: if, for, while, 함수','2주'],['py-4','Kaggle Learn: Python 과정 완료','1주'],['py-5','Kaggle Learn: Pandas 과정 완료 (표 데이터 다루기)','2주']],
+    links:[['Google Colab','https://colab.research.google.com/','브라우저에서 바로 파이썬을 실행하는 무료 노트북',['무료','설치 없음']],['점프 투 파이썬','https://wikidocs.net/book/1','가장 많이 읽히는 한국어 파이썬 입문서. 본문 무료 공개',['무료','한국어']],['Kaggle Learn: Python','https://www.kaggle.com/learn/python','짧은 설명과 바로 풀어 보는 연습문제',['무료','영어']],['Kaggle Learn: Pandas','https://www.kaggle.com/learn/pandas','데이터 분석의 기본 도구 pandas',['무료','영어']]] },
+  { id:'s3', n:'3', name:'머신러닝 실습', cert:'AICE Associate', weeks:'약 2개월',
+    exam:'파이썬 실기 시험 · 국가공인 민간자격 (2024년 12월 공인)',
+    tasks:[['s3-1','Google 머신러닝 단기집중과정: 선형 회귀, 로지스틱 회귀, 분류','2주'],['s3-2','Kaggle Learn: Intro to Machine Learning 완료','1주'],['s3-3','Kaggle Learn: Intermediate Machine Learning 완료 (결측치, 범주형 데이터)','2주'],['s3-4','AICE 홈페이지에서 Associate 시험 범위와 샘플 문항 확인하고 풀어 보기','1주'],['s3-5','작은 프로젝트 하나: 공개 데이터로 예측 모델을 만들어 GitHub에 올리기','2주'],['s3-6','AICE Associate 응시','시험']],
+    links:[['AICE 공식 홈페이지','https://aice.study/','Associate 시험 안내와 연습 환경',['공식','한국어']],['Google 머신러닝 단기집중과정','https://developers.google.com/machine-learning/crash-course?hl=ko','구글이 만든 머신러닝 입문. 그림과 실습이 많습니다',['무료','한국어 일부']],['Kaggle Learn: Intro to Machine Learning','https://www.kaggle.com/learn/intro-to-machine-learning','첫 모델 만들기: 의사결정나무, 랜덤 포레스트',['무료','영어']],['Kaggle Learn: Intermediate Machine Learning','https://www.kaggle.com/learn/intermediate-machine-learning','실제 데이터의 지저분한 부분 다루기',['무료','영어']],['유튜브: 혼자 공부하는 머신러닝+딥러닝',yt('혼자 공부하는 머신러닝 딥러닝 강의'),'한국어로 머신러닝 전 과정을 설명하는 강의',['무료','유튜브 검색']]] },
+  { id:'alt', n:'+', name:'다른 길: 생성형 AI 활용', cert:'AWS Certified AI Practitioner', weeks:'2~4주', side:true,
+    exam:'객관식 · 한국어 응시 가능 · 응시료는 공식 페이지 확인',
+    tasks:[['a-1','공식 시험 안내에서 출제 범위(시험 가이드) 읽기','1일'],['a-2','AWS Skill Builder 무료 과정으로 개념 공부','2~3주'],['a-3','한국어 공식 연습문제 20문항 풀기','2일'],['a-4','AWS AI Practitioner 응시','시험']],
+    links:[['AWS AI Practitioner 공식 안내','https://aws.amazon.com/ko/certification/certified-ai-practitioner/','시험 가이드, 응시료, 접수',['공식','한국어']],['AWS Skill Builder','https://skillbuilder.aws/','AWS 공식 학습 사이트. “AI Practitioner” 검색',['일부 무료','한국어 일부']]] },
+];
 
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tagHtml = t => `<span class="tag${t==='무료'?' free':/확인|일부 무료/.test(t)?' warn':''}">${esc(t)}</span>`;
+/* ───────── 저장 ───────── */
+const KEY_DONE = 'ai-study-done', KEY = 'ai-study-v2';
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+let done = load(KEY_DONE, {});
+let S = load(KEY, {});
+S.lessons = S.lessons || {}; S.cards = S.cards || {}; S.days = S.days || [];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(KEY_DONE, JSON.stringify(done)); } catch (e) {} };
 
-function stageHtml(s, alt) {
-  return `<section class="band stage${alt?' alt':''}" id="${s.id}"><div class="wrap">
-    <div class="shead"><h2>${s.python ? '함께 하기 · ' : alt ? '' : s.n + '단계 · '}${esc(s.name)}${s.opt?' <span class="tag">선택</span>':''}</h2></div>
-    <div class="meta"><span>자격증 <b>${esc(s.cert)}</b></span><span>기간 <b>${esc(s.weeks)}</b></span><span>${esc(s.exam)}</span></div>
-    <p class="why">${esc(s.why)}</p>
-    <div class="cols">
-      <div><h3>할 일</h3><ul class="tasks">${s.tasks.map(([id,t,w]) =>
-        `<li><label><input type="checkbox" id="${id}" data-id="${id}"><span>${esc(t)}</span><span class="w">${esc(w)}</span></label></li>`).join('')}</ul></div>
-      <div><h3>무료 강의와 자료</h3><ul class="links">${s.links.map(([t,u,d,tags]) =>
-        `<li><a href="${esc(u)}" target="_blank" rel="noopener"><span class="t">${esc(t)}</span>${tags.map(tagHtml).join('')}<span class="d">${esc(d)}</span></a></li>`).join('')}</ul>
-        <div class="tip${s.python?' py':''}"><b>${esc(s.tip[0])}</b>${esc(s.tip[1])}</div></div>
-    </div></div></section>`;
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => dstr(new Date());
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return dstr(new Date(y, m - 1, d + n)); };
+const markDay = () => { const t = today(); if (!S.days.includes(t)) S.days.push(t); };
+const streak = () => {
+  const set = new Set(S.days); let d = today(), n = 0;
+  if (!set.has(d)) d = addDays(d, -1);
+  while (set.has(d)) { n++; d = addDays(d, -1); }
+  return n;
+};
+const GAPS = [1, 3, 7, 14, 30];  // 복습 간격(일): 맞히면 다음 칸으로, 틀리면 처음으로
+const grade = (qid, ok, first) => {
+  const c = S.cards[qid] || { box: 0 };
+  c.box = ok ? (first ? 1 : c.box + 1) : 0;
+  c.due = addDays(today(), GAPS[Math.min(c.box, GAPS.length - 1)]);
+  c.n = (c.n || 0) + 1; c.ok = (c.ok || 0) + (ok ? 1 : 0);
+  if (c.box >= GAPS.length) c.done = 1; else delete c.done;
+  S.cards[qid] = c;
+};
+const dueCards = () => Object.entries(S.cards).filter(([, c]) => !c.done && c.due <= today()).map(([k]) => k);
+const qById = qid => { const [lid, i] = qid.split('#'); const L = LESSONS.find(l => l.id === lid); return L && L.quiz[+i] ? [L, L.quiz[+i]] : null; };
+
+/* ───────── 첫 화면 ───────── */
+const nextLesson = () => LESSONS.find(l => !(S.lessons[l.id] || {}).done);
+const unitOf = l => UNITS.find(u => u.id === l.unit);
+
+function renderHome() {
+  const nx = nextLesson();
+  const due = dueCards().length;
+  const tc = $('tcard');
+  if (nx) {
+    const n = LESSONS.indexOf(nx) + 1;
+    tc.innerHTML = `<div class="tnum">${n}</div><div><small>오늘의 레슨 · ${esc(unitOf(nx).title)} · 약 ${nx.min}분</small>
+      <div class="tt">${esc(nx.title)}</div>
+      <div class="chips">${nx.goal.map(g => `<span>${esc(g)}</span>`).join('')}</div>
+      <div class="tacts"><a class="btn pri" href="#l-${n}">레슨 시작</a>${due ? `<a class="btn" href="#review">먼저 복습 ${due}문제</a>` : ''}</div></div>`;
+  } else {
+    tc.innerHTML = `<div class="tnum">✓</div><div><small>시범 레슨을 모두 마쳤습니다</small><div class="tt">수고하셨습니다! 복습으로 기억을 굳히세요.</div>
+      <div class="tacts">${due ? `<a class="btn pri" href="#review">복습 ${due}문제</a>` : '<span class="mute">오늘 복습할 문제가 없습니다.</span>'}</div></div>`;
+  }
+  const doneN = LESSONS.filter(l => (S.lessons[l.id] || {}).done).length;
+  $('st-streak').textContent = streak() + '일';
+  $('st-lessons').textContent = `${doneN} / ${LESSONS.length}`;
+  $('st-review').textContent = due;
+  $('st-review-btn').classList.toggle('hide', !due);
+  let tot = 0, ok = 0; Object.values(S.cards).forEach(c => { tot += c.n || 0; ok += c.ok || 0; });
+  $('st-acc').textContent = tot ? Math.round(ok / tot * 100) + '%' : '–';
+
+  $('units').innerHTML = UNITS.map(u => `<div class="unit"><h3>${esc(u.title)} <span class="mute">${esc(u.sub)}</span></h3><ol class="lessons">${
+    LESSONS.filter(l => l.unit === u.id).map(l => {
+      const n = LESSONS.indexOf(l) + 1, st = S.lessons[l.id] || {};
+      const cls = st.done ? 'done' : (l === nx ? 'next' : '');
+      const right = st.done ? `${st.score}/${st.total} 정답<br>${esc(st.date || '')}` : (l === nx ? '오늘의 레슨' : `약 ${l.min}분`);
+      return `<li><a href="#l-${n}"><span class="ln ${cls}">${n}</span><span class="lt">${esc(l.title)}<small>${esc(l.goal.join(' · '))}</small></span><span class="ls">${right}</span></a></li>`;
+    }).join('')}</ol></div>`).join('');
+  renderGloss();
+  renderRoad();
 }
 
-document.getElementById('stages').innerHTML = STAGES.map(s => stageHtml(s)).join('') + stageHtml(ALT, true);
+function renderGloss() {
+  const q = $('gq').value.trim().toLowerCase(), all = $('gall').checked;
+  const learned = new Set(LESSONS.filter(l => (S.lessons[l.id] || {}).done).map(l => l.id));
+  const items = Object.values(GLOSS).filter(([t, d, lid]) => (all || learned.has(lid)) && (!q || (t + d).toLowerCase().includes(q)));
+  $('gloss').innerHTML = items.length
+    ? items.map(([t, d, lid]) => `<div><dt>${esc(t)}<small>레슨 ${LESSONS.findIndex(l => l.id === lid) + 1}</small></dt><dd>${esc(d)}</dd></div>`).join('')
+    : `<p class="mute">${learned.size || all ? '찾는 용어가 없습니다.' : '레슨을 마치면 배운 용어가 여기에 쌓입니다. 미리 보려면 “아직 안 배운 용어도 보기”를 켜세요.'}</p>`;
+}
 
-const route = document.getElementById('route');
-const main = STAGES.filter(s => !s.python);
-route.innerHTML = main.map(s => `<li class="st${s.opt?' opt':''}" id="r-${s.id}"><a href="#${s.id}"><div class="dot"><b>${s.n}</b></div><div class="txt"><span class="cert">${esc(s.cert)}</span><span class="sub">${esc(s.name)} · ${esc(s.weeks)}${s.opt?' · 선택':''}</span></div></a></li>`).join('');
-
-const ratio = s => s.tasks.filter(([id]) => done[id]).length / s.tasks.length;
-
-function render() {
+function renderRoad() {
+  const main = STAGES.filter(s => !s.python && !s.side);
+  const ratio = s => s.tasks.filter(([id]) => done[id]).length / s.tasks.length;
+  $('route').innerHTML = main.map(s => `<li class="st${s.opt ? ' opt' : ''}"><div class="dot" style="--p:${Math.round(ratio(s) * 100)}"><b>${s.n}</b></div><div class="txt"><span class="cert">${esc(s.cert)}</span><span class="sub">${esc(s.name)} · ${esc(s.weeks)}</span></div></li>`).join('');
+  if (!$('stages').childElementCount) {
+    const tag = t => `<span class="tag${t === '무료' ? ' free' : /확인|일부 무료/.test(t) ? ' warn' : ''}">${esc(t)}</span>`;
+    $('stages').innerHTML = STAGES.map(s => `<details class="stage"><summary>${s.python ? '함께 하기' : s.side ? '다른 길' : s.n + '단계'} · ${esc(s.name)} <span class="mute">${esc(s.cert)} · ${esc(s.weeks)}</span></summary>
+      <div class="meta"><span>${esc(s.exam)}</span></div>
+      <div class="cols"><div><h3>할 일</h3><ul class="tasks">${s.tasks.map(([id, t, w]) => `<li><label><input type="checkbox" data-id="${id}"><span>${esc(t)}</span><span class="w">${esc(w)}</span></label></li>`).join('')}</ul></div>
+      <div><h3>무료 강의와 자료</h3><ul class="links">${s.links.map(([t, u, d, tags]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener"><span class="t">${esc(t)}</span>${tags.map(tag).join('')}<span class="d">${esc(d)}</span></a></li>`).join('')}</ul></div></div></details>`).join('');
+  }
   document.querySelectorAll('input[data-id]').forEach(el => { el.checked = !!done[el.dataset.id]; });
-  main.forEach(s => document.querySelector('#r-' + s.id + ' .dot').style.setProperty('--p', Math.round(ratio(s) * 100)));
-  const py = STAGES.find(s => s.python);
-  const pyp = Math.round(ratio(py) * 100);
-  const bar = document.getElementById('pybar');
-  bar.style.setProperty('--p', pyp);
-  bar.querySelector('span').textContent = `파이썬 기초 ${pyp}%`;
-
-  const tasks = STAGES.flatMap(s => s.tasks);
-  const n = tasks.filter(([id]) => done[id]).length;
-  document.getElementById('pct').textContent = Math.round(n / tasks.length * 100) + '%';
-  document.getElementById('cnt').textContent = `${n} / ${tasks.length} 완료`;
-
-  const firstOpen = list => { for (const s of list) for (const t of s.tasks) if (!done[t[0]]) return [s, t]; return null; };
-  const a = firstOpen(main), b = firstOpen([py]);
-  const card = (label, x, empty) => `<div class="nx"><small>${label}</small><p>${x ? `<a href="#${x[0].id}">${esc(x[1][1])}</a>` : esc(empty)}</p></div>`;
-  document.getElementById('next').innerHTML =
-    card('다음 할 일', a, '모든 단계를 마쳤습니다. 이제 목표에 맞는 상위 자격으로!') +
-    card('오늘의 파이썬 30분', b, '파이썬 기초를 마쳤습니다.');
 }
 
+/* ───────── 레슨 화면 ───────── */
+const STEP_NAMES = ['1. 오늘의 개념', '2. 영상 보기', '3. 떠올리기 퀴즈', '4. 핵심 요약'];
+let cur = null; // {L, n, step, ans:[]}
+
+function openLesson(n) {
+  const L = LESSONS[n - 1];
+  if (!L) { location.hash = ''; return; }
+  if (!cur || cur.L !== L) cur = { L, n, step: 0, ans: [] };
+  $('home').classList.add('hide'); $('lesson').classList.remove('hide');
+  drawLesson(); scrollTo(0, 0);
+}
+
+function drawLesson() {
+  const { L, n, step, ans } = cur, st = S.lessons[L.id] || {};
+  const allAns = ans.length === L.quiz.length && ans.every(a => a !== undefined);
+  let body = '';
+  if (step === 0) {
+    body = `<h2>오늘 배울 것</h2><ul class="goal">${L.goal.map((g, i) => `<li><b>${i + 1}</b><span>${esc(g)}</span></li>`).join('')}</ul>
+      <div class="box"><b>왜 배우나요?</b>${esc(L.why)}</div>
+      <div class="box"><b>${esc(L.ana[0])}</b>${esc(L.ana[1])}</div>
+      <p class="mute">영상을 보면서 위의 세 가지를 찾아보세요. 다 보고 나면 퀴즈로 스스로 떠올려 봅니다.</p>`;
+  } else if (step === 1) {
+    body = `<h2>영상 보기</h2><div class="video">${L.videos.map(v => `<div class="vid${v.opt ? ' opt' : ''}">
+      <div class="frame"><iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${esc(v.id)}" title="${esc(v.t)}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+      <div class="vi">${v.opt ? '<span class="tag">더 보고 싶다면</span> ' : ''}<a href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">${esc(v.t)} ↗</a><small>${esc(v.ch)} · ${esc(v.len)} · 화면이 안 나오면 제목을 눌러 유튜브에서 보세요</small></div></div>`).join('')}</div>
+      ${(L.extra || []).length ? `<h3 style="margin-top:22px">함께 보면 좋은 자료</h3><ul class="links" style="margin-top:10px">${L.extra.map(([t, u, d]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener"><span class="t">${esc(t)}</span><span class="d">${esc(d)}</span></a></li>`).join('')}</ul>` : ''}`;
+  } else if (step === 2) {
+    body = `<h2>떠올리기 퀴즈</h2><p class="mute">요약을 보기 전에 먼저 풀어 봅니다. 기억을 꺼내는 과정 자체가 가장 효과적인 공부입니다. 정답을 고르면 바로 해설이 나옵니다.</p>
+      ${L.quiz.map((q, i) => qHtml(q, i, ans[i])).join('')}`;
+  } else {
+    const sc = L.quiz.filter((q, i) => ans[i] === q.a).length;
+    body = `<h2>핵심 요약</h2>${allAns ? `<p><span class="score">${sc} / ${L.quiz.length}</span> <span class="mute">정답. ${sc === L.quiz.length ? '완벽해요!' : '틀린 문제는 내일부터 복습에 다시 나옵니다.'}</span></p>` : ''}
+      <ul class="sum">${L.sum.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+      <div class="box"><b>내 말로 한 줄 설명하기</b>오늘 배운 것을 친구에게 설명하듯 한두 문장으로 써 보세요. 저장되어 나중에 다시 볼 수 있습니다.
+        <textarea id="note" style="margin-top:10px" placeholder="예) 머신러닝은 사람이 규칙을 다 쓰는 대신 예시 데이터에서 규칙을 배우는 방법이다.">${esc(st.note || '')}</textarea></div>
+      <p class="mute">새로 나온 용어는 첫 화면의 용어 사전에 정리됩니다.</p>`;
+  }
+  const nextBtn = step < 3
+    ? `<button type="button" class="pri" id="nextStep" ${step === 2 && !allAns ? 'disabled' : ''}>${step === 2 ? (allAns ? '요약 보기' : '모든 문제를 풀어 주세요') : '다음'}</button>`
+    : `<button type="button" class="pri" id="finish" ${allAns ? '' : 'disabled'}>${allAns ? (st.done ? '다시 저장하고 마치기' : '레슨 완료') : '퀴즈를 먼저 풀어 주세요'}</button>`;
+  $('lesson').innerHTML = `<div class="band lhead"><div class="wrap">
+      <a class="btn back" href="#">← 첫 화면</a>
+      <div class="mute">레슨 ${n} · ${esc(unitOf(L).title)} · 약 ${L.min}분${st.done ? ` · 완료함 (${st.score}/${st.total})` : ''}</div>
+      <h1 style="margin-top:6px">${esc(L.title)}</h1>
+      <ol class="steps">${STEP_NAMES.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'ok' : ''}">${s}</li>`).join('')}</ol>
+    </div></div>
+    <div class="band"><div class="wrap"><div class="pane">${body}
+      <div class="pnav">${step > 0 ? '<button type="button" id="prevStep">← 이전</button>' : '<span></span>'}${nextBtn}</div>
+    </div></div></div>`;
+}
+
+function qHtml(q, i, picked) {
+  const answered = picked !== undefined;
+  return `<div class="q" data-q="${i}"><p>${i + 1}. ${esc(q.q)}</p><div class="opts">${q.o.map((o, j) => {
+    const cls = answered ? (j === q.a ? 'right' : j === picked ? 'wrong' : '') : '';
+    return `<button type="button" data-q="${i}" data-o="${j}" class="${cls}" ${answered ? 'disabled' : ''}>${String.fromCharCode(9312 + j)} ${esc(o)}</button>`;
+  }).join('')}</div>${answered ? `<div class="ex"><b>${picked === q.a ? '정답!' : '아쉬워요.'}</b>${esc(q.e)}</div>` : ''}</div>`;
+}
+
+function finishLesson() {
+  const { L, n, ans } = cur;
+  const prev = S.lessons[L.id] || {};
+  const first = !prev.done;
+  L.quiz.forEach((q, i) => grade(L.id + '#' + i, ans[i] === q.a, first));
+  const score = L.quiz.filter((q, i) => ans[i] === q.a).length;
+  const note = $('note') ? $('note').value : prev.note;
+  S.lessons[L.id] = { done: 1, score, total: L.quiz.length, date: today(), note };
+  markDay(); save();
+  cur = null;
+  location.hash = '';
+  scrollTo(0, 0);
+}
+
+/* ───────── 복습 화면 ───────── */
+let rv = null; // {list, i, picked, ok}
+function openReview() {
+  $('home').classList.add('hide'); $('lesson').classList.remove('hide');
+  if (!rv) rv = { list: dueCards().slice(0, 10), i: 0, picked: undefined, ok: 0 };
+  drawReview(); scrollTo(0, 0);
+}
+function drawReview() {
+  const head = `<div class="band lhead"><div class="wrap"><a class="btn back" href="#">← 첫 화면</a><h1>복습</h1>
+    <p class="lede">간격을 두고 다시 떠올릴수록 오래 기억합니다. 맞히면 다음 복습이 점점 멀어지고(1·3·7·14·30일), 틀리면 내일 다시 나옵니다.</p></div></div>`;
+  let body;
+  if (!rv.list.length) body = '<p>오늘 복습할 문제가 없습니다. 레슨을 진행하면 복습 문제가 생깁니다.</p>';
+  else if (rv.i >= rv.list.length) body = `<p><span class="score">${rv.ok} / ${rv.list.length}</span> <span class="mute">맞혔습니다.</span></p><p>${dueCards().length ? `아직 복습할 문제가 ${dueCards().length}개 남았습니다.` : '오늘 복습을 모두 마쳤습니다.'}</p>
+    <div class="pnav"><a class="btn" href="#">첫 화면으로</a>${dueCards().length ? '<button type="button" class="pri" id="rvMore">더 복습하기</button>' : ''}</div>`;
+  else {
+    const qid = rv.list[rv.i], hit = qById(qid);
+    if (!hit) { rv.i++; return drawReview(); }
+    const [L, q] = hit;
+    body = `<p class="mute">${rv.i + 1} / ${rv.list.length} · 레슨 ${LESSONS.indexOf(L) + 1} ${esc(L.title)}</p>${qHtml(q, 0, rv.picked).replace(`${1}. `, '')}
+      <div class="pnav"><span></span><button type="button" class="pri" id="rvNext" ${rv.picked === undefined ? 'disabled' : ''}>${rv.i + 1 < rv.list.length ? '다음 문제' : '결과 보기'}</button></div>`;
+  }
+  $('lesson').innerHTML = head + `<div class="band"><div class="wrap"><div class="pane">${body}</div></div></div>`;
+}
+
+/* ───────── 라우팅 ───────── */
+function route() {
+  const h = location.hash.slice(1);
+  const m = h.match(/^l-(\d+)$/);
+  if (m) return openLesson(+m[1]);
+  if (h === 'review') return openReview();
+  rv = null;
+  $('lesson').classList.add('hide'); $('home').classList.remove('hide');
+  renderHome();
+  if (h) { const el = document.getElementById(h); if (el) el.scrollIntoView(); }
+}
+addEventListener('hashchange', route);
+
+/* ───────── 이벤트 ───────── */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'nextStep') { cur.step++; drawLesson(); scrollTo(0, 0); }
+  else if (b.id === 'prevStep') { cur.step--; drawLesson(); scrollTo(0, 0); }
+  else if (b.id === 'finish') finishLesson();
+  else if (b.dataset.o !== undefined && cur && !rv && location.hash.startsWith('#l-')) {
+    const i = +b.dataset.q, j = +b.dataset.o;
+    if (cur.ans[i] !== undefined) return;
+    cur.ans[i] = j;
+    const box = b.closest('.q'); box.outerHTML = qHtml(cur.L.quiz[i], i, j);
+    const nb = $('nextStep'); const all = cur.ans.filter(a => a !== undefined).length === cur.L.quiz.length;
+    if (nb && all) { nb.disabled = false; nb.textContent = '요약 보기'; }
+  }
+  else if (b.dataset.o !== undefined && rv) {
+    if (rv.picked !== undefined) return;
+    rv.picked = +b.dataset.o;
+    const [, q] = qById(rv.list[rv.i]); const ok = rv.picked === q.a;
+    grade(rv.list[rv.i], ok, false); if (ok) rv.ok++;
+    markDay(); save(); drawReview();
+  }
+  else if (b.id === 'rvNext') { rv.i++; rv.picked = undefined; drawReview(); scrollTo(0, 0); }
+  else if (b.id === 'rvMore') { rv = null; openReview(); }
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'note' && cur) { const st = S.lessons[cur.L.id] || {}; st.note = e.target.value; S.lessons[cur.L.id] = st; save(); }
+  if (e.target.id === 'gq') renderGloss();
+});
 document.addEventListener('change', e => {
+  if (e.target.id === 'gall') renderGloss();
   const id = e.target.dataset && e.target.dataset.id;
-  if (!id) return;
-  if (e.target.checked) done[id] = 1; else delete done[id];
-  save(); render();
+  if (id) { if (e.target.checked) done[id] = 1; else delete done[id]; save(); renderRoad(); }
 });
 
-document.getElementById('reset').addEventListener('click', () => {
-  const btn = document.getElementById('reset');
-  if (btn.dataset.armed) { done = {}; save(); render(); btn.textContent = '체크 모두 지우기'; delete btn.dataset.armed; }
-  else { btn.dataset.armed = 1; btn.textContent = '한 번 더 누르면 지워집니다'; setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = '체크 모두 지우기'; } }, 4000); }
+/* 백업 */
+const msg = t => { $('bk-msg').textContent = t; };
+$('bk-make').addEventListener('click', () => {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 2, S, done }))));
+  $('bk-code').value = code; $('bk-copy').classList.remove('hide');
+  msg('백업 코드를 만들었습니다. 복사해서 다른 기기의 이 칸에 붙여 넣고 ‘불러오기’를 누르세요.');
+});
+$('bk-copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('bk-code').value); msg('복사했습니다.'); }
+  catch (err) { $('bk-code').select(); msg('자동 복사가 막혀 있습니다. 코드를 길게 눌러 직접 복사하세요.'); }
+});
+$('bk-load').addEventListener('click', () => {
+  const b = $('bk-load');
+  let data;
+  try { data = JSON.parse(decodeURIComponent(escape(atob($('bk-code').value.trim())))); if (!data || !data.S) throw 0; }
+  catch (err) { msg('백업 코드를 읽을 수 없습니다. 코드 전체를 빠짐없이 붙여 넣었는지 확인하세요.'); return; }
+  if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = '한 번 더 누르면 지금 기록을 덮어씁니다'; setTimeout(() => { delete b.dataset.armed; b.textContent = '불러오기'; }, 5000); return; }
+  delete b.dataset.armed; b.textContent = '불러오기';
+  S = data.S; S.lessons = S.lessons || {}; S.cards = S.cards || {}; S.days = S.days || [];
+  done = data.done || {}; save(); renderHome(); msg('기록을 불러왔습니다.');
+});
+$('reset').addEventListener('click', () => {
+  const b = $('reset');
+  if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = '한 번 더 누르면 모든 기록이 지워집니다'; setTimeout(() => { delete b.dataset.armed; b.textContent = '기록 모두 지우기'; }, 4000); return; }
+  delete b.dataset.armed; b.textContent = '기록 모두 지우기';
+  S = { lessons: {}, cards: {}, days: [] }; done = {}; save(); renderHome(); msg('모든 기록을 지웠습니다.');
 });
 
-addEventListener('claude:export', e => e.detail.setRows('#stages', ALL.flatMap(s => [
-  ...s.tasks.map(([id,t,w]) => ({ '단계': s.name, '종류': '할 일', '내용': t, '기간': w, '완료': done[id] ? '예' : '아니오' })),
-  ...s.links.map(([t,u,d]) => ({ '단계': s.name, '종류': '자료', '내용': t + ' — ' + d, '링크': u })),
-])));
+addEventListener('claude:export', e => e.detail.setRows('#units', LESSONS.map((l, i) => {
+  const st = S.lessons[l.id] || {};
+  return { '레슨': i + 1, '제목': l.title, '배울 것': l.goal.join(' / '), '영상': l.videos.map(v => `${v.t} (${v.ch}) https://www.youtube.com/watch?v=${v.id}`).join(' / '), '완료': st.done ? `예 (${st.score}/${st.total}, ${st.date})` : '아니오', '내 메모': st.note || '' };
+})));
 
-render();
+route();
 }
 </script>
 </body>

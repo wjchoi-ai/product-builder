@@ -8,7 +8,7 @@
   - `games/apartment/`: 아파트 쌓기
   - `games/talk/`: 동물 친구와 영어 대화 (예외: 미리 녹음한 목소리 `games/talk/voice/*.mp3`가 함께 있음)
   - `tools/talk-voices/`: 영어 대화 목소리를 녹음하는 도구 (사이트에는 쓰이지 않음)
-  - `study/`: AI 공부 지도 (게임이 아닌 학습 안내 페이지. AICE Basic → ADsP + 파이썬 → AICE Associate 순서, 체크 상태는 `localStorage`의 `ai-study-done`. 허브 목록에는 넣지 않음, 2026-12-20)
+  - `study/`: AI 공부 지도 (게임이 아닌 학습 사이트, 허브 목록에는 넣지 않음). 하루 한 레슨(`LESSONS`: 오늘의 개념 → 영상 → 떠올리기 퀴즈 → 핵심 요약), 틀린 문제는 1·3·7·14·30일 간격 복습(`GAPS`), 용어 사전(`GLOSS`), 백업 코드. 기록은 `localStorage`의 `ai-study-v2`(레슨·복습 카드·학습일)와 `ai-study-done`(로드맵 체크). 2026-12-20 시범 레슨 10개(1단계 4개 + ADsP 1과목·통계 6개); 영상은 유튜브 oEmbed로 존재 확인
   - 각 게임 왼쪽 위에 `../../`로 돌아가는 "← 게임 목록" 버튼을 둡니다.
 
 ## 작업 규칙
