@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복식 전술 가이드</title>
+<meta name="claude:search" content="테니스 복식 전술을 코트 그림으로 배우는 학습 사이트. 레슨마다 상황 소개, 장면별 코트 그림, 그림을 보고 고르거나 코트를 눌러 답하는 퀴즈, 핵심 요약이 있고 틀린 문제는 간격을 두고 다시 복습합니다. 선수를 알맞은 자리에 옮기는 자리 잡기 게임도 있습니다. 파란 하드코트 그림에 주황색 우리 팀과 흰색 상대 팀이 그려집니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0c1624);--ink:light-dark(#0f1a2a,#e9eef5);--mute:light-dark(#566275,#9aa8bb);
+  --line:light-dark(#dbe1ea,#22324a);--soft:light-dark(#eef3f9,#14223a);
+  --blue:light-dark(#1f5594,#7fb2ff);--court:#2f62a0;--deep:#244f84;--us:#ff6a3d;--ball:#dcf53a;
+  --ok:light-dark(#eef9d2,#24320c);--bad:light-dark(#ffe9e1,#3a1a10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;word-break:keep-all;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+h1,h2{line-height:1.1;margin:0;font-weight:900;letter-spacing:-.01em}
+h1{font-size:clamp(36px,6vw,54px)}
+h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:14px}
+h3{font-size:19px;font-weight:800;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.mute{color:var(--mute)}
+.hide{display:none!important}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pri{background:var(--us);border-color:var(--us);color:#fff;font-weight:800}
+.pri:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+
+/* 코트 그림 */
+.court{display:block;height:auto;width:100%;border-radius:14px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.court .out{fill:var(--deep)}
+.court .in{fill:var(--court)}
+.court .lines line{stroke:#fff;stroke-width:.07}
+.court .net{stroke:#f2f5f9;stroke-width:.16;stroke-dasharray:.22 .1}
+.court .pl,.court .ball{transition:transform .7s cubic-bezier(.3,.7,.3,1)}
+.court .pl circle{stroke-width:.12}
+.court .pl.us circle{fill:var(--us);stroke:#fff}
+.court .pl.op circle{fill:#f6f7f2;stroke:#0f1a2a}
+.court .pl.me circle{stroke:var(--ball);stroke-width:.26}
+.court .pl text{font:800 .7px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.2px;stroke-linejoin:round}
+.court .ball circle{fill:var(--ball);stroke:#2c3800;stroke-width:.05}
+.court .ar{fill:none;stroke-width:.14;animation:fade .5s .35s both}
+.court .ar.shot,.court .ar.lob{stroke:var(--ball);stroke-dasharray:.36 .22}
+.court .ar.mu{stroke:var(--us)}
+.court .ar.mo{stroke:#fff}
+.court .ah-shot path,.court .ah-lob path{fill:var(--ball)}
+.court .ah-mu path{fill:var(--us)}
+.court .ah-mo path{fill:#fff}
+.court .zone rect{fill:rgba(255,255,255,.13);stroke:#fff;stroke-width:.06;stroke-dasharray:.2 .14}
+.court .zone.ok rect{fill:rgba(220,245,58,.3);stroke:var(--ball);stroke-dasharray:none}
+.court .zone.bad rect{fill:rgba(255,106,61,.32);stroke:var(--us);stroke-dasharray:none}
+.court .zone text{font:800 .62px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.18px}
+.court .zones{animation:fade .4s both}
+.court .tap circle{fill:none;stroke:#fff;stroke-width:.16}
+.court .tap path{stroke:#fff;stroke-width:.1}
+.court .tap.right circle{stroke:var(--ball)}
+.court .tap.wrong circle{stroke:var(--us)}
+.court.placing,.q.tapq .court{cursor:crosshair}
+@keyframes fade{from{opacity:0}}
+.cw{display:flex;justify-content:center}
+.cw .court{width:auto;max-width:100%;height:min(66vh,580px)}
+
+/* 첫 화면 */
+#hero-band{background:var(--deep);color:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero p{max-width:52ch;font-size:17px;color:#dce7f5;margin:14px 0 22px}
+.hero .btn:not(.pri){background:transparent;color:#fff;border-color:#8fb0d8}
+.hero .btn:not(.pri):hover{border-color:#fff}
+#cta{display:flex;flex-wrap:wrap;gap:10px}
+#hero .court{height:min(70vh,560px);width:auto;max-width:100%;margin:0 auto}
+@media(max-width:760px){.hero{grid-template-columns:1fr}#hero .court{height:min(56vh,440px)}}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px;max-width:520px}
+.stats div{border-top:3px solid var(--ball);padding-top:6px}
+.stats b{display:block;font-size:clamp(28px,4vw,38px);font-weight:900;line-height:1.1}
+.stats span{font-size:14px;color:#c4d4ea}
+.pill{display:inline-block;background:var(--ball);color:#10243d;font-weight:800;font-size:14px;border-radius:999px;padding:2px 12px;margin-bottom:14px}
+.units{display:grid;gap:28px;margin-top:20px}
+.unit h3{margin-bottom:8px}
+.unit h3 .mute{font-weight:400;font-size:15px}
+ol.lessons{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+ol.lessons a{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;min-height:60px}
+ol.lessons a:hover,ol.lessons a:focus-visible{background:var(--soft)}
+.ln{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800}
+.ln.done{background:var(--us);border-color:var(--us);color:#fff}
+.ln.next{border-color:var(--us);color:var(--us)}
+.lt{font-weight:700}
+.lt small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.ls{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap}
+.soon{margin-top:12px;font-size:15px;color:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.gcard{background:var(--court);color:#fff;border-radius:18px;padding:clamp(20px,3vw,30px);margin-top:14px}
+.gcard p{color:#dce7f5;margin:8px 0 16px}
+dl.gloss{margin:14px 0 0;display:grid;gap:12px}
+dl.gloss dt{font-weight:800}
+dl.gloss dt small{color:var(--mute);font-weight:400;font-size:13px;margin-left:8px}
+dl.gloss dd{margin:2px 0 0;color:var(--mute);font-size:15px}
+.links{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;font-size:15px}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+#reset-box{margin-top:10px}
+
+/* 레슨 화면 */
+.lhead{background:var(--deep);color:#fff}
+.lhead a{color:#fff}
+.lhead small{color:#c4d4ea}
+.lhead h1{font-size:clamp(28px,4.4vw,44px);margin-top:6px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:22px 0 0;list-style:none;padding:0}
+.steps li{border-top:4px solid #50729c;padding-top:6px;font-size:14px;color:#c4d4ea}
+.steps li.on{border-color:var(--ball);color:#fff;font-weight:800}
+.steps li.ok{border-color:#9dbb3a}
+.split{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:760px){.split{grid-template-columns:1fr}.split .cw .court{height:min(58vh,460px)}}
+.goal{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.goal li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;font-size:17px}
+.goal li b{width:32px;height:32px;border-radius:50%;background:var(--us);color:#fff;display:grid;place-items:center;font-size:15px}
+.box{background:var(--soft);border-radius:14px;padding:16px 18px;margin:16px 0}
+.box b{display:block;margin-bottom:4px}
+.cap{font-size:clamp(17px,2vw,20px);line-height:1.6;min-height:6.4em;margin:6px 0 16px}
+.fno{margin:0;font-weight:700}
+.fnav{display:flex;flex-wrap:wrap;gap:10px}
+.legend{font-size:14px;color:var(--mute);margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff;vertical-align:-2px}
+.dot.us{background:var(--us)}.dot.op{background:#f6f7f2;border-color:#0f1a2a}.dot.ball{background:var(--ball);border-color:#2c3800}
+.q{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.q>p{margin:0 0 12px;font-weight:700;font-size:17px}
+.qgrid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:18px;align-items:start}
+.qgrid>:only-child{grid-column:1/-1}
+.qgrid .cw .court{height:min(52vh,430px)}
+@media(max-width:760px){.qgrid{grid-template-columns:1fr}}
+.q .opts{display:grid;gap:8px}
+.q .opts button{justify-content:flex-start;text-align:left;width:100%;padding:10px 14px;line-height:1.45}
+.q .opts button:disabled{opacity:1;cursor:default;color:var(--mute)}
+.q .opts button.right,.q .opts button.wrong{color:var(--ink)}
+.q .opts button.right{background:var(--ok);border-color:#8aa526}
+.q .opts button.wrong{background:var(--bad);border-color:var(--us)}
+.hint{margin:0;color:var(--mute)}
+.ex{margin-top:10px;font-size:15px;padding:10px 12px;border-radius:10px;background:var(--soft)}
+.ex.good{background:var(--ok)}.ex.bad{background:var(--bad)}
+.ex b{margin-right:8px}
+.sum{margin:0 0 16px;padding-left:20px;display:grid;gap:8px;font-size:17px}
+.score{font-size:clamp(40px,6vw,56px);font-weight:900;color:var(--us)}
+.pnav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+
+/* 게임 */
+.game{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:760px){.game{grid-template-columns:1fr}.game>div:last-child{order:-1}#g-svg .court{height:min(60vh,520px)}}
+#g-svg .court{height:min(72vh,600px);width:auto;max-width:100%;margin:0 auto;touch-action:none}
+#g-title{font-size:clamp(22px,3vw,30px);margin:6px 0 10px}
+.rounds{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.rounds li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0}
+.rounds b.g{color:#6f8a12}.rounds b.r{color:var(--us)}
+@media(prefers-reduced-motion:reduce){.court .pl,.court .ball{transition:none}.court .ar,.court .zones{animation:none}}
+</style>
+</head>
+<body>
+
+<main id="home">
+  <section class="band" id="hero-band"><div class="wrap hero">
+    <div>
+      <span class="pill">시범판 · 레슨 5개</span>
+      <h1>복식 전술 가이드</h1>
+      <p>테니스 복식의 자리와 움직임을 코트 그림으로 배웁니다. 하루 한 레슨, 그림을 보고 푸는 퀴즈, 틀린 문제는 간격을 두고 다시 복습합니다.</p>
+      <div id="cta"></div>
+      <div class="stats">
+        <div><b id="st-l">0 / 5</b><span>마친 레슨</span></div>
+        <div><b id="st-r">0</b><span>오늘 복습</span></div>
+        <div><b id="st-g">–</b><span>게임 최고 점수</span></div>
+      </div>
+    </div>
+    <div id="hero"></div>
+  </div></section>
+
+  <section class="band"><div class="wrap two">
+    <div>
+      <h2>레슨</h2>
+      <div class="units" id="units"></div>
+      <p class="soon">공식 자료에서 뽑은 복식 전술은 44개입니다(서브 10 · 리턴 10 · 네트 9 · 베이스라인 6 · 전환 5 · 소통 4). 시범판에는 그중 기초 5개 레슨이 들어 있습니다.</p>
+    </div>
+    <div>
+      <h2>게임</h2>
+      <div class="gcard">
+        <h3>자리 잡기</h3>
+        <p>상황 6개. 우리 선수를 알맞은 자리로 옮기면, 좋은 자리와의 거리로 점수를 매깁니다.</p>
+        <a class="btn pri" href="#game">게임 시작</a>
+      </div>
+      <h2 style="margin-top:36px">용어</h2>
+      <dl class="gloss" id="gloss"></dl>
+    </div>
+  </div></section>
+
+  <footer class="band"><div class="wrap">
+    <h3>출처</h3>
+    <ul class="links" id="srcs"></ul>
+    <p>레슨 내용은 위 공식 자료를 요약해 다시 썼습니다. 학습 기록은 이 브라우저에만 저장됩니다. <button id="reset" style="min-height:36px;font-size:14px">기록 지우기</button></p>
+    <div id="reset-box" class="hide box">레슨 기록, 복습 카드, 게임 점수를 모두 지울까요? <button id="reset-yes" class="pri">모두 지우기</button></div>
+  </div></footer>
+</main>
+
+<main id="lesson" class="hide">
+  <section class="band lhead"><div class="wrap">
+    <a href="#">← 목록</a>
+    <div style="margin-top:14px"><small id="l-no"></small></div>
+    <h1 id="l-title"></h1>
+    <ol class="steps" id="l-steps"></ol>
+  </div></section>
+  <section class="band"><div class="wrap" id="l-body"></div></section>
+</main>
+
+<main id="review" class="hide">
+  <section class="band lhead"><div class="wrap">
+    <a href="#">← 목록</a>
+    <h1>오늘의 복습</h1>
+  </div></section>
+  <section class="band"><div class="wrap" id="r-body"></div></section>
+</main>
+
+<main id="game" class="hide">
+  <section class="band lhead"><div class="wrap">
+    <a href="#">← 목록</a>
+    <h1>자리 잡기</h1>
+  </div></section>
+  <section class="band"><div class="wrap game">
+    <div id="g-svg"></div>
+    <div>
+      <p class="mute" id="g-no"></p>
+      <h2 id="g-title"></h2>
+      <p id="g-help"></p>
+      <div id="g-res"></div>
+      <div class="pnav"><a class="btn" href="#">← 목록</a><button id="g-ok" class="pri">확인</button></div>
+    </div>
+  </div></section>
+</main>
+
+<script src="court.js"></script>
+<script src="data/lessons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
