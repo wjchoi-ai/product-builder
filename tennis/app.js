@@ -102,7 +102,7 @@ function drawLesson() {
   const allAns = L.quiz.every((q, i) => ans[i] !== undefined);
   $('l-no').textContent = `레슨 ${n} / ${LESSONS.length}`;
   $('l-title').textContent = L.title;
-  $('l-steps').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'ok' : ''}">${s}</li>`).join('');
+  $('l-steps').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'ok' : ''}"><b>${i + 1}</b><span>${s.replace(/^\d+\. /, '')}</span></li>`).join('');
   QUIZ = {};
   let body = '';
   if (step === 0) {
@@ -111,10 +111,10 @@ function drawLesson() {
       <div class="box"><b>왜 배우나요?</b>${esc(L.why)}</div>
       <div class="box"><b>${esc(L.ana[0])}</b>${esc(L.ana[1])}</div></div></div>`;
   } else if (step === 1) {
-    body = `<div class="split"><div class="cw">${courtSVG('장면 그림')}</div><div>
-      <h2>그림으로 보기</h2><p class="fno mute" id="fno"></p><p class="cap" id="cap" aria-live="polite"></p>
-      <div class="fnav"><button id="fprev">← 이전 장면</button><button id="fnext" class="pri">다음 장면 →</button></div>
-      <p class="legend"><span class="dot us"></span>우리 팀 <span class="dot op"></span>상대 팀 <span class="dot ball"></span>공 · 점선은 공이 가는 길, 실선은 선수의 움직임</p></div></div>`;
+    body = `<div class="frames"><div class="fh"><h2>그림으로 보기</h2><p class="fno mute" id="fno"></p><p class="cap" id="cap" aria-live="polite"></p></div>
+      <div class="cw">${courtSVG('장면 그림')}</div>
+      <div class="fs"><div class="fnav"><button id="fprev">← 이전 장면</button><button id="fnext" class="pri">다음 장면 →</button></div>
+      <p class="legend"><span><i class="dot us"></i> 우리 팀</span><span><i class="dot op"></i> 상대 팀</span><span><i class="dot ball"></i> 공</span><span>점선은 공이 가는 길, 실선은 선수의 움직임</span></p></div></div>`;
   } else if (step === 2) {
     body = `<h2>그림 퀴즈</h2><p class="mute">요약을 보기 전에 먼저 풀어 봅니다. 틀린 문제는 내일부터 간격을 두고 다시 나옵니다.</p>
       ${L.quiz.map((q, i) => { QUIZ[`${L.id}:${i}`] = [q, () => cur.ans[i], v => { cur.ans[i] = v; }]; return qHtml(q, `${L.id}:${i}`, ans[i]); }).join('')}`;
@@ -236,5 +236,6 @@ document.addEventListener('keydown', e => {
 addEventListener('claude:export', e => e.detail.setRows('#units', LESSONS.map((l, i) => ({ '번호': String(i + 1), '레슨': l.title, '주제': l.tags.join(', '), '완료': (S.lessons[l.id] || {}).done ? '완료' : '' }))));
 
 $('hero').innerHTML = courtSVG('복식 기본 대형: 우리 팀 서브');
+if (matchMedia('(max-width: 760px)').matches) document.querySelector('.gl').open = false;
 route();
 }
