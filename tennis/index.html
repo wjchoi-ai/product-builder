@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>복식 전술 가이드</title>
-<meta name="claude:search" content="테니스 복식 전술을 코트 그림으로 배우는 학습 사이트. 레슨마다 상황 소개, 장면별 코트 그림, 그림을 보고 고르거나 코트를 눌러 답하는 퀴즈, 핵심 요약이 있고 틀린 문제는 간격을 두고 다시 복습합니다. 선수를 알맞은 자리에 옮기는 자리 잡기 게임도 있습니다. 파란 하드코트 그림에 주황색 우리 팀과 흰색 상대 팀이 그려집니다.">
+<meta name="claude:search" content="테니스 복식 전술을 코트 그림으로 배우는 학습 사이트. 레슨마다 상황 소개, 장면별 코트 그림, 그림을 보고 고르거나 코트를 눌러 답하는 퀴즈, 핵심 요약이 있고 틀린 문제는 간격을 두고 다시 복습합니다. 레슨마다 전위나 후위를 골라 선수를 직접 움직이고 서브·리턴 방향을 고르는 실전 연습이 있습니다. 파란 하드코트 그림에 주황색 우리 팀과 보라색 상대 팀, 맡는 구역과 각도, 설명 상자가 그려집니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800;900&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
 :root{color-scheme:light dark;
   --bg:light-dark(#ffffff,#0c1624);--ink:light-dark(#0f1a2a,#e9eef5);--mute:light-dark(#566275,#9aa8bb);
   --line:light-dark(#dbe1ea,#22324a);--soft:light-dark(#eef3f9,#14223a);
-  --blue:light-dark(#1f5594,#7fb2ff);--court:#2f62a0;--deep:#244f84;--us:#ff6a3d;--ball:#dcf53a;
+  --blue:light-dark(#1f5594,#7fb2ff);--court:#2f62a0;--deep:#244f84;--us:#ff6a3d;--op:#b77cff;--ball:#dcf53a;
   --ok:light-dark(#eef9d2,#24320c);--bad:light-dark(#ffe9e1,#3a1a10)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -44,7 +44,21 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .court .pl,.court .ball{transition:transform .7s cubic-bezier(.3,.7,.3,1)}
 .court .pl circle{stroke-width:.12}
 .court .pl.us circle{fill:var(--us);stroke:#fff}
-.court .pl.op circle{fill:#f6f7f2;stroke:#0f1a2a}
+.court .pl.op circle{fill:var(--op);stroke:#fff}
+.court .side{font:800 .62px "Noto Sans KR",sans-serif;text-anchor:middle}.court .side.us{fill:#ffb59c}.court .side.op{fill:#dcc2ff}
+.court .poly polygon{stroke-width:.06;stroke-linejoin:round}
+.court .poly.us polygon{fill:rgba(255,106,61,.30);stroke:#ff9b7a}
+.court .poly.us2 polygon{stroke:#ffb08f;stroke-dasharray:.25 .15}
+.court .hatch line{stroke:rgba(255,140,100,.55);stroke-width:.12}
+.court .poly.op polygon{fill:rgba(183,124,255,.28);stroke:#d6b8ff}
+.court .poly.fan polygon{fill:rgba(220,245,58,.16);stroke:var(--ball);stroke-dasharray:.25 .15}
+.court .poly text,.court .note text{font:800 .56px "Noto Sans KR",sans-serif;fill:#fff;paint-order:stroke;stroke:#10243d;stroke-width:.16px;stroke-linejoin:round}
+.court .poly text{text-anchor:middle}
+.court .note rect{fill:rgba(12,22,36,.86);stroke:#fff;stroke-width:.05}
+.court .note.us rect{stroke:var(--us)}.court .note.op rect{stroke:var(--op)}
+.court .note text{stroke:none}
+.court .polys,.court .notes{animation:fade .45s .2s both}
+.court .pl.live,.court .ball.live{transition:none}
 .court .pl.me circle{stroke:var(--ball);stroke-width:.26}
 .court .pl text{font:800 .7px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.2px;stroke-linejoin:round}
 .court .ball circle{fill:var(--ball);stroke:#2c3800;stroke-width:.05}
@@ -113,7 +127,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .lhead a{color:#fff}
 .lhead small{color:#c4d4ea}
 .lhead h1{font-size:clamp(28px,4.4vw,44px);margin-top:6px}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:22px 0 0;list-style:none;padding:0}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:22px 0 0;list-style:none;padding:0}
 .steps li{border-top:4px solid #50729c;padding-top:6px;font-size:14px;color:#c4d4ea}
 .steps li.on{border-color:var(--ball);color:#fff;font-weight:800}
 .steps li.ok{border-color:#9dbb3a}
@@ -129,7 +143,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .fnav{display:flex;flex-wrap:wrap;gap:10px}
 .legend{font-size:14px;color:var(--mute);margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff;vertical-align:-2px}
-.dot.us{background:var(--us)}.dot.op{background:#f6f7f2;border-color:#0f1a2a}.dot.ball{background:var(--ball);border-color:#2c3800}
+.dot.us{background:var(--us)}.dot.op{background:var(--op)}.dot.ball{background:var(--ball);border-color:#2c3800}
 .q{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .q>p{margin:0 0 12px;font-weight:700;font-size:17px}
 .qgrid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:18px;align-items:start}
@@ -153,7 +167,30 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 /* 게임 */
 .game{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,48px);align-items:start}
 @media(max-width:760px){.game{grid-template-columns:1fr}.game>div:last-child{order:-1}#g-svg .court{height:min(60vh,520px)}}
-#g-svg .court{height:min(72vh,600px);width:auto;max-width:100%;margin:0 auto;touch-action:none}
+.dgame{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"court head" "court side";grid-template-rows:auto 1fr;gap:0 clamp(20px,4vw,48px);align-items:start}
+.dhead{grid-area:head}.dside{grid-area:side}#d-svg{grid-area:court}
+@media(max-width:760px){.dgame{grid-template-columns:1fr;grid-template-areas:"head" "court" "side"}#d-svg .court{height:min(54vh,460px)}}
+#d-svg .court{height:min(70vh,600px);width:auto;max-width:100%;margin:0 auto;touch-action:none}
+.say{font-size:clamp(20px,2.6vw,26px);line-height:1.35;margin:4px 0 8px}
+.opts{display:grid;gap:8px;margin:12px 0}
+.opts button{justify-content:flex-start;text-align:left}
+.opts button.right{background:var(--ok);border-color:#8aa526}.opts button.wrong{background:var(--bad);border-color:var(--us)}.opts button.meh{background:light-dark(#fff4d6,#3a2f10);border-color:#d6a33a}
+.opts button:disabled{opacity:1;cursor:default}
+.ex.meh{background:light-dark(#fff4d6,#3a2f10)}
+.tbar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin:12px 0}
+.tbar i{display:block;height:100%;background:var(--us);width:100%}
+.dots{list-style:none;padding:0;margin:16px 0 0;display:flex;gap:8px}
+.dots li{width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
+.dots li.on{border-color:var(--us)}.dots li.ok{background:#9dbb3a;border-color:#9dbb3a}.dots li.meh{background:#e3b341;border-color:#e3b341}.dots li.bad{background:var(--us);border-color:var(--us)}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 24px}
+.role{flex-direction:column;align-items:flex-start;min-height:88px;padding:14px 18px;text-align:left;border-width:2px}
+.role b{font-size:19px}.role span{color:var(--mute);font-size:15px}
+.role.on{border-color:var(--us);background:color-mix(in srgb,var(--us) 10%,var(--bg))}
+.st{color:#e3a400;letter-spacing:.05em}
+.glist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.glist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 4px;border-bottom:1px solid var(--line)}
+.rb{display:flex;flex-wrap:wrap;gap:8px}
+#drill{scroll-margin-top:16px}
 #g-title{font-size:clamp(22px,3vw,30px);margin:6px 0 10px}
 .rounds{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
 .rounds li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0}
@@ -173,7 +210,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
       <div class="stats">
         <div><b id="st-l">0 / 5</b><span>마친 레슨</span></div>
         <div><b id="st-r">0</b><span>오늘 복습</span></div>
-        <div><b id="st-g">–</b><span>게임 최고 점수</span></div>
+        <div><b id="st-g">0 / 10</b><span>별 셋 연습</span></div>
       </div>
     </div>
     <div id="hero"></div>
@@ -188,9 +225,9 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
     <div>
       <h2>게임</h2>
       <div class="gcard">
-        <h3>자리 잡기</h3>
-        <p>상황 6개. 우리 선수를 알맞은 자리로 옮기면, 좋은 자리와의 거리로 점수를 매깁니다.</p>
-        <a class="btn pri" href="#game">게임 시작</a>
+        <h3>실전 연습</h3>
+        <p>레슨이 끝나면 바로 그 전술을 직접 해 봅니다. 후위나 전위를 골라 내 선수를 움직이고, 공이 날아가는 동안 제자리를 찾고, 서브·리턴 방향을 고르세요.</p>
+        <a class="btn pri" href="#game">연습 모음 보기</a>
       </div>
       <h2 style="margin-top:36px">용어</h2>
       <dl class="gloss" id="gloss"></dl>
@@ -226,22 +263,15 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <main id="game" class="hide">
   <section class="band lhead"><div class="wrap">
     <a href="#">← 목록</a>
-    <h1>자리 잡기</h1>
+    <h1>실전 연습 모음</h1>
+    <p style="color:#dce7f5;max-width:60ch">레슨마다 후위·전위 두 역할로 연습할 수 있습니다. 내 선수를 직접 움직여 자리를 잡고, 서브·리턴·발리 방향을 고릅니다.</p>
   </div></section>
-  <section class="band"><div class="wrap game">
-    <div id="g-svg"></div>
-    <div>
-      <p class="mute" id="g-no"></p>
-      <h2 id="g-title"></h2>
-      <p id="g-help"></p>
-      <div id="g-res"></div>
-      <div class="pnav"><a class="btn" href="#">← 목록</a><button id="g-ok" class="pri">확인</button></div>
-    </div>
-  </div></section>
+  <section class="band"><div class="wrap"><ol class="glist" id="g-list"></ol></div></section>
 </main>
 
 <script src="court.js"></script>
 <script src="data/lessons.js"></script>
+<script src="drill.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

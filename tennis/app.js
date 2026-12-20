@@ -1,4 +1,4 @@
-/* 복식 전술 가이드: 레슨 · 그림 퀴즈 · 간격 복습 · 자리 잡기 게임
+/* 복식 전술 가이드: 레슨 · 그림 퀴즈 · 간격 복습 · 실전 연습
    기록은 localStorage 'tennis-v1' 하나에 둡니다. */
 {
 const $ = id => document.getElementById(id);
@@ -10,7 +10,7 @@ const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return y
 
 /* ───────── 저장 ───────── */
 const KEY = 'tennis-v1';
-let S = { lessons: {}, cards: {}, game: { best: 0 } };
+let S = { lessons: {}, cards: {}, drills: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -54,8 +54,10 @@ let QUIZ = {};
 const VIEWS = ['home', 'lesson', 'review', 'game'];
 function show(v) { VIEWS.forEach(x => $(x).classList.toggle('hide', x !== v)); scrollTo(0, 0); }
 function route() {
-  const h = location.hash.slice(1), m = h.match(/^l-(\d+)$/);
+  if (drill) { drill.stop(); drill = null; }
+  const h = location.hash.slice(1), m = h.match(/^l-(\d+)$/), pm = h.match(/^p-(\d+)(?:-(back|net))?$/);
   if (m && LESSONS[+m[1] - 1]) return openLesson(+m[1]);
+  if (pm && LESSONS[+pm[1] - 1]) { openLesson(+pm[1], 4, pm[2]); return; }
   if (h === 'review') return openReview();
   if (h === 'game') return openGame();
   cur = null; drawHome(); show('home');
@@ -68,11 +70,11 @@ function drawHome() {
   const nx = nextLesson(), due = dueKeys().length, doneN = LESSONS.filter(l => (S.lessons[l.id] || {}).done).length;
   $('cta').innerHTML = nx
     ? `<a class="btn pri" href="#l-${LESSONS.indexOf(nx) + 1}">레슨 ${LESSONS.indexOf(nx) + 1} 시작: ${esc(nx.title)}</a>`
-    : `<a class="btn pri" href="#game">자리 잡기 게임</a>`;
+    : `<a class="btn pri" href="#game">실전 연습 모음</a>`;
   $('cta').innerHTML += due ? `<a class="btn" href="#review">복습 ${due}문제</a>` : '';
   $('st-l').textContent = `${doneN} / ${LESSONS.length}`;
   $('st-r').textContent = due;
-  $('st-g').textContent = S.game.best ? `${S.game.best}` : '–';
+  $('st-g').textContent = `${Object.values(S.drills || {}).filter(v => v >= .99).length} / ${LESSONS.length * 2}`;
   $('units').innerHTML = UNITS.map(u => `<div class="unit"><h3>${esc(u.title)} <span class="mute">${esc(u.sub)}</span></h3><ol class="lessons">${
     LESSONS.filter(l => l.unit === u.id).map(l => {
       const n = LESSONS.indexOf(l) + 1, st = S.lessons[l.id] || {};
@@ -86,11 +88,13 @@ function drawHome() {
 }
 
 /* ───────── 레슨 ───────── */
-const STEPS = ['1. 오늘의 상황', '2. 그림으로 보기', '3. 그림 퀴즈', '4. 핵심 요약'];
+const STEPS = ['1. 오늘의 상황', '2. 그림으로 보기', '3. 그림 퀴즈', '4. 핵심 요약', '5. 실전 연습'];
+let drill = null;
 let cur = null; // {L, n, step, f(장면 번호), ans:[]}
-function openLesson(n) {
+function openLesson(n, step, role) {
   const L = LESSONS[n - 1];
   if (!cur || cur.L !== L) cur = { L, n, step: 0, f: 0, ans: [] };
+  if (step !== undefined) { cur.step = step; cur.role = role; }
   show('lesson'); drawLesson();
 }
 function drawLesson() {
@@ -114,6 +118,10 @@ function drawLesson() {
   } else if (step === 2) {
     body = `<h2>그림 퀴즈</h2><p class="mute">요약을 보기 전에 먼저 풀어 봅니다. 틀린 문제는 내일부터 간격을 두고 다시 나옵니다.</p>
       ${L.quiz.map((q, i) => { QUIZ[`${L.id}:${i}`] = [q, () => cur.ans[i], v => { cur.ans[i] = v; }]; return qHtml(q, `${L.id}:${i}`, ans[i]); }).join('')}`;
+  } else if (step === 4) {
+    body = `<h2>실전 연습</h2><p class="mute">방금 배운 전술을 직접 해 봅니다. 내 선수를 움직여 자리를 잡고, 서브·리턴·발리 방향을 고르세요.</p>
+      <div class="roles">${['back', 'net'].map(r => `<button data-role="${r}" class="role${cur.role === r ? ' on' : ''}"><b>${r === 'back' ? '후위' : '전위'}로 하기</b><span>${esc(DRILLS[L.id][r].name)} · 장면 ${DRILLS[L.id][r].beats.length}개</span><span class="st">${stars(best(L.id, r)) || '아직 안 함'}</span></button>`).join('')}</div>
+      <div id="drill"></div>`;
   } else {
     const sc = L.quiz.filter((q, i) => ans[i] !== undefined && isRight(q, ans[i])).length;
     body = `<h2>핵심 요약</h2>${allAns ? `<p><span class="score">${sc} / ${L.quiz.length}</span> <span class="mute">정답. ${sc === L.quiz.length ? '완벽해요!' : '틀린 문제는 내일 복습에 나옵니다.'}</span></p>` : ''}
@@ -122,13 +130,28 @@ function drawLesson() {
         <textarea id="note" placeholder="예) 와이드 서브를 넣으면 전위는 앨리 쪽으로 한 걸음.">${esc(st.note || '')}</textarea></div>
       <h3>출처</h3><ul class="links">${L.src.map(k => `<li><a href="${esc(SRC[k][1])}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a></li>`).join('')}</ul>`;
   }
-  const nextBtn = step < 3
-    ? `<button id="snext" class="pri" ${step === 2 && !allAns ? 'disabled title="모든 문제를 풀면 넘어갈 수 있어요"' : ''}>${step === 2 ? '요약 보기 →' : '다음 단계 →'}</button>`
-    : `<a class="btn pri" href="${n < LESSONS.length ? `#l-${n + 1}` : '#game'}">${n < LESSONS.length ? '다음 레슨 →' : '자리 잡기 게임 →'}</a>`;
+  const nextBtn = step < 4
+    ? `<button id="snext" class="pri" ${step === 2 && !allAns ? 'disabled title="모든 문제를 풀면 넘어갈 수 있어요"' : ''}>${step === 2 ? '요약 보기 →' : step === 3 ? '실전 연습 →' : '다음 단계 →'}</button>`
+    : `<a class="btn pri" href="${n < LESSONS.length ? `#l-${n + 1}` : '#game'}">${n < LESSONS.length ? '다음 레슨 →' : '실전 연습 모음 →'}</a>`;
   $('l-body').innerHTML = body + `<div class="pnav">${step ? '<button id="sprev">← 이전 단계</button>' : '<a class="btn" href="#">← 목록</a>'}${nextBtn}</div>`;
   if (step === 0) drawScene($('l-body').querySelector('svg'), L.frames[0].s);
   if (step === 1) drawFrame();
   if (step === 2) hydrate($('l-body'));
+  if (step === 4 && cur.role) startDrill(cur.role);
+}
+function startDrill(r) {
+  if (drill) drill.stop();
+  cur.role = r;
+  document.querySelectorAll('.role').forEach(b => b.classList.toggle('on', b.dataset.role === r));
+  const lid = cur.L.id;
+  drill = Drill.mount($('drill'), DRILLS[lid][r], v => {
+    S.drills = S.drills || {};
+    S.drills[dkey(lid, r)] = Math.max(v, S.drills[dkey(lid, r)] || 0); save();
+    const rc = document.querySelector(`.role[data-role="${r}"] .st`); if (rc) rc.textContent = stars(S.drills[dkey(lid, r)]);
+    const o = r === 'back' ? 'net' : 'back';
+    $('drill').querySelector('.fnav').innerHTML = `<button data-role="${r}">다시 하기 ↺</button><button data-role="${o}" class="pri">${o === 'back' ? '후위' : '전위'}로 해 보기 →</button>`;
+  });
+  $('drill').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function drawFrame() {
   const { L, f } = cur, F = L.frames[f];
@@ -177,63 +200,15 @@ function answer(el, v) {
   }
 }
 
-/* ───────── 자리 잡기 게임 ───────── */
-let gm = null; // {i, pts:[], pos:[x,y], checked}
-function openGame() { show('game'); gm = { i: 0, pts: [], pos: null, checked: false }; drawRound(); }
-function roundScene() {
-  const R = GAME[gm.i], p = gm.pos || R.me.slice(2, 4);
-  const sc = Object.assign({}, R.s, { p: [...R.s.p, [R.me[0], R.me[1], p[0], p[1], R.me[4], 'me']] });
-  if (gm.checked) sc.z = [...(sc.z || []), [...R.zone, 'ok', '좋은 자리']];
-  return sc;
+/* ───────── 실전 연습 모음 ───────── */
+const dkey = (lid, r) => `${lid}-${r}`;
+const best = (lid, r) => (S.drills || {})[dkey(lid, r)];
+const stars = v => v === undefined ? '' : v >= .99 ? '★★★' : v >= .6 ? '★★☆' : '★☆☆';
+function openGame() {
+  show('game');
+  $('g-list').innerHTML = LESSONS.map((l, i) => `<li><span class="lt">${i + 1}. ${esc(l.title)}</span><span class="rb">${
+    ['back', 'net'].map(r => `<a class="btn" href="#p-${i + 1}-${r}">${r === 'back' ? '후위' : '전위'} · ${esc(DRILLS[l.id][r].name)} <b class="st">${stars(best(l.id, r))}</b></a>`).join('')}</span></li>`).join('');
 }
-function drawRound() {
-  const R = GAME[gm.i], tot = gm.pts.reduce((a, b) => a + b, 0);
-  if (!$('g-svg').querySelector('svg')) $('g-svg').innerHTML = courtSVG('자리 잡기 게임 코트');
-  $('g-no').textContent = `${gm.i + 1} / ${GAME.length}라운드 · 점수 ${tot}`;
-  $('g-title').textContent = R.t;
-  $('g-help').textContent = gm.checked ? '' : `주황 테두리 선수(${R.me[4]})를 끌거나, 놓을 곳을 눌러 옮긴 뒤 확인을 누르세요.`;
-  const p = gm.pts[gm.i];
-  $('g-res').innerHTML = gm.checked ? `<div class="ex ${p >= 80 ? 'good' : 'bad'}"><b>${p}점</b>${esc(R.e)} <a href="#l-${LESSONS.findIndex(l => l.id === R.l) + 1}">관련 레슨 보기</a></div>` : '';
-  $('g-ok').textContent = gm.checked ? (gm.i < GAME.length - 1 ? '다음 라운드 →' : '결과 보기') : '확인';
-  $('g-ok').disabled = !gm.checked && !gm.pos;
-  const svg = $('g-svg').querySelector('svg');
-  drawScene(svg, roundScene());
-  svg.classList.toggle('placing', !gm.checked);
-}
-function drawGameEnd() {
-  const tot = gm.pts.reduce((a, b) => a + b, 0), max = GAME.length * 100;
-  const best = tot > (S.game.best || 0);
-  if (best) { S.game.best = tot; save(); }
-  $('g-no').textContent = '게임 끝';
-  $('g-title').textContent = `${tot} / ${max}점${best ? ' · 최고 기록!' : ''}`;
-  $('g-help').textContent = '';
-  $('g-res').innerHTML = `<ul class="rounds">${GAME.map((R, i) => `<li><span>${esc(R.t)}</span><b class="${gm.pts[i] >= 80 ? 'g' : 'r'}">${gm.pts[i]}점</b></li>`).join('')}</ul>`;
-  $('g-ok').textContent = '다시 하기 ↺'; $('g-ok').disabled = false;
-  gm.end = true;
-}
-let dragging = false;
-function place(ev) {
-  if (!gm || gm.checked || gm.end) return;
-  const [x, y] = svgPoint($('g-svg').querySelector('svg'), ev);
-  gm.pos = [Math.max(-1.5, Math.min(12.4, x)), Math.max(-2, Math.min(25.8, y))];
-  drawScene($('g-svg').querySelector('svg'), roundScene());
-  $('g-ok').disabled = false;
-}
-$('g-svg').addEventListener('pointerdown', e => { if (!e.target.closest('svg')) return; dragging = true; try { e.target.closest('svg').setPointerCapture(e.pointerId); } catch (_) {} place(e); e.preventDefault(); });
-$('g-svg').addEventListener('pointermove', e => { if (dragging) place(e); });
-addEventListener('pointerup', () => { dragging = false; });
-$('g-ok').addEventListener('click', () => {
-  if (gm.end) return openGame();
-  if (!gm.checked) {
-    const d = distToZone(gm.pos[0], gm.pos[1], GAME[gm.i].zone);
-    gm.pts[gm.i] = d <= .35 ? 100 : Math.max(0, Math.round(100 - d * 30));
-    gm.checked = true; return drawRound();
-  }
-  if (gm.i === GAME.length - 1) return drawGameEnd();
-  gm.i++; gm.pos = null; gm.checked = false;
-  $('g-svg').innerHTML = ''; drawRound();
-});
-
 /* ───────── 클릭 처리 ───────── */
 document.addEventListener('click', e => {
   const t = e.target;
@@ -241,12 +216,14 @@ document.addEventListener('click', e => {
   if (ob) return answer(ob.closest('.q'), +ob.dataset.o);
   const tq = t.closest('.q.tapq svg');
   if (tq) return answer(tq.closest('.q'), svgPoint(tq, e));
-  if (t.id === 'snext') { if (cur.step === 2) finishLesson(); cur.step++; drawLesson(); scrollTo(0, 0); }
-  else if (t.id === 'sprev') { cur.step--; drawLesson(); scrollTo(0, 0); }
+  const rb = t.closest('[data-role]');
+  if (rb && cur) return startDrill(rb.dataset.role);
+  if (t.id === 'snext') { if (cur.step === 2) finishLesson(); cur.step++; cur.role = undefined; drawLesson(); scrollTo(0, 0); }
+  else if (t.id === 'sprev') { if (drill) { drill.stop(); drill = null; } cur.step--; drawLesson(); scrollTo(0, 0); }
   else if (t.id === 'fnext') { cur.f = (cur.f + 1) % cur.L.frames.length; drawFrame(); }
   else if (t.id === 'fprev') { cur.f = Math.max(0, cur.f - 1); drawFrame(); }
   else if (t.id === 'reset' ) { $('reset-box').classList.toggle('hide'); }
-  else if (t.id === 'reset-yes') { S = { lessons: {}, cards: {}, game: { best: 0 } }; save(); $('reset-box').classList.add('hide'); drawHome(); }
+  else if (t.id === 'reset-yes') { S = { lessons: {}, cards: {}, drills: {} }; save(); $('reset-box').classList.add('hide'); drawHome(); }
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'note' && cur) { (S.lessons[cur.L.id] || (S.lessons[cur.L.id] = {})).note = e.target.value; save(); }
