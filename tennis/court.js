@@ -68,7 +68,10 @@ function drawScene(svg, sc) {
     if (!e) {
       e = document.createElementNS(NS, 'g');
       e.dataset.id = it.id;
-      e.innerHTML = it.id === '_ball' ? '<circle r=".3"/>' : '<circle r=".62"/><text y="1.55"></text>';
+      // 위에서 내려다본 선수: 어깨, 머리, 오른손 라켓. 우리 팀은 네트(위)를, 상대 팀은 아래를 봅니다.
+      e.innerHTML = it.id === '_ball' ? '<circle r=".3"/>' : `<circle class="ring" r="1.15"/><g class="fig" transform="scale(1.3)${/\bop\b/.test(it.cls) ? ' rotate(180)' : ''}">
+        <line class="rk" x1=".5" y1=".02" x2=".78" y2="-.42"/><ellipse class="rkh" cx=".9" cy="-.82" rx=".27" ry=".37" transform="rotate(16 .9 -.82)"/>
+        <ellipse class="arm" cx=".5" cy="-.02" rx=".14" ry=".2"/><ellipse class="body" cx="0" cy=".06" rx=".66" ry=".33"/><circle class="head" cx="0" cy="-.04" r=".27"/><path class="nose" d="M-.09 -.28 0 -.42 .09 -.28z"/></g><text y="1.75"></text>`;
       e.style.transform = `translate(${it.x}px,${it.y}px)`;
       g.appendChild(e);
     }

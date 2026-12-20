@@ -42,9 +42,14 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .court .lines line{stroke:#fff;stroke-width:.07}
 .court .net{stroke:#f2f5f9;stroke-width:.16;stroke-dasharray:.22 .1}
 .court .pl,.court .ball{transition:transform .7s cubic-bezier(.3,.7,.3,1)}
-.court .pl circle{stroke-width:.12}
-.court .pl.us circle{fill:var(--us);stroke:#fff}
-.court .pl.op circle{fill:var(--op);stroke:#fff}
+.court .pl .ring{fill:none;stroke:none}
+.court .pl .body,.court .pl .arm{stroke:#fff;stroke-width:.08}
+.court .pl.us .body,.court .pl.us .arm{fill:var(--us)}
+.court .pl.op .body,.court .pl.op .arm{fill:var(--op)}
+.court .pl .head{fill:#3a2a22;stroke:#fff;stroke-width:.06}
+.court .pl .nose{fill:#fff}
+.court .pl .rk{stroke:#e9eef5;stroke-width:.1;stroke-linecap:round}
+.court .pl .rkh{fill:rgba(255,255,255,.18);stroke:#e9eef5;stroke-width:.08}
 .court .side{font:800 .62px "Noto Sans KR",sans-serif;text-anchor:middle}.court .side.us{fill:#ffb59c}.court .side.op{fill:#dcc2ff}
 .court .poly polygon{stroke-width:.06;stroke-linejoin:round}
 .court .poly.us polygon{fill:rgba(255,106,61,.30);stroke:#ff9b7a}
@@ -59,7 +64,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .court .note text{stroke:none}
 .court .polys,.court .notes{animation:fade .45s .2s both}
 .court .pl.live,.court .ball.live{transition:none}
-.court .pl.me circle{stroke:var(--ball);stroke-width:.26}
+.court .pl.me .ring{stroke:var(--ball);stroke-width:.14;stroke-dasharray:.3 .18;fill:rgba(220,245,58,.12)}
 .court .pl text{font:800 .7px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.2px;stroke-linejoin:round}
 .court .ball circle{fill:var(--ball);stroke:#2c3800;stroke-width:.05}
 .court .ar{fill:none;stroke-width:.14;animation:fade .5s .35s both}
@@ -191,9 +196,6 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .glist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 4px;border-bottom:1px solid var(--line)}
 .rb{display:flex;flex-wrap:wrap;gap:8px}
 #drill{scroll-margin-top:16px}
-.pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,52px);gap:6px;margin:12px 0;justify-content:start}
-.pad button{padding:0;font-size:20px;min-height:52px;touch-action:none;user-select:none;-webkit-user-select:none}
-.pad button[data-d="0,-1"]{grid-column:2;grid-row:1}.pad button[data-d="-1,0"]{grid-column:1;grid-row:2}.pad button[data-d="0,1"]{grid-column:2;grid-row:2}.pad button[data-d="1,0"]{grid-column:3;grid-row:2}
 #g-title{font-size:clamp(22px,3vw,30px);margin:6px 0 10px}
 .rounds{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
 .rounds li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0}
