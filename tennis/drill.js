@@ -9,7 +9,9 @@ const Drill = (() => {
   const PASS = .4;     // 영역 밖이어도 이만큼(m) 가까우면 성공
   const pts = v => v === true ? 1 : v === 'meh' ? .5 : 0;
   const e = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const segDur = s => (s.b ? s.b[5] : s.t || 0) * 1000;
+  const SLOW = 1.35;   // 화면에서 공을 조금 느리게 보여 줍니다 (휴대폰에서 읽고 반응할 시간)
+  const segDur = s => (s.b ? s.b[5] : s.t || 0) * 1000 * SLOW;
+  let taught = false;  // 조작 안내는 처음 한 번만 길게
 
   function ballAt(b, u) {
     const [x1, y1, x2, y2, k] = b;
@@ -117,13 +119,13 @@ const Drill = (() => {
       svg.querySelector('.tapmark').innerHTML = '';
       $('d-no').textContent = `${def.name} · 장면 ${st.i + 1} / ${def.beats.length}`;
       $('d-say').textContent = b.say;
-      $('d-res').innerHTML = '';
+      $('d-res').innerHTML = ''; el.querySelector('.dside').classList.remove('picked');
       $('d-retry').classList.add('hide');
       $('d-bar').style.width = '100%';
       $('d-tbar').classList.toggle('hide', b.k !== 'run');
       $('d-opts').innerHTML = '';
       if (b.k === 'run') {
-        $('d-help').textContent = `시작하면 공이 오가기 시작합니다. 그동안 코트에서 갈 곳을 누르거나 끌면 내 선수(노란 테두리)가 그쪽으로 달립니다. 어디로 가든 자유이고, 끝나면 잘한 점과 아쉬운 점을 알려 줍니다.`;
+        $('d-help').textContent = taught ? '코트를 누르면 시작합니다. 공이 나는 동안 갈 곳을 누르세요.' : '코트를 누르면 시작합니다. 공이 나는 동안 갈 곳을 누르거나 끌면 내 선수(노란 테두리)가 달려갑니다. 어디로 가든 자유이고, 끝나면 잘한 점과 아쉬운 점을 알려 줍니다.';
         $('d-go').textContent = '시작'; $('d-go').classList.remove('hide');
       } else if (b.pre) {
         $('d-help').textContent = '공의 흐름을 먼저 보여 드립니다.';
@@ -143,7 +145,8 @@ const Drill = (() => {
     }
     function run() {
       const b = B();
-      st.phase = 'run'; st.ctrl = true;
+      st.phase = 'run'; st.ctrl = true; taught = true;
+      $('d-help').textContent = '갈 곳을 누르세요. 끌어도 됩니다.';
       $('d-go').classList.add('hide');
       const key = { b: b.ball, m: b.moves, t: b.t };
       play([...(b.pre || []), key], judgeRun, true);
@@ -170,7 +173,8 @@ const Drill = (() => {
       if (st.phase !== 'ready') return;
       const b = B(), o = b.opts[j];
       el.querySelectorAll('#d-opts button').forEach((x, k) => { x.disabled = true; if (k === j) x.classList.add(o.ok === true ? 'right' : o.ok === 'meh' ? 'meh' : 'wrong'); });
-      st.next = o.go;
+      st.next = o.go; st.picked = o.t;
+      el.querySelector('.dside').classList.add('picked');
       const z = o.z ? [[...o.z, o.ok === true ? 'ok' : 'bad', o.t]] : [];
       finish(o.ok, o.fb, { p: livePlayers(), z, a: [], b: undefined });
       const seq = o.seq || (o.ball ? [{ b: o.ball }] : null);
@@ -181,7 +185,8 @@ const Drill = (() => {
       if (st.score[st.i] === undefined) st.score[st.i] = pts(v);
       drawScene(svg, scene(sc));
       const cls = v === true ? 'good' : v === 'meh' ? 'meh' : 'bad';
-      $('d-res').innerHTML = `<div class="ex ${cls}"><b>${v === true ? '좋아요' : v === 'meh' ? '아쉬워요' : '다시 생각해 봐요'}</b>${e(msg)}</div>`;
+      $('d-res').innerHTML = `<div class="ex ${cls}"><b>${v === true ? '좋아요' : v === 'meh' ? '아쉬워요' : '다시 생각해 봐요'}</b>${st.picked ? `<i class="pk">고른 답: ${e(st.picked)}</i>` : ''}${e(msg)}</div>`;
+      st.picked = undefined;
       $('d-retry').classList.toggle('hide', v === true);
       const last = (st.next === -1) || (st.next === undefined && (B().go === -1 || st.i >= def.beats.length - 1));
       $('d-go').textContent = last ? '결과 보기' : '다음 장면 →';

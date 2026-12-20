@@ -206,12 +206,13 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
   .dhead .say{font-size:18px;margin:2px 0 6px}.dhead #d-no{margin:0;font-size:13px}
   #d-svg{flex:1 1 0;min-height:200px;display:flex;justify-content:center}
   .dgame #d-svg .court{width:100%;height:100%;max-width:none}
-  .dside{flex:none}.dside #d-help{font-size:13px;margin:6px 0 0}
+  .dside{flex:none;min-height:190px}.dside #d-help{font-size:13px;margin:6px 0 0}
+  .dside.picked .opts{display:none}
   .dside .opts{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0}
   .dside .opts button{padding:8px 10px;font-size:15px;line-height:1.3;min-height:44px}
   .dside .ex{margin-top:6px;font-size:14px;padding:8px 10px}
   .dside .tbar{margin:8px 0}
-  .dside .fnav{margin-top:8px;display:flex;gap:8px}.dside .fnav button{flex:1}
+  .dside .fnav{margin-top:8px;display:flex;gap:8px;flex-wrap:nowrap}.dside .fnav>*{flex:1;padding-left:8px;padding-right:8px;white-space:nowrap}
   .dside .dots{margin:8px 0 4px}
 }
 @media(max-width:760px){.roles{gap:8px;margin:12px 0 16px}.role{min-height:72px;padding:10px 12px}.role b{font-size:17px}}
@@ -222,6 +223,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .opts button.right{background:var(--ok);border-color:#8aa526}.opts button.wrong{background:var(--bad);border-color:var(--us)}.opts button.meh{background:light-dark(#fff4d6,#3a2f10);border-color:#d6a33a}
 .opts button:disabled{opacity:1;cursor:default}
 .ex.meh{background:light-dark(#fff4d6,#3a2f10)}
+.ex .pk{display:block;font-style:normal;font-size:13px;color:var(--mute);margin-bottom:2px}
 .tbar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin:12px 0}
 .tbar i{display:block;height:100%;background:var(--us);width:100%}
 .dots{list-style:none;padding:0;margin:16px 0 0;display:flex;gap:8px}

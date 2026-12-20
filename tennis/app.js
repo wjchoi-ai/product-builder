@@ -155,7 +155,11 @@ function startDrill(r) {
     S.drills[dkey(lid, r)] = Math.max(v, S.drills[dkey(lid, r)] || 0); save();
     const rc = document.querySelector(`.role[data-role="${r}"] .st`); if (rc) rc.textContent = stars(S.drills[dkey(lid, r)]);
     const o = r === 'back' ? 'net' : 'back';
-    $('drill').querySelector('.fnav').innerHTML = `<button data-role="${r}">다시 하기 ↺</button><button data-role="${o}" class="pri">${esc(ro(roleName(lid, o)))} 해 보기 →</button>`;
+    // 다른 역할을 아직 별 셋으로 못 했으면 그쪽을, 했으면 다음 레슨을 먼저 권합니다
+    const n = cur.n, otherDone = best(lid, o) >= .99, nextL = n < LESSONS.length ? `#l-${n + 1}` : '#game';
+    $('drill').querySelector('.fnav').innerHTML = `<button data-role="${r}">다시 ↺</button>`
+      + `<button data-role="${o}"${otherDone ? '' : ' class="pri"'}>${esc(ro(roleName(lid, o)))} →</button>`
+      + `<a class="btn${otherDone ? ' pri' : ''}" href="${nextL}">${n < LESSONS.length ? '다음 레슨' : '연습 모음'} →</a>`;
   });
   // 휴대폰에서는 연습 화면(질문·코트·보기)이 한 화면에 꽉 차도록 맨 위에 맞춥니다
   const top = $('drill').getBoundingClientRect().top + scrollY - (matchMedia('(max-width: 760px)').matches ? 4 : 16);
