@@ -385,7 +385,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   q('.v3-load').style.opacity = 0; setTimeout(() => { const l = q('.v3-load'); l && l.remove(); }, 450);
   // 확인용(헤드리스 캡처): 시간을 직접 정해 한 장면만 그립니다
   const seek = (n, tt) => { si = n; if (built !== si) build(); playing = false; const steps = Math.ceil(tt / .05); t = 0; for (let i = 0; i < steps; i++) { t = Math.min(tt, t + .05); update(.05); } };
-  if (script.capture) { root.classList.add('cap'); playing = false; window.__v3 = { seek, players, cam, render: () => renderer.render(scene, cam) }; update(0); }
+  if (script.capture) { root.classList.add('cap'); playing = false; window.__v3 = { seek, players, cam, ball, render: () => renderer.render(scene, cam) }; update(0); }
   else raf = requestAnimationFrame(loop);
   return { close, seek };
 }

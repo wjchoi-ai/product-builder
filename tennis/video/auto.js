@@ -34,7 +34,7 @@ export function fromLesson(L, no) {
 /* 카메라 맞춤: 우리 코트 뒤 위에서, 주어진 점(발·머리)이 제목 아래와 버튼 위 사이에 다 들어오는
    가장 가까운 거리를 찾습니다. 화면은 세로 휴대폰(가로/세로 약 0.47, 세로 시야 50도)으로 가정합니다. */
 function fitCam(pts, cx, overview) {
-  const VT = Math.tan(25 * Math.PI / 180), HT = VT * .47, TOP = .42, BOT = -.8, SIDE = .94;
+  const VT = Math.tan(25 * Math.PI / 180), HT = VT * .47, TOP = .42, BOT = -.8, SIDE = .76;  // SIDE: 선수 몸·라켓 폭과, 장면 끝에 카메라가 조금 다가가고 옆으로 흘러도 선수가 화면 밖으로 잘리지 않게 여유
   // 멀리 있는 상대 선수는 발만 제목 아래(조금 겹쳐도 됨)에 들어오면 됩니다
   const P3 = []; for (const [x, y, far] of pts) { if (far) P3.push([x, y, 0, .62]); else P3.push([x, y, 0, TOP], [x, y, 1.85, TOP]); }
   const ys = pts.map(p => p[1]), ymid = (Math.min(...ys) + Math.max(...ys)) / 2;
@@ -64,7 +64,7 @@ function frameScene(L, f, k, no, cast) {
   for (const q of s.p || []) { const key = q[1] + ':' + q[0]; P[key] = { id: key, team: q[1], x: q[2], y: q[3], me: q[5] === 'me', server: /서버/.test(q[4] || '') }; }
   const sc = { set: {}, moves: [], swings: [], balls: [], zones: [], arrows: [], rings: [], labels: [], hide: Object.keys(cast).filter(id => !P[id]) };
   // 1) 이동: 화살표 끝 근처의 선수는 시작점에서 출발
-  let moveEnd = 0;
+  let moveEnd = 0; const arrive = {};
   for (const a of (s.a || []).filter(a => a[4] === 'mu' || a[4] === 'mo')) {
     const end = [a[2], a[3]];
     let who = null, best = .9;
@@ -78,7 +78,7 @@ function frameScene(L, f, k, no, cast) {
     const dist = d2([a[0], a[1]], [who.x, who.y]), dur = clamp(dist / 4.2, .5, 1.6);
     sc.set[who.id] = [a[0], a[1]];
     sc.moves.push([who.id, .7, dur, who.x, who.y, dist > 1.6 ? 'run' : undefined]);
-    moveEnd = Math.max(moveEnd, .7 + dur);
+    moveEnd = Math.max(moveEnd, .7 + dur); arrive[who.id] = .7 + dur;
     if (who.team === 'us') sc.arrows.push({ from: [a[0], a[1]], to: [a[2], a[3]], color: 'us', t0: .3, t1: 99 });
   }
   for (const pl of Object.values(P)) if (!sc.set[pl.id]) sc.set[pl.id] = [pl.x, pl.y];
@@ -89,8 +89,11 @@ function frameScene(L, f, k, no, cast) {
   const nearest = (pt, max) => { let w = null, b = max; for (const pl of Object.values(P)) { const d = d2(pt, [pl.x, pl.y]); if (d < b) { b = d; w = pl; } } return w; };
   let t = Math.max(1.1, moveEnd - .9), lastBall = 0;
   for (const chain of chains) {
-    const segs = [];
-    let cur = null, first = true, tt = t;
+   // 달려가서 치는 선수가 도착하기 전에 공을 치거나 받지 않게: 한 번 계산해 보고 늦춰야 할 만큼 공 시작을 미룸
+   let segs, swings0, tt;
+   for (let pass = 0; pass < 2; pass++) {
+    segs = []; swings0 = []; let need = 0;
+    let cur = null, first = true; tt = t;
     chain.forEach((sh, i) => {
       const hitter = nearest(sh.a, 2.2), next = chain[i + 1];
       let start, h0;
@@ -99,7 +102,8 @@ function frameScene(L, f, k, no, cast) {
         const serve = first && hitter.server && (hitter.y > 22.6 || hitter.y < 1.2) && !sh.lob && Math.abs(sh.b[1] - NET) < 7.2;
         const kind = serve ? 'serve' : nearNet(hitter) ? 'volley' : 'fhg';
         start = racketAt(hitter, kind);
-        sc.swings.push([hitter.id, tt - (kind === 'serve' ? .3 : kind === 'fhg' ? 0 : .05), kind]);
+        swings0.push([hitter.id, tt - (kind === 'serve' ? .3 : kind === 'fhg' ? 0 : .05), kind]);
+        if (arrive[hitter.id]) need = Math.max(need, arrive[hitter.id] + .15 - tt);
       } else start = [sh.a[0], sh.a[1], 1];
       // 끝: 다음 화살표를 칠 선수가 있으면 그 선수의 라켓으로
       let end, recv = next ? nearest(next.a, 2.2) : nearest(sh.b, 1.3);
@@ -113,9 +117,13 @@ function frameScene(L, f, k, no, cast) {
       const dist = d2(start, end), dur = sh.lob ? dist / 9 + .7 : dist / 15 + .3;
       segs.push([start[0], start[1], start[2], end[0], end[1], end[2], dur, sh.lob ? 4.2 : clamp(dist / 40, .15, .5)]);
       tt += dur;
-      if (recv && recv._kind) { sc.swings.push([recv.id, tt - (recv._kind === 'smash' ? .3 : recv._kind.endsWith('g') ? 0 : .05), recv._kind]); recv._kind = null; }
+      if (recv && recv._kind) { swings0.push([recv.id, tt - (recv._kind === 'smash' ? .3 : recv._kind.endsWith('g') ? 0 : .05), recv._kind]); if (arrive[recv.id]) need = Math.max(need, arrive[recv.id] + .1 - tt); recv._kind = null; }
       cur = end; first = false;
     });
+    if (need <= .01) break;
+    t += need;
+   }
+   sc.swings.push(...swings0);
     // 마지막 공이 바닥에 닿으면 한 번 튀어 나가게
     const L_ = segs[segs.length - 1];
     if (L_[5] === 0) { const dx = L_[3] - L_[0], dy = L_[4] - L_[1], d = Math.hypot(dx, dy) || 1; segs.push([L_[3], L_[4], 0, L_[3] + dx / d * 2.4, L_[4] + dy / d * 2.4, .5, .35, .35]); tt += .35; }
