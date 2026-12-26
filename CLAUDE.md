@@ -59,6 +59,12 @@
 - **학년 (1~6, `talk-level`)**: 세 수준(`band()`: 1~2 / 3~4 / 5~6학년)으로 나뉩니다. 질문마다 `band`(물을 수준 범위)와 `A`·`C`(1~2학년·5~6학년용 문장, 예시 답)를 둘 수 있고 `forBand`가 합칩니다. 말 빠르기(`RATE`), "Why do you like it?" 확률(`WHY_P`)도 달라지고, 5~6학년은 긴 대답에 "더 이야기해 줄래?"(`MORE_Q`)를 묻습니다. 크롬 내장 AI에도 학년을 알려 줍니다.
 - **알아듣는 방법 (규칙 기반)**: `norm`으로 줄임말을 풀고, `LEX` 단어 사전(음식·색·동물·운동 등, 한 줄에 `영어/다른 형태|한국어`)과 `RE`의 자주 쓰는 말(yes/no/bye/다시 말해 줘/몰라 등)로 판단합니다. 질문 종류(`type`)마다 `HANDLE`의 함수가 대꾸를 정하고, `respond`가 다음 질문으로 갈지(`next`), 같은 질문을 다시 할지(`same`), 끝낼지(`end`)를 정합니다.
 - **질문**: 공통 질문은 `Q`에, 친구만의 질문(색깔·숫자 퀴즈 포함)은 `FRIENDS.*.own`에 있습니다. 이름 → 기분 다음은 섞어서 묻습니다. 퀴즈는 엉뚱한 말을 두 번 하면 답을 알려 주고 넘어갑니다. 아이가 "And you?"처럼 되묻거나 질문하면 친구가 `profile`로 대답하고(`answerQ`) 같은 질문을 다시 합니다.
+- **친구**: 회색 토끼 토리(Tori), 흰 토끼 토희(Tohee), 강아지 버디(Buddy), 다람쥐 너티(Nutty). 토리·토희는 배경을 지운 인형 사진입니다(2026-12-26 사용자가 사진 사용을 고름). 전신 사진의 몸·귀에 가까이 찍은 정면 얼굴을 합친 `games/talk/img/<tori|tohee>-<층>.webp`를 `bunnySVG`가 겹치고, 말할 때 입 벌린 층(`mouth1`, `mouth2`)을 번갈아 보여 줍니다. 그림은 `tools/talk-bunny/make_photo.py`로 만들고 출력된 값을 `BUNNY`에 넣습니다. 사진 원본과 상표는 저장소에 넣지 않습니다. 성별은 정하지 않았습니다. 배경은 `scene`(`park`·`forest`·`room`·`meadow`)으로 고르고, `profile.here`는 "Where are you?"의 대답입니다. `FRIENDS` 항목에 그림(SVG), 목소리 취향, `profile`(자기 이야기), `react`(특별한 대꾸), `own`(자기 질문)이 들어 있습니다.
+- **크롬 내장 AI (있을 때만)**: 크롬에 Gemini Nano(`LanguageModel`)가 있으면 규칙으로 못 알아들은 말에 AI가 짧게 대꾸합니다. 기기 안에서만 돌아가고, 없으면 규칙만 씁니다.
+- **목소리 (미리 녹음, 2026-12-13)**: 모든 대사를 문장 하나 = mp3 하나로 미리 녹음해 `games/talk/voice/<dog|squirrel|kid>/<해시>.mp3`에 둡니다. 해시는 문장 글자의 FNV-1a(`fnv`)이고 `voice/list.json`에 목록이 있습니다. 버디는 남자아이, 너티는 여자아이, `kid`는 아이가 누른 예시 답을 읽는 목소리입니다. 녹음 없는 문장은 브라우저 음성(`speechSynthesis`, `voiceScore`로 자연스러운 목소리 고름)으로 읽되, 3단어 이하는 건너뜁니다. 아이 이름은 녹음이 없어서 소리에서 뺍니다("Hi, Jiwoo!" → "Hi!").
+  - 대꾸 틀(`tpl`)은 `'{X}! 나머지 문장'` 꼴로 씁니다. 단어만 따로 녹음(`Pizza!`)해 두고 이어 붙이기 때문입니다. 문장 가운데에 `{x}`를 넣으면 그 문장은 녹음되지 않습니다.
+  - **대사를 고치거나 더하면 다시 녹음해야 합니다**: `python3 tools/talk-voices/voice_lines.py`(로컬 서버 필요, 문장 목록 `lines.json` 생성) → `make_voices.py`(Kokoro TTS, 바뀐 문장만 녹음). 준비 방법은 `make_voices.py` 맨 위에 있습니다. 2코어에서 클립 하나에 약 2.6초 걸립니다.
+  - 목소리 만드는 법: Kokoro(`af_heart`+`am_puck` 섞기 / `af_bella` / `af_sarah`)로 읽은 뒤 ffmpeg로 음높이와 음색을 아이처럼 올립니다(`VOICES`의 `pitch`, `formant`).
 - **주제 이야기와 지식 (2026-12-26)**: 서버 AI 없이 미리 준비한 대답으로 아이의 질문에 답합니다.
   - `topics-facts.js`: 낱말 묶음(`ent`·`att`·`wh`)과 질문·대답(`facts`, 한 줄에 하나). 건물·아파트·지구온난화는 깊게, 나머지 주제는 얕고 넓게 있습니다. 형식은 파일 맨 위에 있습니다.
   - `topics-scenes.js`: 친구가 먼저 묻는 퀴즈(`quiz`)와 질문(`talk`), 고를 수 있는 주제(`topics`).
@@ -66,12 +72,6 @@
   - `fallback.js`: 준비되지 않은 질문을 맡습니다(`unanswered`). 아는 척하지 않고 비슷한 이야기를 들려줍니다. 다른 대답 방법을 붙이려면 이 함수만 바꾸면 됩니다. 못 알아들은 말은 `localStorage`의 `talk-missed`에만 적고, 친구 고르기 화면 아래 '부모님께'에서 봅니다.
   - 예비 1학년(`talk-level` = 0), 이야깃거리(`talk-theme`).
   - 고친 뒤에는 `node tools/talk-check/check.js`를 돌립니다. 못 알아들은 말은 `tools/talk-check/cases.txt`에 더해 시험합니다.
-- **친구**: 회색 토끼 토리(Tori), 흰 토끼 토희(Tohee), 강아지 버디(Buddy), 다람쥐 너티(Nutty). 토리·토희는 새로 그린 캐릭터입니다(봉제 인형처럼 털을 한 올씩 그린 그림 `games/talk/img/<tori|tohee>-<층>.webp`를 `bunnySVG`가 겹치고, 눈·입은 SVG로 움직임. 그림을 고치려면 `node tools/talk-bunny/render.js`를 다시 돌리고 출력된 위치 값을 `BUNNY_BOX`에 넣음). 공개 사이트이므로 실제 인형 사진이나 상표는 넣지 않습니다. 성별은 정하지 않았습니다. 배경은 `scene`(`park`·`forest`·`room`·`meadow`)으로 고르고, `profile.here`는 "Where are you?"의 대답입니다. `FRIENDS` 항목에 그림(SVG), 목소리 취향, `profile`(자기 이야기), `react`(특별한 대꾸), `own`(자기 질문)이 들어 있습니다.
-- **크롬 내장 AI (있을 때만)**: 크롬에 Gemini Nano(`LanguageModel`)가 있으면 규칙으로 못 알아들은 말에 AI가 짧게 대꾸합니다. 기기 안에서만 돌아가고, 없으면 규칙만 씁니다.
-- **목소리 (미리 녹음, 2026-12-13)**: 모든 대사를 문장 하나 = mp3 하나로 미리 녹음해 `games/talk/voice/<dog|squirrel|kid>/<해시>.mp3`에 둡니다. 해시는 문장 글자의 FNV-1a(`fnv`)이고 `voice/list.json`에 목록이 있습니다. 버디는 남자아이, 너티는 여자아이, `kid`는 아이가 누른 예시 답을 읽는 목소리입니다. 녹음 없는 문장은 브라우저 음성(`speechSynthesis`, `voiceScore`로 자연스러운 목소리 고름)으로 읽되, 3단어 이하는 건너뜁니다. 아이 이름은 녹음이 없어서 소리에서 뺍니다("Hi, Jiwoo!" → "Hi!").
-  - 대꾸 틀(`tpl`)은 `'{X}! 나머지 문장'` 꼴로 씁니다. 단어만 따로 녹음(`Pizza!`)해 두고 이어 붙이기 때문입니다. 문장 가운데에 `{x}`를 넣으면 그 문장은 녹음되지 않습니다.
-  - **대사를 고치거나 더하면 다시 녹음해야 합니다**: `python3 tools/talk-voices/voice_lines.py`(로컬 서버 필요, 문장 목록 `lines.json` 생성) → `make_voices.py`(Kokoro TTS, 바뀐 문장만 녹음). 준비 방법은 `make_voices.py` 맨 위에 있습니다. 2코어에서 클립 하나에 약 2.6초 걸립니다.
-  - 목소리 만드는 법: Kokoro(`af_heart`+`am_puck` 섞기 / `af_bella` / `af_sarah`)로 읽은 뒤 ffmpeg로 음높이와 음색을 아이처럼 올립니다(`VOICES`의 `pitch`, `formant`).
 - **마이크**: `SpeechRecognition`(크롬·엣지·사파리)이 있을 때만 버튼이 보입니다. 듣는 중에 누르면 바로 끝냅니다. 후보 문장 여러 개 중 알아들을 수 있는 것을 고릅니다. 크롬 음성 인식은 소리를 구글 서버로 보냅니다.
 - **저장**: 학년(`talk-level`), 저절로 듣기(`talk-auto`), 한글 뜻 표시 여부(`talk-show-ko`), 아이 이름(`talk-name`, 다음 대화부터 이름으로 인사), 스티커(`talk-stickers`, 한 친구와 8번 대답하면 받음)를 `localStorage`에 둡니다.
 

@@ -237,10 +237,16 @@
     .tail { transform-box: fill-box; }
     .dog .tail { transform-origin: left bottom; animation: wag .5s ease-in-out infinite alternate; }
     .squirrel .tail { transform-origin: left bottom; animation: swish 2.4s ease-in-out infinite alternate; }
-    .bunny .ear.l { transform-origin: 68px 46px; animation: earL 3.4s ease-in-out infinite alternate; }
-    .bunny .ear.r { transform-origin: 132px 46px; animation: earR 3.4s ease-in-out infinite alternate; }
-    @keyframes earL { from { transform: rotate(-2deg); } to { transform: rotate(5deg); } }
-    @keyframes earR { from { transform: rotate(2deg); } to { transform: rotate(-5deg); } }
+    .bunny .ear.l { animation: earL 3.4s ease-in-out infinite alternate; }
+    .bunny .ear.r { animation: earR 3.4s ease-in-out infinite alternate; }
+    @keyframes earL { from { transform: rotate(-.8deg); } to { transform: rotate(1.6deg); } }
+    @keyframes earR { from { transform: rotate(.8deg); } to { transform: rotate(-1.6deg); } }
+    /* 토끼 입: 조금 벌린 그림(m1)과 크게 벌린 그림(m2)을 말소리처럼 고르지 않은 박자로 바꾼다 */
+    .bunny .m1, .bunny .m2 { opacity: 0; }
+    .talking .bunny .m1 { animation: say1 1.44s step-end infinite; }
+    .talking .bunny .m2 { animation: say2 1.44s step-end infinite; }
+    @keyframes say1 { 0%, 25%, 42%, 67%, 92% { opacity: 1; } 8%, 33%, 50%, 75% { opacity: 0; } }
+    @keyframes say2 { 0%, 25%, 42%, 67%, 83% { opacity: 0; } 8%, 50%, 75% { opacity: 1; } }
     @keyframes wag { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
     @keyframes swish { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 
@@ -541,28 +547,25 @@
         <ellipse cx="110" cy="160" rx="9" ry="7" fill="#e08a48"/>
       </svg>`;
 
-    // 토끼 인형 토리·토희: 털을 한 올씩 그린 그림(img/*.webp)을 층층이 겹친다. 그림은 tools/talk-bunny/render.js로 만든다
-    // 귀는 흔들리고, 눈과 입은 머리 층과 앞털(front) 층 사이에 있어서 털에 살짝 묻혀 보인다
-    const BUNNY_BOX = {   // 층마다 [x, y, 너비, 높이]. render.js가 알려 주는 값
-      body: [36, 98, 127.75, 125.5],
-      earl: [0.5, 26.75, 68.25, 115.5],
-      earr: [131.25, 26, 67.5, 116],
-      head: [49, 20.75, 102.75, 91.25],
-      front: [62.25, 55.5, 75.25, 23.5]
+    // 토끼 인형 토리·토희: 배경을 지운 인형 사진(img/*.webp)을 층층이 겹친다. 그림과 아래 값은 tools/talk-bunny/make_photo.py가 만든다
+    // 말할 때는 입이 조금(mouth1)·크게(mouth2) 벌어진 얼굴 아래쪽을 번갈아 보여 준다
+    const BUNNY = {
+      tori: { size: [1095, 1128], eyes: [[437.7, 178.7], [662.8, 178.8]], pivots: [[421, 189], [711, 189]],
+        box: { head: [377, 2, 364, 353], mouth1: [486, 300, 141, 66], mouth2: [486, 300, 141, 81], earl: [2, 122, 450, 512], earr: [695, 118, 398, 502], body: [153, 7, 841, 1119] } },
+      tohee: { size: [1090, 1315], eyes: [[428.1, 189.2], [649.5, 189.2]], pivots: [[373, 205], [728, 195]],
+        box: { head: [342, 2, 404, 420], mouth1: [470, 337, 141, 98], mouth2: [470, 337, 141, 112], earl: [2, 159, 389, 519], earr: [705, 142, 383, 514], body: [22, 25, 1008, 1288] } }
     };
     function bunnySVG(name) {
-      const layer = k => { const [x, y, w, h] = BUNNY_BOX[k]; return `<image href="img/${name}-${k}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/>`; };
-      const eye = x => `<g class="eye"><circle cx="${x}" cy="66" r="6.4" fill="#17131a"/><circle cx="${x}" cy="67.8" r="4.3" fill="#3a3340" opacity=".55"/><ellipse cx="${x - 2}" cy="63.2" rx="2.1" ry="1.7" fill="#fff" opacity=".92"/></g>`;
+      const { size: [W, H], eyes, pivots, box } = BUNNY[name];
+      const layer = (k, cls = '') => { const [x, y, w, h] = box[k]; return `<image class="${cls}" href="img/${name}-${k}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/>`; };
+      const ear = (k, side, [x, y]) => `<g class="ear ${side}" style="transform-origin: ${x}px ${y}px">${layer(k)}</g>`;
+      const eye = ([x, y]) => `<g class="eye"><circle cx="${x}" cy="${y}" r="17.5" fill="#2b2229" opacity=".28"/><circle cx="${x}" cy="${y}" r="14.5" fill="#141016"/><circle cx="${x}" cy="${y + 4}" r="9.5" fill="#3b323c" opacity=".55"/><ellipse cx="${x - 4.5}" cy="${y - 5.5}" rx="4.6" ry="3.8" fill="#fff" opacity=".92"/></g>`;
       return `
-      <svg viewBox="0 0 200 220" preserveAspectRatio="xMidYMax meet" class="bunny" aria-hidden="true">
-        <g fill="#2b2533" opacity=".1"><ellipse cx="100" cy="213" rx="66" ry="8"/><ellipse cx="100" cy="213" rx="56" ry="5.5"/></g>
-        ${layer('body')}
-        <g class="ear l">${layer('earl')}</g><g class="ear r">${layer('earr')}</g>
-        ${layer('head')}
-        ${eye(75)}${eye(125)}
-        <path d="M93 95 Q96.5 98.5 100 94.5 Q103.5 98.5 107 95" stroke="#4a3a42" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-        <g class="mouth"><ellipse cx="100" cy="100.5" rx="4.6" ry="4.6" fill="#6b2f3a"/></g>
-        ${layer('front')}
+      <svg viewBox="0 0 ${W} ${H + 12}" preserveAspectRatio="xMidYMax meet" class="bunny" aria-hidden="true">
+        <ellipse cx="${W / 2 - 10}" cy="${H - 14}" rx="${W * .3}" ry="22" fill="#2b2533" opacity=".16"/>
+        ${layer('body')}${ear('earl', 'l', pivots[0])}${ear('earr', 'r', pivots[1])}
+        ${layer('head')}${eyes.map(eye).join('')}
+        ${layer('mouth1', 'm1')}${layer('mouth2', 'm2')}
       </svg>`;
     }
     const TORI_SVG = bunnySVG('tori'), TOHEE_SVG = bunnySVG('tohee');
