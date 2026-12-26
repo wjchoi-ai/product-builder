@@ -2119,7 +2119,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     // 아이 목소리로 읽을 예시 답을 돌려준다
     window.voiceLines = () => {
       const friendSay = new Set(['Hi!', 'Hello!', 'Nice to meet you!']);
-      for (const items of Object.values(DICT)) for (const e of items) friendSay.add(cap(display(e)) + '!');
+      for (const items of Object.values(DICT)) for (const e of items) { friendSay.add(cap(display(e)) + '!'); if (e.reply) friendSay.add(e.reply[0]); }
       for (let n = 1; n <= 20; n++) friendSay.add(cap(NUM_EN[n]) + '!');
       for (let n = 1; n <= 6; n++) friendSay.add(cap(ORD_EN[n]) + ' grade!');
       for (const e of DICT.sibling) friendSay.add(cap('a ' + e.en) + '!');

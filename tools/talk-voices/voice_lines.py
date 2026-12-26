@@ -37,7 +37,7 @@ COLLECT = r"""
   const out = new Set(), own = {};
   for (const [s, who] of strings) {
     if (/[가-힣<>=\\|^$]/.test(s) || !/[a-z]/i.test(s)) continue;          // 한글, HTML, 정규식 조각은 뺀다
-    if (!/^[A-Z"'0-9]/.test(s.trim())) continue;                            // 대문자로 시작하는 말만
+    if (!/^[A-Z"'0-9{]/.test(s.trim())) continue;                            // 대문자로 시작하는 말만
     if (!/[.!?]$/.test(s.trim()) && !/[.!?]\s/.test(s)) continue;           // 문장 부호가 있는 말만
     for (const t of split(s)) {
       if (/[{}\u0000]/.test(t) || !/[.!?]$/.test(t) || !/[a-z]/i.test(t)) continue;  // 틀 글자가 남은 문장은 뺀다
