@@ -32,7 +32,7 @@ CACHE = pathlib.Path(os.environ.get('VOICE_CACHE', pathlib.Path.home() / '.cache
 VOICES = ['tori', 'tohee']
 REF_TEXT = "I'm great! What's the best thing about your school? I love tall buildings. How many floors does your apartment have?"
 SR = 24000
-BATCH = 64
+BATCH = 48
 TRIES = 3
 
 # 글자 그대로 두면 잘못 읽는 말 → 소리 나는 대로
@@ -201,7 +201,7 @@ def main():
         for i in range(0, len(todo), BATCH):
             if time.time() - t0 > a.minutes * 60:
                 write_list()
-                return print('시간이 되어 멈춤', flush=True)
+                raise SystemExit(3)   # 시간이 되어 멈춤. 다시 돌리면 이어서 한다
             rec, chk = rec or Recorder(), chk or Checker()
             left, best = todo[i:i + BATCH], {}
             for k in range(TRIES):
