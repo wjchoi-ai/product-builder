@@ -102,11 +102,13 @@ const css = `
 .v3-x{width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;cursor:pointer}
 .v3-cap{position:absolute;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 52px);padding:0 16px;z-index:2;text-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
 .v3-kick{font-weight:800;font-size:clamp(18px,5.2vw,26px);opacity:0;transform:translateY(8px);transition:.35s}
-.v3-big{font-weight:900;font-size:clamp(32px,10vw,52px);line-height:1.12;letter-spacing:-.02em;margin-top:2px;opacity:0;transform:translateY(10px);transition:.4s .08s}
+.v3-big{font-weight:900;font-size:clamp(30px,9vw,50px);line-height:1.12;letter-spacing:-.02em;margin-top:2px;opacity:0;transform:translateY(10px);transition:.4s .08s}
 .v3-big em{font-style:normal;color:#3ef0c0}.v3-big .o{color:#ffb08f}
 .v3-cap.on .v3-kick,.v3-cap.on .v3-big{opacity:1;transform:none}
-.v3-sub{position:absolute;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 64px);z-index:2;text-align:center;pointer-events:none}
-.v3-sub span{display:inline-block;background:rgba(6,14,30,.72);border-radius:10px;padding:8px 12px;font-size:clamp(15px,4.2vw,19px);line-height:1.45;font-weight:600;opacity:0;transition:opacity .3s}
+.v3-sub{margin-top:8px;min-height:2.9em;text-shadow:none}
+.v3-call{margin-top:6px;min-height:36px}.v3-call b{display:inline-block;font-weight:800;font-size:clamp(15px,4.3vw,19px);padding:6px 14px;border-radius:999px;border:2px solid #3ef0c0;background:rgba(6,20,30,.82);color:#dffef4;text-shadow:none;animation:v3pop .3s}
+@keyframes v3pop{from{transform:scale(.85);opacity:0}}
+.v3-sub span{display:inline-block;background:rgba(6,14,30,.6);border-radius:10px;padding:6px 10px;font-size:clamp(14px,3.9vw,17px);line-height:1.45;font-weight:600;opacity:0;transition:opacity .3s}
 .v3-sub span.on{opacity:1}
 .v3-lab{position:absolute;left:0;top:0;z-index:2;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap;font-weight:800;font-size:clamp(14px,4vw,18px);padding:5px 12px;border-radius:999px;border:2px solid #3ef0c0;background:rgba(6,20,30,.78);color:#dffef4;transition:opacity .25s}
 .v3-lab.us{border-color:#ff8a63;color:#ffe3d8}.v3-lab.op{border-color:#b98cff;color:#efe3ff}.v3-lab.y{border-color:#dcf53a;color:#f6ffc4;background:rgba(20,26,6,.78)}
@@ -126,8 +128,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   root.className = 'v3';
   root.innerHTML = `<canvas></canvas><div class="v3-tap l"></div><div class="v3-tap r"></div>
     <div class="v3-top"><div class="v3-bars">${script.scenes.map(() => '<i><b></b></i>').join('')}</div><button class="v3-x" aria-label="닫기">×</button></div>
-    <div class="v3-cap"><div class="v3-kick"></div><div class="v3-big"></div></div><div class="v3-labs"></div>
-    <div class="v3-sub"><span></span></div>
+    <div class="v3-cap"><div class="v3-kick"></div><div class="v3-big"></div><div class="v3-sub"><span></span></div><div class="v3-call"></div></div><div class="v3-labs"></div>
     <div class="v3-ctl"><button class="pv" aria-label="이전 장면">◀</button><button class="pp" aria-label="재생/멈춤">❚❚</button><button class="nx" aria-label="다음 장면">▶</button></div>
     <div class="v3-load">3D 장면 불러오는 중…</div>`;
   const q = s => root.querySelector(s), canvas = q('canvas');
@@ -190,7 +191,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   const fx = new T.Group(); scene.add(fx);   // 장면마다 바뀌는 바닥 표시
 
   /* ── 장면 상태 ── */
-  let si = 0, t = 0, playing = true, last = 0, raf = 0, closed = false, built = -1, fxItems = [];
+  let callShown = '', si = 0, t = 0, playing = true, last = 0, raf = 0, closed = false, built = -1, fxItems = [];
   const S = () => script.scenes[si];
   function build() {
     built = si; fx.clear(); fxItems = [];
@@ -198,6 +199,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
     for (const z of sc.zones || []) { const m = groundPoly(z.poly, z.color === 'op' ? COL.op : z.color === 'us' ? COL.us : COL.mint, z.op || .5); fx.add(m); fxItems.push([m, z.t0 || 0, z.t1 ?? 1e9, z.op || .5]); }
     for (const a of sc.arrows || []) { const m = groundArrow(a.from, a.to, a.color === 'us' ? COL.us : COL.mint); fx.add(m); fxItems.push([m, a.t0 || 0, a.t1 ?? 1e9, .92]); }
     for (const r of sc.rings || []) { const m = ring(r.color === 'y' ? COL.ball : COL.mint); m.userData.follow = r.id; fx.add(m); fxItems.push([m, r.t0 || 0, r.t1 ?? 1e9, .9]); }
+    callShown = '';
     root.querySelector('.v3-labs').innerHTML = (sc.labels || []).map((l, i) => `<div class="v3-lab ${l.kind || ''}" data-i="${i}">${fmt(l.text)}</div>`).join('');
     q('.v3-kick').innerHTML = fmt(sc.kicker || ''); q('.v3-big').innerHTML = fmt(sc.big || '');
     q('.v3-cap').classList.remove('on'); void q('.v3-cap').offsetWidth; q('.v3-cap').classList.add('on');
@@ -257,7 +259,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
       if (sw) {
         const [kind, su] = sw;
         if (kind === 'serve') { pose = su < 0 ? mixPose(POSE.stand, POSE.trophy, ease((su + .6) / .6)) : su < .3 ? mixPose(POSE.trophy, POSE.contact, ease(su / .3)) : mixPose(POSE.contact, POSE.follow, ease((su - .3) / .5)); w = 1; }
-        else { const v = su < 0 ? ease((su + .6) / .6) : 1 - ease(su); pose = mixPose(POSE.ready, POSE.volley, v); w = Math.max(w, v); }
+        else { const v = su < 0 ? ease((su + .6) / .6) : 1 - ease((su - .15) / .85); pose = mixPose(POSE.ready, POSE[kind] || POSE.volley, v); w = Math.max(w, v); }
       } else if ((sc.still || script.still || []).includes(p.id)) pose = POSE.stand;
       else if ((sc.poses || {})[p.id]) pose = POSE[sc.poses[p.id]];
       p.P.pose(pose, w);
@@ -289,9 +291,10 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
 
     // 말풍선·자막
     const rw = canvas.clientWidth, rh = canvas.clientHeight;
-    const top = q('.v3-cap').getBoundingClientRect().bottom + 30, bot = Math.min(q('.v3-sub span').getBoundingClientRect().top, q('.v3-ctl').getBoundingClientRect().top) - 4;
+    const top = q('.v3-cap').getBoundingClientRect().bottom + 30, bot = q('.v3-ctl').getBoundingClientRect().top - 4;
     (sc.labels || []).forEach((l, i) => {
       const el = root.querySelector(`.v3-lab[data-i="${i}"]`); if (!el) return;
+      if (l.call) return;
       const on = tt >= (l.t0 || 0) && tt <= (l.t1 ?? 1e9);
       let w3;
       if (typeof l.at === 'string') { const pl = players[l.at]; w3 = pl.o.position.clone(); w3.y = l.h ?? 2.25; }
@@ -304,6 +307,8 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
     const sub = (sc.subs || []).filter(([t0]) => tt >= t0).pop(), sp = q('.v3-sub span');
     const txt = sub ? sub[1] : ''; if (sp.dataset.t !== txt) { sp.dataset.t = txt; sp.innerHTML = fmt(txt); }
     sp.classList.toggle('on', !!txt);
+    const cll = (sc.labels || []).filter(l => l.call && tt >= (l.t0 || 0) && tt <= (l.t1 ?? 1e9)).pop(), ct = cll ? cll.text : '';
+    if (ct !== callShown) { callShown = ct; q('.v3-call').innerHTML = ct ? `<b>${fmt(ct)}</b>` : ''; }
     // 진행 막대
     root.querySelectorAll('.v3-bars b').forEach((bb, i) => { bb.style.width = (i < si ? 100 : i > si ? 0 : clamp(tt / sc.dur, 0, 1) * 100) + '%'; });
   }

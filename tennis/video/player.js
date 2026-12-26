@@ -18,8 +18,13 @@ export const POSE = {
     uarmL: [.3, -.8, .5], farmL: [-.55, .05, .85], uarmR: [-.3, -.8, .5], farmR: [.45, .1, .9] },
   signal: { drop: .15, rk: [.05, .85, .55], spine: [0, .8, .6], head: [0, .9, .45], thighL: [.28, -.75, .6], thighR: [-.28, -.75, .6], shinL: [.05, -.95, -.3], shinR: [-.05, -.95, -.3], footL: [.15, -.3, 1], footR: [-.15, -.3, 1],
     uarmL: [.35, -.75, -.55], farmL: [-.95, -.1, -.15], uarmR: [-.3, -.8, .5], farmR: [.45, .1, .9] },
-  volley: { drop: .2, rk: [-.6, .55, .6], spine: [-.12, .82, .5], head: [-.05, .9, .45], thighL: [.2, -.65, .75], thighR: [-.35, -.85, .05], shinL: [0, -1, -.15], shinR: [-.05, -.85, -.5], footL: [.1, -.3, 1], footR: [-.4, -.2, 1],
+  volley: { drop: .2, turn: -.4, rk: [-.6, .55, .6], spine: [-.12, .82, .5], head: [-.05, .9, .45], thighL: [.2, -.65, .75], thighR: [-.35, -.85, .05], shinL: [0, -1, -.15], shinR: [-.05, -.85, -.5], footL: [.1, -.3, 1], footR: [-.4, -.2, 1],
     uarmL: [.6, -.45, .65], farmL: [.1, 0, 1], uarmR: [-.75, -.3, .6], farmR: [-.35, .25, .9] },
+  fh: null,
+  bh: { drop: .2, turn: .55, rk: [.55, .55, .55], spine: [.1, .84, .5], head: [-.1, .9, .45], thighL: [.3, -.85, .05], thighR: [.12, -.65, .75], shinL: [.05, -.85, -.5], shinR: [0, -1, -.15], footL: [.45, -.2, 1], footR: [.1, -.3, 1],
+    uarmL: [.7, -.55, -.35], farmL: [.5, -.6, -.3], uarmR: [.3, -.55, .75], farmR: [.6, .2, .75] },
+  block: { drop: .2, turn: .2, rk: [.3, .78, .55], spine: [0, .84, .5], head: [0, .9, .45], thighL: [.3, -.78, .55], thighR: [-.25, -.75, .62], shinL: [.05, -.95, -.3], shinR: [-.05, -.95, -.3], footL: [.15, -.3, 1], footR: [-.15, -.3, 1],
+    uarmL: [.25, -.65, .7], farmL: [-.45, .3, .85], uarmR: [.02, -.6, .8], farmR: [.55, .4, .75] },
   trophy: { drop: .1, rk: [-.3, .55, -.75], spine: [0, 1, -.18], head: [0, .9, .35], thighL: [.12, -.95, .25], thighR: [-.12, -.95, .2], shinL: [0, -1, -.3], shinR: [0, -1, -.3], footL: [.1, -.3, 1], footR: [-.1, -.3, 1],
     uarmL: [.15, .95, .3], farmL: [0, 1, .15], uarmR: [-.9, .3, -.35], farmR: [.1, .9, -.4] },
   contact: { drop: -.04, rk: [-.1, 1, .35], spine: [0, 1, .1], head: [0, .85, .5], thighL: [.06, -1, .05], thighR: [-.06, -1, -.05], shinL: [0, -1, 0], shinR: [0, -1, -.1], footL: [0, -.8, 1], footR: [0, -.8, 1],
@@ -27,8 +32,9 @@ export const POSE = {
   follow: { drop: .12, rk: [.65, -.55, .45], spine: [.15, .82, .5], head: [0, .9, .45], thighL: [.15, -.85, .45], thighR: [-.15, -.75, -.55], shinL: [0, -1, -.2], shinR: [0, -.55, -.85], footL: [.1, -.3, 1], footR: [-.1, -.9, .3],
     uarmL: [.45, -.8, .2], farmL: [0, -.5, .85], uarmR: [.45, -.55, .7], farmR: [.9, -.3, .3] },
 };
+POSE.fh = POSE.volley;
 export const mixPose = (a, b, u) => {
-  const o = { drop: lerp(a.drop, b.drop, u) };
+  const o = { drop: lerp(a.drop, b.drop, u), turn: lerp(a.turn || 0, b.turn || 0, u) };
   for (const k of ['rk', ...ORDER]) o[k] = [0, 1, 2].map(i => lerp(a[k][i], b[k][i], u));
   return o;
 };
@@ -69,7 +75,7 @@ function racket(frame) {
   return g;
 }
 
-const _v1 = new T.Vector3(), _v2 = new T.Vector3(), _t = new T.Vector3(), _q = new T.Quaternion(), _qw = new T.Quaternion(), _qp = new T.Quaternion(), _d = new T.Quaternion(), _up = new T.Vector3(0, 1, 0);
+const _v1 = new T.Vector3(), _v2 = new T.Vector3(), _t = new T.Vector3(), _q = new T.Quaternion(), _qw = new T.Quaternion(), _qp = new T.Quaternion(), _d = new T.Quaternion(), _up = new T.Vector3(0, 1, 0), _m = new T.Matrix4();
 
 export function makePlayer(gltf, team, look) {
   const holder = new T.Group(), model = T.cloneSkinned(gltf.scene);
@@ -134,7 +140,9 @@ export function makePlayer(gltf, team, look) {
         _d.setFromUnitVectors(_v2, _t);
         b.getWorldQuaternion(_q); _q.premultiply(_d);
         b.parent.getWorldQuaternion(_qp); _q.premultiply(_qp.invert());
-        b.quaternion.slerp(_q, w); b.updateMatrixWorld(true);
+        b.quaternion.slerp(_q, w);
+        if (key === 'spine' && pose.turn) { b.updateMatrixWorld(true); _d.setFromAxisAngle(_t.set(0, 1, 0).applyQuaternion(hq), pose.turn * w); b.getWorldQuaternion(_q); _q.premultiply(_d); b.parent.getWorldQuaternion(_qp); b.quaternion.copy(_q.premultiply(_qp.invert())); }
+        b.updateMatrixWorld(true);
       }
     } else model.position.y = -box.min.y * k;
     // 손가락은 늘 쥔 채로
@@ -142,10 +150,12 @@ export function makePlayer(gltf, team, look) {
     // 라켓 방향(몸 기준)
     holder.updateMatrixWorld(true);
     holder.getWorldQuaternion(_qw);
-    _q.setFromUnitVectors(_up, _t.set(...pose.rk).normalize()).premultiply(_qw);
+    { const Y = _t.set(...pose.rk).normalize(), Z = _v1.set(0, 0, 1).addScaledVector(Y, -Y.z).normalize(), X = _v2.crossVectors(Y, Z);
+      _q.setFromRotationMatrix(_m.makeBasis(X, Y, Z)).premultiply(_qw); }
     bones.handR.getWorldQuaternion(_qp);
     r.quaternion.copy(_qp.invert().multiply(_q));
   };
+  P.head = () => r.children[3].getWorldPosition(new T.Vector3());
   return P;
 }
 export const LOOKS = {
