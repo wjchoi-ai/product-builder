@@ -65,7 +65,7 @@
     }
     /* 가운데에 두되, 화면보다 길면 위쪽이 잘리지 않고 스크롤되게 */
     .pick > :first-child { margin-top: auto; }
-    .pick > :last-child { margin-bottom: auto; }
+    .pick > .friends { margin-bottom: auto; }
     .pick h2 { font-size: clamp(26px, 5vw, 40px); font-weight: 900; text-align: center; text-shadow: 0 4px 20px rgba(0, 0, 0, .2); }
     .pick h2 small { display: block; font-size: .5em; font-weight: 700; opacity: .9; margin-top: 4px; }
     .friends { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
@@ -346,6 +346,22 @@
     }
     .bye:disabled { opacity: .5; cursor: default; }
 
+    /* 이야깃거리 고르기 */
+    .themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 640px; margin-bottom: 8px; }
+    .themes button { padding: 7px 13px; border-radius: 999px; background: rgba(255, 255, 255, .25); color: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .themes button[aria-pressed="true"] { background: #fff; color: #2d1f45; }
+    .levels button.pre { width: auto; padding-inline: 10px; }
+
+    /* 부모용: 못 알아들은 말 */
+    .missed { width: min(100%, 520px); margin: 4px auto 0; padding: 10px 16px; border-radius: 16px; background: rgba(255, 255, 255, .92); color: #2d1f45; font-size: 14px; text-align: left; }
+    .missed summary { cursor: pointer; font-weight: 700; }
+    .missed p { margin: 8px 0; }
+    .missed ul { max-height: 200px; overflow: auto; margin: 0 0 10px; padding-left: 20px; }
+    .missed li { margin: 4px 0; overflow-wrap: anywhere; }
+    .missed small { color: #6b5f80; }
+    .missed .row { display: flex; gap: 8px; }
+    .missed button { padding: 7px 14px; border-radius: 999px; background: #2d1f45; color: #fff; font-size: 13px; font-weight: 700; }
+
     /* 스티커 받음 알림 */
     .toast {
       position: absolute; z-index: 3; left: 50%; bottom: 16px;
@@ -386,6 +402,13 @@
       .type input { padding: 9px 14px; font-size: 16px; }
       .hint { font-size: 13px; }
       .friends { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); gap: 14px; }
+      .themes { flex-wrap: nowrap; justify-content: flex-start; width: 100vw; max-width: 100vw; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+      .themes button { flex: none; }
+      .levels { flex-wrap: nowrap; gap: 5px; font-size: 15px; }
+      .levels > span { display: none; }
+      .levels button { width: 40px; min-width: 0; padding-inline: 0; }
+      .levels button.pre { width: 56px; white-space: nowrap; }
+      .level-note { word-break: keep-all; text-align: center; }
       .friend { width: auto; padding: 12px 8px 16px; }
       .friend svg { width: 110px; height: 121px; }
       .friend b { font-size: 22px; }
@@ -407,11 +430,18 @@
   <section class="pick" id="pick">
     <h2>누구랑 이야기할까요?<small>Who do you want to talk to?</small></h2>
     <div class="settings">
+      <div class="themes" id="themes" role="group" aria-label="이야깃거리 고르기"></div>
       <div class="levels" id="levels" role="group" aria-label="학년 고르기"><span>학년</span></div>
       <p class="level-note" id="levelNote"></p>
       <label class="auto"><input type="checkbox" id="autoOn" checked> 🎤 저절로 듣기 (15초 기다린 뒤 다음 이야기)</label>
     </div>
     <div class="friends" id="friends"></div>
+    <details class="missed" id="missed" hidden>
+      <summary id="missedSum"></summary>
+      <p>친구가 준비된 답을 찾지 못한 말이에요. 이 기기에만 저장되고 밖으로 보내지 않아요.</p>
+      <ul id="missedList"></ul>
+      <div class="row"><button type="button" id="missedCopy">복사하기</button><button type="button" id="missedClear">지우기</button></div>
+    </details>
   </section>
 
   <section class="chat" id="chat" hidden>
@@ -457,6 +487,10 @@
     </div>
   </section>
 
+  <script src="topics-facts.js"></script>
+  <script src="topics-scenes.js"></script>
+  <script src="fallback.js"></script>
+  <script src="topics.js"></script>
   <script>
     // ───────────────────────── 캐릭터 그림 ─────────────────────────
     // .eye는 깜빡이고, .mouth는 말할 때 움직이고, .tail은 흔들린다
@@ -783,6 +817,8 @@
     const ORD_EN = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
     // ───────────────────────── 자주 쓰는 말 알아듣기 ─────────────────────────
+    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK;
+    KNOW.setup(norm);
     const RE = {
       yes: / (yes|yeah|yea|yep|yup|sure|of course|definitely|absolutely|let us|i do|i can|i have|i did|i am|i love|i like|ok|okay|uh huh|right|correct|totally|always|a lot) /,
       no: / (no|nope|nah|not|never|i do not|i can not|i have not|i did not|none|nobody|nothing) /,
@@ -991,8 +1027,15 @@
       pos: [["Thank you for telling me! That's so interesting.", '이야기해 줘서 고마워! 정말 재밌다.']],
       sug: [['It was really fun!', '정말 재밌었어!'], ["That's all!", '그게 다야!']] };
 
+    // 아이가 묻는 차례. 예시로 물어볼 만한 질문을 보여 준다 (sug는 askQ가 채운다)
+    const ASK_Q = [{ type: 'ask', say: 'What else do you want to know?', ko: '또 뭐가 궁금해?' }, { type: 'ask', say: 'Do you have another question?', ko: '또 물어보고 싶은 거 있어?' }];
+    const ASK_FIRST = { type: 'ask', say: 'Now you ask me! What do you want to know?', ko: '이제 네가 물어봐! 뭐가 궁금해?' };
+    const ASK_SKIP = ['You ask me!', '네가 물어봐 줘!'];
+
     // 짧은 대꾸
     const L = {
+      askDone: [["Okay! I'll ask you!", '알았어! 내가 물어볼게!'], ["Okay! Let's keep talking!", '좋아! 계속 이야기하자!']],
+      tryWord: ["Let's say it together! One more time.", '같이 말해 보자! 한 번 더.'],
       korean: [['Can you say it in English? You can do it!', '영어로 말해 볼까? 할 수 있어!'], ["Let's try it in English! I'll help you.", '영어로 해 보자! 내가 도와줄게.']],
       empty: [["Hmm? I didn't hear anything.", '응? 아무것도 안 들렸어.']],
       again: [['Okay! Let me say it again, slowly.', '알았어! 천천히 다시 말할게.']],
@@ -1509,6 +1552,21 @@
         return out;
       },
       why(t) { return { say: pick(L.why), strong: true }; },
+      // 주제 이야기의 퀴즈와 질문 (topics-scenes.js)
+      topic(t, q) {
+        if (q.ok) {
+          if (q.ok.test(t)) return { say: q.right, strong: true, hop: true };
+          return tries >= 1 ? { say: q.reveal, strong: false, quizDone: true } : { say: q.hint, strong: false, retry: true };
+        }
+        const a = q.ans.find(([re]) => re.test(t));
+        return a ? { say: a[1], strong: true, hop: true } : { say: q.etc, strong: false };
+      },
+      sayword(t, q) {
+        if (KNOW.saidWord(t, q.word)) return { say: pick(KNOW.LINES.praise), strong: true, hop: true };
+        if (tries >= 1 || / (no|not|hard|skip) /.test(t)) return { say: pick(KNOW.LINES.close), strong: false, quizDone: true };
+        return { say: L.tryWord, strong: false, retry: true };
+      },
+      ask(t) { return { say: pick(L.askDone), strong: / (no|nope|nothing|you ask|ask me|your turn|that is all|i am done|yes) /.test(t) }; },
       quiz(t, q) {
         if (q.cat === 'color' && findAll(t, 'color').length > 1) return { say: ['Just one color! Which one is it?', '한 가지 색만 골라 줘! 무슨 색이야?'], strong: false, retry: true };
         const got = q.cat === 'number' ? findNumber(t, false) ?? findNumber(t, true) : (findEntity(t, q.cat) || {}).en;
@@ -1618,7 +1676,12 @@
     function respond(raw) {
       const t = norm(raw), q = cur;
       const n = t.trim() ? t.trim().split(' ').length : 0;
-      if (/[가-힣]/.test(raw) && !['name', 'petname'].includes(q.type)) return { say: pick(L.korean), then: 'same' };
+      const nameQ = ['name', 'petname'].includes(q.type);
+      const cared = KNOW.care(t);
+      if (cared) return { say: cared, then: 'next', strong: true };
+      const want = !nameQ && KNOW.wantTopic(t);
+      if (want) return { say: KNOW.intro[want], then: 'next', theme: want, hop: true, strong: true };
+      if (/[가-힣]/.test(raw) && !nameQ) return respondKo(raw, t);
       if (!n) return { say: pick(L.empty), then: 'same' };
       if (RE.bye.test(t)) return { then: 'end', strong: true };
       if (n <= 7 && RE.repeat.test(t)) return { say: pick(L.again), then: 'same', slow: true, strong: true };
@@ -1626,13 +1689,38 @@
         if (s.play) return { say: ["Yay! Let's play a game!", '야호! 놀이하자!'], then: 'next', play: true, hop: true, strong: true };
         return { say: s.say(), then: 'same', prefix: L.so, hop: s.hop, strong: true };
       }
+      if (lastFact && KNOW.wantMore(t)) {
+        const f = KNOW.more(lastFact, said);
+        return f ? tellFact(f) : { say: KNOW.LINES.noMore, then: 'next', strong: true };
+      }
       if (RE.dunno.test(t) && n <= 6) {
-        if (q.type === 'quiz') return { say: q.reveal, then: 'next', strong: true };
+        if (q.reveal) return { say: q.reveal, then: 'next', strong: true };
         return { say: pick(L.dunno), then: 'next', strong: true };
       }
       const isQ = looksLikeQuestion(raw, t);
       const h = HANDLE[q.type](t, q, raw);
       const mine = friend.profile[q.key];
+      // 세상에 대한 질문이면 아는 것에서 찾는다. 친구 자신에 대한 질문("Do you like pizza?")은 아래에서 따로 대답한다
+      const asking = KNOW.isAsk(raw, t);
+      const toFriend = / (are|do|did|can|have|would|will|could) you (?!know|make|build|tell|think|call|get)| your | yours |^ is it (?:sunny|raining|rainy|cold|hot|snowing|windy)(?: \w+)? $/.test(t);
+      const known = KNOW.find(t, { last: lastFact });
+      const quizHit = h.strong && ['quiz', 'topic', 'sayword'].includes(q.type) && !/^ (why|how|what|who|when|where) /.test(t);
+      if (asking && !toFriend && !quizHit) {
+        const sum = KNOW.math(raw, t);
+        if (sum) return { say: sum, then: 'same', prefix: L.yourTurn, strong: true };
+        if (known.hit) return tellFact(known.hit);
+      }
+      // "Why do you have long ears?" → 토끼 이야기에서 찾는다
+      if (toFriend && !quizHit && /^ (why|how) /.test(t)) {
+        const k = KNOW.find(t.replace(/ (you|your) /g, ` ${friend.me[0].split(' ').pop()} `));
+        if (k.hit) return tellFact(k.hit);
+      }
+      // 되묻기에 못 답할 때: 아는 척하지 않고, 비슷한 이야기가 있으면 그것을 들려준다 (fallback.js)
+      const unknown = isQuestion => {
+        const f = known.ents.length && known.near && !said.has(known.near) ? known.near : null;
+        return { say: null, miss: { text: raw, asked: q.say, isQuestion, related: f && KNOW.lineOf(f, band() > 0) }, fact: f, then: 'same', prefix: L.yourTurn, ai: true };
+      };
+      if (asking && !toFriend && !quizHit && known.ents.length) return unknown(true);
       // 질문으로 시작하는 말: 먼저 친구가 대답하고, 같은 질문을 다시 한다 ("Is it red?" 같은 답은 그대로 받는다)
       if (RE.qStart.test(t)) {
         const asked = answerQ(t);
@@ -1640,11 +1728,12 @@
         // "What did you do?", "What's yours?"처럼 같은 질문을 되묻는 짧은 말
         if (mine && n <= 6 && / (you|your|yours) /.test(t)) return { say: mine, then: 'same', prefix: L.yourTurn, strong: true };
         if (h.strong && !['open', 'why'].includes(q.type)) return { ...h, then: h.retry ? 'same' : 'next' };
-        return { say: pick(L.hardQ), then: 'same', prefix: L.yourTurn, ai: true };
+        return unknown(true);
       }
       // 대답 + 되묻기 ("I like pizza. And you?", "I'm happy. How old are you?")
       const back = RE.back.test(t);
       const asked = isQ ? answerQ(t) : null;
+      if (known.hit && known.ents.length && (q.type === 'ask' || (!h.strong && !h.retry && !nameQ))) return tellFact(known.hit);
       if (h.strong) {
         let s = h.say;
         if (back && mine) s = join(s, mine);
@@ -1653,9 +1742,27 @@
       }
       if (back) return { say: mine || pick(L.hardQ), then: 'same', prefix: L.yourTurn, strong: true };
       if (asked) return { say: asked, then: 'same', prefix: L.yourTurn, hop: asked.hop, strong: true };
-      if (isQ) return { say: pick(L.hardQ), then: 'same', prefix: L.yourTurn, ai: true };
+      if (isQ || (asking && q.type === 'ask')) return unknown(true);
       if (h.retry) return { ...h, then: 'same' };
-      return { ...h, then: 'next', ai: n >= 3 };
+      if (h.quizDone) return { ...h, then: 'next' };
+      return { ...h, then: 'next', ai: n >= 3, note: n >= 2 };
+    }
+    // 아는 이야기를 들려준다. 다음에는 아이가 또 물어볼 차례
+    const tellFact = (f, lead) => { const l = KNOW.lineOf(f, band() > 0); return { say: lead ? join(lead, l) : l, then: 'same', fact: f, hop: true, strong: true }; };
+    // 한국어로 말했을 때: 알아듣고, 영어로는 어떻게 말하는지 들려준다
+    function respondKo(raw, t) {
+      if (KNOW.isAsk(raw, t) || cur.type === 'ask') {
+        const sum = KNOW.math(raw, t);
+        if (sum) return { say: sum, then: 'same', prefix: L.yourTurn, strong: true };
+        const k = KNOW.find(t, { last: lastFact });
+        if (k.hit) return tellFact(k.hit, join(KNOW.LINES.english, [k.hit.q, k.hit.qko]));
+        if (KNOW.isAsk(raw, t)) return { say: pick(L.korean), then: 'same', miss: { text: raw, asked: cur.say, isQuestion: true, related: null, keep: true } };
+      }
+      const w = raw.replace(/[^가-힣]/g, '');
+      let e = null;
+      for (const x of Object.values(DICT).flat()) if (x.ko.length > 1 ? w.includes(x.ko.replace(/ /g, '')) : w === x.ko) if (!e || x.ko.length > e.ko.length) e = x;
+      if (e) return { say: join(KNOW.LINES.word, [cap(display(e)) + '!', e.ko + '!']), then: 'same', prefix: L.yourTurn };
+      return { say: pick(L.korean), then: 'same' };
     }
 
     // ───────────────────────── 화면 요소 ─────────────────────────
@@ -1684,28 +1791,72 @@
     koToggle.addEventListener('click', () => setKo(document.body.classList.contains('no-ko')));
     setKo(load(KO_KEY, '1') === '1');
 
-    // 학년 (1~6). 수준은 세 단계: 0 = 1~2학년, 1 = 3~4학년, 2 = 5~6학년
-    let level = Math.min(6, Math.max(1, parseInt(load(LEVEL_KEY, '2'), 10) || 2));
+    // 학년 (0 = 예비 1학년, 1~6). 수준은 세 단계: 0 = 예비~2학년, 1 = 3~4학년, 2 = 5~6학년
+    const lv = parseInt(load(LEVEL_KEY, '2'), 10);
+    let level = Number.isNaN(lv) ? 2 : Math.min(6, Math.max(0, lv));
     const band = () => level <= 2 ? 0 : level <= 4 ? 1 : 2;
     const LEVEL_NOTE = ['짧고 쉬운 질문을 천천히 말해요', '보통 빠르기로 말하고, 가끔 왜 좋은지 물어봐요', '긴 질문, 이유와 이야기를 더 물어봐요'];
-    const RATE = [.88, 1, 1.05];     // 말 빠르기
+    const RATES = [.88, 1, 1.05];    // 말 빠르기
+    const rate = () => level === 0 ? .8 : RATES[band()];
     const WHY_P = [0, .45, .8];      // "Why do you like it?"을 물을 확률
     const forBand = q => { const o = q[['A', null, 'C'][band()]]; return o ? { ...q, ...o } : q; };
+    // 예비 1학년에게는 쉬운 질문만 한다
+    const PRE = new Set(['name', 'feel', 'color', 'food', 'animal', 'fun', 'sweet', 'fruit', 'count', 'toy', 'flyswim', 'weather']);
+    const sceneLv = () => level === 0 ? 0 : band() + 1;     // 주제 이야기의 어려움 (topics-scenes.js의 lv)
     const inBand = q => !q.band || (band() >= q.band[0] && band() <= q.band[1]);
     function renderLevels() {
       const box = $('levels');
       box.querySelectorAll('button').forEach(b => b.remove());
-      for (let g = 1; g <= 6; g++) {
+      for (let g = 0; g <= 6; g++) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = g;
-        b.setAttribute('aria-label', `${g}학년`);
+        b.textContent = g || '예비';
+        b.classList.toggle('pre', !g);
+        b.setAttribute('aria-label', g ? `${g}학년` : '예비 1학년');
         b.setAttribute('aria-pressed', String(g === level));
         b.addEventListener('click', () => { level = g; save(LEVEL_KEY, String(g)); renderLevels(); });
         box.append(b);
       }
-      $('levelNote').textContent = `${level}학년: ${LEVEL_NOTE[band()]}`;
+      $('levelNote').textContent = level ? `${level}학년: ${LEVEL_NOTE[band()]}` : '예비 1학년: 아주 쉬운 질문을 천천히 말하고, 낱말을 따라 해 봐요';
     }
+
+    // 이야깃거리. mix는 자유 대화에 여러 주제를 섞는다
+    const THEME_KEY = 'talk-theme';
+    let theme = load(THEME_KEY, 'mix');
+    if (!KNOW.topics[theme]) theme = 'mix';
+    function renderThemes() {
+      const box = $('themes');
+      box.innerHTML = '';
+      for (const [k, [icon, name]] of Object.entries(KNOW.topics)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = `${icon} ${name}`;
+        b.setAttribute('aria-pressed', String(k === theme));
+        b.addEventListener('click', () => { theme = k; save(THEME_KEY, k); renderThemes(); });
+        box.append(b);
+        if (k === theme) requestAnimationFrame(() => { box.scrollLeft = b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2; });
+      }
+    }
+
+    // 부모용: 못 알아들은 말 (fallback.js가 이 기기에만 적어 둔다)
+    function renderMissed() {
+      const l = FALLBACK.list();
+      $('missed').hidden = !l.length;
+      $('missedSum').textContent = `부모님께: 못 알아들은 말 ${l.length}개`;
+      $('missedList').replaceChildren(...l.slice().reverse().map(x => {
+        const li = document.createElement('li'), sm = document.createElement('small');
+        li.textContent = x.t + (x.n > 1 ? ` (${x.n}번) ` : ' ');
+        sm.textContent = x.q ? `← ${x.q}` : '';
+        li.append(sm);
+        return li;
+      }));
+    }
+    $('missedClear').addEventListener('click', () => { FALLBACK.clear(); renderMissed(); });
+    $('missedCopy').addEventListener('click', async () => {
+      const text = FALLBACK.list().map(x => `${x.t}\t(${x.q})`).join('\n');
+      try { await navigator.clipboard.writeText(text); $('missedCopy').textContent = '복사했어요'; } catch (e) { $('missedCopy').textContent = '복사할 수 없어요'; }
+      setTimeout(() => { $('missedCopy').textContent = '복사하기'; }, 2000);
+    });
 
     // 자동 듣기 (기본: 켜짐)
     let autoOn = load(AUTO_KEY, '1') === '1';
@@ -1841,7 +1992,7 @@
       });
     }
     function stopSpeaking() { speakId++; if (synth) synth.cancel(); player.pause(); charEl.classList.remove('talking'); }
-    const friendVoice = slow => ({ who: friendKey, voice: voices[friendKey], pitch: friend.voice.pitch, rate: RATE[band()] * (slow ? .8 : 1), talker: charEl });
+    const friendVoice = slow => ({ who: friendKey, voice: voices[friendKey], pitch: friend.voice.pitch, rate: rate() * (slow ? .8 : 1), talker: charEl });
 
     // ───────────────────────── 크롬 내장 AI (있을 때만) ─────────────────────────
     // 크롬에 Gemini Nano가 내려받아져 있으면, 규칙으로 못 알아들은 말에 AI가 대답한다. 기기 안에서만 돌아간다
@@ -1853,7 +2004,7 @@
     function persona(f) {
       return `You are ${f.name}, ${f.me[0]}, a friendly cartoon animal in an English speaking game for young Korean children (age 5 to 9).
 About you: ${['name', 'age', 'home', 'food', 'fun', 'family', 'friends'].map(k => f.profile[k][0]).join(' ')}
-Rules: Reply to what the child just said in one or two very short, simple sentences (under 20 words in total), using easy American English that a US grade ${level} student knows.
+Rules: Reply to what the child just said in one or two very short, simple sentences (under 20 words in total), using easy American English that a US ${level ? `grade ${level}` : 'kindergarten'} student knows.
 Be warm, playful and encouraging. Never be scary, mean or romantic. Never ask for personal information like an address, school name, phone number or photos.
 If the child says something sad or unsafe, answer kindly and suggest telling a parent or teacher. Do not ask a new question.
 Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of your reply"}.`;
@@ -1886,6 +2037,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     // ───────────────────────── 대화 진행 ─────────────────────────
     let friend = null, friendKey = null, cur = null, busy = false, tries = 0;
     let queue = [], answered = 0, gotSticker = false, chatId = 0;
+    let chatTheme = 'mix', lastFact = null, said = new Set(), words = new Set();   // 이번 대화의 주제, 방금 한 이야기, 들려준 이야기, 따라 한 낱말
     let userName = load(NAME_KEY, '') || '';
 
     function renderPick() {
@@ -1913,9 +2065,23 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
 
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     // 질문 순서: 이름 → 기분 → (나머지 섞기, 이 친구의 놀이 문제 하나는 앞쪽에)
+    // 주제를 골랐으면 그 주제의 질문을 앞세우고, 사이사이에 아이가 물어볼 차례와 보통 질문을 넣는다
     function buildQueue(first) {
       const own = Object.values(friend.own);
-      const rest = shuffle([...Object.keys(Q).filter(k => !FIRST.includes(k)).map(k => Q[k]), ...own].filter(inBand).map(forBand));
+      const general = shuffle([...Object.keys(Q).filter(k => !FIRST.includes(k) && (level || PRE.has(k))).map(k => Q[k]), ...own].filter(inBand).map(forBand));
+      const fits = q => q.lv <= sceneLv();
+      if (chatTheme !== 'mix') {
+        const [hook, ...others] = KNOW.scenes[chatTheme].filter(fits);
+        const out = first ? [hook] : [];
+        shuffle(first ? others : [hook, ...others]).forEach((q, i) => {
+          if (i % 3 === 1) out.push(ASK_FIRST);
+          out.push(q);
+          if (i % 4 === 3 && general.length) out.push(general.shift());
+        });
+        return [...(first && !userName ? [forBand(Q.name)] : []), ...out, ...general.slice(0, 5)];
+      }
+      const some = shuffle(Object.values(KNOW.scenes).flat().filter(fits)).slice(0, 14);
+      const rest = shuffle([...general, ...some, ASK_FIRST, ASK_FIRST]);
       const quiz = rest.findIndex(q => q.type === 'quiz');
       if (first && quiz > 1) rest.splice(1, 0, rest.splice(quiz, 1)[0]);
       return first ? [...FIRST.filter(k => !(k === 'name' && userName)).map(k => forBand(Q[k])), ...rest] : rest;
@@ -1946,15 +2112,20 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       heardEl.textContent = '';
       answered = 0;
       gotSticker = false;
+      chatTheme = theme;
+      lastFact = null;
+      said = new Set();
+      words = new Set();
       dotsEl.innerHTML = '<i></i>'.repeat(STICKER_AT);
       updateDots();
       queue = buildQueue(true);
       const hi = userName ? say(friend.welcome[0], friend.welcome[1], { name: userName }) : friend.hello;
-      ask(queue.shift(), hi);        // 첫 말은 클릭한 그 순간에 시작해야 아이폰에서도 소리가 난다
+      ask(queue.shift(), chatTheme === 'mix' ? hi : join(hi, KNOW.intro[chatTheme]));        // 첫 말은 클릭한 그 순간에 시작해야 아이폰에서도 소리가 난다
     }
     function updateDots() { [...dotsEl.children].forEach((d, i) => d.classList.toggle('on', i < answered)); }
 
     async function ask(q, prefix, slow) {
+      if (q.type === 'ask') { if (!q.sug) q = askQ(q); if (prefix === L.yourTurn) prefix = null; }
       if (q !== cur) tries = 0;
       cur = q;
       const id = chatId;
@@ -1965,6 +2136,12 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const line = prefix ? join(prefix, [q.say, q.ko]) : [q.say, q.ko];
       const ok = await charSay(line, slow);
       if (ok && id === chatId) { setBusy(false); startWaiting(); }
+    }
+
+    // 아이가 물어볼 차례: 물어볼 만한 질문을 예시로 보여 준다
+    function askQ(q) {
+      const topic = chatTheme !== 'mix' ? chatTheme : lastFact ? lastFact.topic : pick(['building', 'apartment', 'climate', 'space', 'animal', 'dino', 'body', 'ride']);
+      return { ...q, sug: [...KNOW.askable(topic, lastFact, said, 2).map(f => [f.q, f.qko]), ASK_SKIP] };
     }
 
     function renderChoices(list) {
@@ -2006,14 +2183,22 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       hintEl.textContent = '';
       const r = respond(text);
       // 아이가 누른 예시 문장을 아이 목소리로 한 번 읽어 준다 (따라 말하기). 녹음이 있는 문장만
-      if (echo && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: RATE[band()], fallback: false })) return;
+      if (echo && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: rate(), fallback: false })) return;
+      const missed = r.miss || (r.note && { text, asked: cur.say });
+      if (missed) FALLBACK.record(text, missed.asked);
+      let byAI = false;
       if (r.ai && aiOK) {
         hintEl.textContent = `${friend.name}가 생각하고 있어요… 🤔`;
         const a = await aiReply(text);
         if (id !== chatId) return;
         hintEl.textContent = '';
-        if (a) { r.say = a; if (r.then === 'same') r.prefix = L.yourTurn; }
+        if (a) { byAI = true; r.fact = null; r.say = a; if (r.then === 'same') r.prefix = L.yourTurn; }
       }
+      if (r.miss && !r.miss.keep && !byAI) {
+        r.say = await FALLBACK.unanswered(r.miss);
+        if (id !== chatId) return;
+      }
+      if (r.theme) { chatTheme = r.theme; queue = buildQueue(false); }
       if (r.setName) { userName = r.setName; save(NAME_KEY, userName); }
       if (r.retry) tries++;
       if (r.then === 'end') return farewell();
@@ -2033,6 +2218,15 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           hop();
           if (!await charSay(L.sticker)) return;
         }
+      }
+      if (r.fact) {
+        // 이야기를 들려준 뒤에는 하던 질문을 미뤄 두고, 새 낱말을 따라 하거나 또 물어보게 한다
+        if (!['ask', 'sayword', 'why'].includes(cur.type) && !cur.more) queue.unshift(cur);
+        lastFact = r.fact;
+        said.add(r.fact);
+        const w = r.fact.word;
+        if (band() === 0 && w && !words.has(w[0]) && said.size % 2 === 1) { words.add(w[0]); return ask(KNOW.sayWord(r.fact)); }
+        return ask(pick(ASK_Q));
       }
       if (r.then === 'same') {
         if (r.quiet) { showLine(cur.say, cur.ko); setBusy(false); startWaiting(); return; }
@@ -2095,6 +2289,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       chatEl.hidden = true;
       pickEl.hidden = false;
       renderPick();
+      renderMissed();
     });
 
     // ───────────────────────── 녹음할 문장 목록 ─────────────────────────
@@ -2112,7 +2307,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       for (const q of Object.values(Q)) addSug(q);
       for (const f of Object.values(FRIENDS)) for (const q of Object.values(f.own)) addSug(q);
       for (const q of [WHY_Q, PETNAME_Q, PETKIND_Q, MORE_Q]) addSug(q);
-      return { friend: [...friendSay], kid: [...kid] };
+      const more = KNOW.voiceLines();
+      kid.add(ASK_SKIP[0]);
+      return { friend: [...friendSay, ...more.friend], kid: [...kid, ...more.kid] };
     };
 
     // ───────────────────────── 대답 기다리기 ─────────────────────────
@@ -2217,6 +2414,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     }
 
     renderLevels();
+    renderThemes();
+    renderMissed();
     renderPick();
   </script>
 </body>
