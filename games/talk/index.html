@@ -237,12 +237,10 @@
     .tail { transform-box: fill-box; }
     .dog .tail { transform-origin: left bottom; animation: wag .5s ease-in-out infinite alternate; }
     .squirrel .tail { transform-origin: left bottom; animation: swish 2.4s ease-in-out infinite alternate; }
-    .bunny .ear.l { transform-origin: 66px 50px; animation: earL 3.4s ease-in-out infinite alternate; }
-    .bunny .ear.r { transform-origin: 134px 50px; animation: earR 3.4s ease-in-out infinite alternate; }
-    .bunny .nose { transform-box: fill-box; transform-origin: center; animation: sniff 5s ease-in-out infinite; }
+    .bunny .ear.l { transform-origin: 68px 46px; animation: earL 3.4s ease-in-out infinite alternate; }
+    .bunny .ear.r { transform-origin: 132px 46px; animation: earR 3.4s ease-in-out infinite alternate; }
     @keyframes earL { from { transform: rotate(-2deg); } to { transform: rotate(5deg); } }
     @keyframes earR { from { transform: rotate(2deg); } to { transform: rotate(-5deg); } }
-    @keyframes sniff { 0%, 82%, 88%, 94%, 100% { transform: none; } 85%, 91% { transform: translateY(-1.5px) scale(1.05); } }
     @keyframes wag { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
     @keyframes swish { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 
@@ -509,60 +507,31 @@
         <ellipse cx="110" cy="160" rx="9" ry="7" fill="#e08a48"/>
       </svg>`;
 
-    // 토끼 인형 토리·토희: 길게 늘어진 귀, 커다란 분홍 코, 털실 같은 털. 색(c)과 목도리 무늬(badge)만 다르다
-    // 털은 윤곽의 보풀과 안쪽의 짧은 선으로 그린다. 새로고침해도 그림이 같도록 난수 씨앗을 고정한다
-    function bunnySVG(c, badge) {
-      let seed = 7;
-      const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-      const f1 = n => n.toFixed(1);
-      // 기울인 타원 위의 점. taper가 크면 아래쪽이 넓다
-      const point = ([cx, cy, rx, ry, rot = 0, taper = 0], a, k) => {
-        const x = rx * k * Math.sin(a) * (1 - taper * Math.cos(a)), y = -ry * k * Math.cos(a);
-        const r = rot * Math.PI / 180;
-        return [cx + x * Math.cos(r) - y * Math.sin(r), cy + x * Math.sin(r) + y * Math.cos(r)];
-      };
-      function fur(shape, fill) {
-        const [, , rx, ry] = shape;
-        const n = Math.round((rx + ry) * .62);
-        let edge = '';
-        for (let i = 0; i < n; i++) {
-          const a = i / n * 2 * Math.PI, step = 2 * Math.PI / n;
-          const p = point(shape, a, 1), tip = point(shape, a + step * .6, 1 + (2 + rnd() * 2.2) / Math.min(rx, ry)), q = point(shape, a + step, 1);
-          edge += `${i ? '' : `M${p.map(f1)}`}Q${tip.map(f1)} ${q.map(f1)}`;
-        }
-        const strokes = ['', ''];
-        for (let i = 0; i < rx * ry / 15; i++) {
-          const a = rnd() * 2 * Math.PI, k = Math.sqrt(rnd()) * .9;
-          const p = point(shape, a, k), q = point(shape, a, k + (3.5 + rnd() * 2.5) / Math.max(rx, ry));
-          strokes[i % 2] += `M${p.map(f1)}L${f1(q[0])} ${f1(q[1] + 2.4)}`;
-        }
-        return `<path d="${edge}Z" fill="${fill}"/><g fill="none" stroke-width="1.7" stroke-linecap="round"><path d="${strokes[0]}" stroke="${c.shade}" opacity=".5"/><path d="${strokes[1]}" stroke="${c.light}" opacity=".85"/></g>`;
-      }
-      const ear = (side, x, rot) => `<g class="ear ${side}">${fur([x, 98, 17, 54, rot, .28], c.base)}<path d="${side === 'l' ? 'M57 68 Q35 96 31 134 Q48 118 57 68Z' : 'M143 68 Q165 96 169 134 Q152 118 143 68Z'}" fill="${c.inner}" opacity=".55"/></g>`;
-      const eye = x => `<g class="eye"><circle cx="${x}" cy="71" r="6.6" fill="#2b2533"/><circle cx="${x + 2.2}" cy="68.6" r="2.2" fill="#fff"/></g>`;
+    // 토끼 인형 토리·토희: 털을 한 올씩 그린 그림(img/*.webp)을 층층이 겹친다. 그림은 tools/talk-bunny/render.js로 만든다
+    // 귀는 흔들리고, 눈과 입은 머리 층과 앞털(front) 층 사이에 있어서 털에 살짝 묻혀 보인다
+    const BUNNY_BOX = {   // 층마다 [x, y, 너비, 높이]. render.js가 알려 주는 값
+      body: [36, 98, 127.75, 125.5],
+      earl: [0.5, 26.75, 68.25, 115.5],
+      earr: [131.25, 26, 67.5, 116],
+      head: [49, 20.75, 102.75, 91.25],
+      front: [62.25, 55.5, 75.25, 23.5]
+    };
+    function bunnySVG(name) {
+      const layer = k => { const [x, y, w, h] = BUNNY_BOX[k]; return `<image href="img/${name}-${k}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/>`; };
+      const eye = x => `<g class="eye"><circle cx="${x}" cy="66" r="6.4" fill="#17131a"/><circle cx="${x}" cy="67.8" r="4.3" fill="#3a3340" opacity=".55"/><ellipse cx="${x - 2}" cy="63.2" rx="2.1" ry="1.7" fill="#fff" opacity=".92"/></g>`;
       return `
       <svg viewBox="0 0 200 220" preserveAspectRatio="xMidYMax meet" class="bunny" aria-hidden="true">
-        ${fur([73, 205, 21, 12, -10], c.base)}${fur([127, 205, 21, 12, 10], c.base)}
-        ${fur([62, 154, 11, 34, 22, .15], c.dim)}${fur([138, 154, 11, 34, -22, .15], c.dim)}
-        ${fur([100, 160, 37, 46, 0, .22], c.base)}
-        ${ear('l', 43, 23)}${ear('r', 157, -23)}
-        <path d="M70 114 Q100 134 130 114 L133 125 Q100 146 67 125Z" fill="${c.scarf}"/>
-        <path d="M112 130 L126 126 L133 153 L117 156Z" fill="${c.scarf2}"/>
-        ${badge}
-        ${fur([100, 72, 45, 43], c.base)}
-        ${eye(74)}${eye(126)}
-        <circle cx="66" cy="88" r="8" fill="#ff9aa8" opacity=".38"/><circle cx="134" cy="88" r="8" fill="#ff9aa8" opacity=".38"/>
-        <path class="nose" d="M87 78 Q100 73 113 78 Q116 81 112 87 Q105 95 100 95 Q95 95 88 87 Q84 81 87 78Z" fill="#dd9ea4" stroke="#c98289" stroke-width="1.2"/>
-        <path d="M100 95 V100 M91 100 Q100 107 109 100" stroke="#5a4550" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <g class="mouth"><ellipse cx="100" cy="106" rx="7" ry="6" fill="#a3324a"/></g>
+        <g fill="#2b2533" opacity=".1"><ellipse cx="100" cy="213" rx="66" ry="8"/><ellipse cx="100" cy="213" rx="56" ry="5.5"/></g>
+        ${layer('body')}
+        <g class="ear l">${layer('earl')}</g><g class="ear r">${layer('earr')}</g>
+        ${layer('head')}
+        ${eye(75)}${eye(125)}
+        <path d="M93 95 Q96.5 98.5 100 94.5 Q103.5 98.5 107 95" stroke="#4a3a42" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <g class="mouth"><ellipse cx="100" cy="100.5" rx="4.6" ry="4.6" fill="#6b2f3a"/></g>
+        ${layer('front')}
       </svg>`;
     }
-    const TORI_SVG = bunnySVG(
-      { base: '#bccbce', dim: '#aebfc3', light: '#dde7e8', shade: '#8fa3a9', inner: '#a3b5ba', scarf: '#4a5aa8', scarf2: '#3d4b92' },
-      '<path d="M124 135 l2.2 4.6 5 .7 -3.6 3.5 .9 5 -4.5 -2.4 -4.5 2.4 .9 -5 -3.6 -3.5 5 -.7Z" fill="#ffd95a"/>');
-    const TOHEE_SVG = bunnySVG(
-      { base: '#f3ece0', dim: '#e8decf', light: '#fffdf8', shade: '#cdbfab', inner: '#f3cfc9', scarf: '#ff8a7a', scarf2: '#f07465' },
-      '<g transform="translate(124 142)"><g fill="#fff"><circle cy="-4.4" r="3.2"/><circle cx="4.2" cy="-1.3" r="3.2"/><circle cx="2.6" cy="3.6" r="3.2"/><circle cx="-2.6" cy="3.6" r="3.2"/><circle cx="-4.2" cy="-1.3" r="3.2"/></g><circle r="2.6" fill="#ffd54a"/></g>');
+    const TORI_SVG = bunnySVG('tori'), TOHEE_SVG = bunnySVG('tohee');
 
     // 문제에 쓰는 소품
     const ACORN = '<g><ellipse cx="0" cy="8" rx="13" ry="16" fill="#b5713a"/><path d="M-16 -2 Q0 -18 16 -2 Q0 4 -16 -2Z" fill="#6b4220"/><rect x="-1.5" y="-18" width="3" height="8" fill="#6b4220"/></g>';
