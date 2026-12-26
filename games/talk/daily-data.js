@@ -589,7 +589,7 @@ NO|yet ~ You can give it a name today! ~ 오늘 이름을 지어 줘! > fam_nice
   // 'not'이 들어간 말은 정규식에도 not이 있을 때만 맞는다
   starts: `
 (?:i |we )(?:\\w+ )*(?:hospital|doctor|dentist) ~ Oh! I hope you feel better soon. ~ 아! 얼른 나았으면 좋겠다. > b_rest
-(?:my )?(?:mom|dad|mommy|daddy|grandma|grandpa|brother|sister) (?:is|was|got) (?:\\w+ )?(?:angry|mad|sick|sad|tired|hurt|busy) ~ Oh. A big hug can help. ~ 아. 꼭 안아 드리면 힘이 날 거야. > f_hug
+(?:my )?(?:mom|dad|mommy|daddy|grandma|grandpa|brother|sister) (?:is|was|got) (?:\\w+ )?(?:angry|mad|sick|sad|tired|hurt|busy|working|at work) ~ Oh. A big hug can help. ~ 아. 꼭 안아 드리면 힘이 날 거야. > f_hug
 i (?:want to be|will be) ~ That's a cool dream! You can do it! ~ 멋진 꿈이다! 넌 할 수 있어!
 i am going to (?:bed|sleep) ~ Sleep tight! Press Bye when you want to rest. ~ 푹 자! 쉬고 싶으면 Bye를 눌러. > n_good
 i can not sleep ~ Close your eyes and count bunnies. One, two, three! ~ 눈을 감고 토끼를 세어 봐. 하나, 둘, 셋! > n_with

@@ -70,16 +70,16 @@
   - `topics-scenes.js`: 친구가 먼저 묻는 퀴즈(`quiz`)와 질문(`talk`), 고를 수 있는 주제(`topics`).
   - `topics.js`: 문장을 통째로 비교하지 않고 낱말 묶음으로 맞는 대답을 찾습니다(`find`). 틀린 문법·오타·한국어 질문도 알아듣습니다. 다치거나 슬픈 이야기는 `CARE`가 가장 먼저 챙깁니다.
   - `fallback.js`: 준비되지 않은 질문을 맡습니다(`unanswered`). 아는 척하지 않고 비슷한 이야기를 들려줍니다. 다른 대답 방법을 붙이려면 이 함수만 바꾸면 됩니다. 못 알아들은 말은 `localStorage`의 `talk-missed`에만 적고, 친구 고르기 화면 아래 '부모님께'에서 봅니다.
-  - `daily-data.js`·`daily.js`: 일상 프리토킹. 주제 17개의 질문이 대답에 따라 이어집니다(`threads`). 아이가 먼저 꺼낸 말(`starts`), 친구에게 묻는 말(`asks`), 짧은 말(`chat`·`misc`)도 받습니다. 앞에서 들은 말은 몇 번 뒤에 다시 꺼냅니다(`recall`). 줄마다 기본 대꾸(`*`)가 있어 막히지 않습니다. 형식은 파일 맨 위에 있고, 시험 문장은 `tools/talk-check/daily.txt`에 더합니다.
+  - `daily-data.js`·`daily.js`: 일상 프리토킹. 주제 17개의 질문이 대답에 따라 이어집니다(`threads`). 아이가 먼저 꺼낸 말(`starts`), 친구에게 묻는 말(`asks`), 짧은 말(`chat`·`misc`)도 받습니다. 앞에서 들은 말은 몇 번 뒤에 다시 꺼냅니다(`recall`). 놀아 줄 사람이 없다는 말은 `lonely`가 먼저 챙깁니다. 줄마다 기본 대꾸(`*`)가 있어 막히지 않습니다. 형식은 파일 맨 위에 있고, 시험 문장은 `tools/talk-check/daily.txt`에 더합니다.
   - 예비 1학년(`talk-level` = 0), 이야깃거리(`talk-theme`).
   - 고친 뒤에는 `node tools/talk-check/check.js`를 돌립니다. 못 알아들은 말은 `tools/talk-check/cases.txt`에 더해 시험합니다.
 - **게임이 직접 듣기 (`games/talk/ear/`, 2026-12-26)**: 아이폰 사파리의 음성 인식은 두 번째부터 켜져도 아무 말도 못 듣는다(WebKit 321436, 사용자가 iOS 27.2.1에서 겪음). 듣기 전에 기기 음성을 내는 우회로는 다섯 번쯤 뒤에 다시 막히고 토리 목소리도 작아져서 버렸다. 그래서 아이폰·아이패드와 음성 인식이 없는 브라우저(`EAR_ON`)에서는 게임이 직접 듣는다. 다른 기기에서는 주소 끝에 `?ear=1`을 붙여 시험한다.
   - `ear.js`: 마이크를 차례마다 열고, 소리 크기로 말이 끝난 곳을 찾으면 바로 닫는다. `EAR.Rec`은 `SpeechRecognition`과 같은 모양이다. 친구가 말하는 동안 마이크를 켜 두거나 `echoCancellation`을 켜면 아이폰이 소리를 줄인다(WebKit 236219). `audioSession.type`을 듣기 전 `play-and-record`, 닫은 뒤 `playback`으로 바꾸는 것도 그 신고에서 효과가 있던 방법이라 빼지 않는다.
-  - `worker.js`: Moonshine base(q8)를 ONNX Runtime Web 1.18(스레드 없는 wasm)로 돌린다. 합쳐서 약 75MB이고 처음 한 번 받아 Cache API(`talk-ear-1`)에 둔다. Cloudflare Pages의 파일 크기 제한(25MB) 때문에 20MB씩 나눠 두었다. 모델을 바꾸면 `CACHE` 숫자를 올린다. 후보 문장을 셋까지 내고 `respond().strong`인 것을 고른다.
+  - `worker.js`: Moonshine base(q8)를 ONNX Runtime Web 1.18(스레드 없는 wasm)로 돌린다. 합쳐서 약 75MB이고 처음 한 번 받아 Cache API(`talk-ear-1`)에 둔다. Cloudflare Pages의 파일 크기 제한(25MB) 때문에 20MB씩 나눠 두었다. 모델을 바꾸면 `CACHE` 숫자를 올린다. 첫 문장에서 헷갈린 자리마다 다음 조각을 골라 후보를 다섯까지 내고(`FORKS`), `respond().strong`인 것을 고른다. 적힌 대로는 못 알아들으면 자주 잘못 적히는 낱말(`SOUNDS`, 예: art → earth)을 바꿔 본다. "I mean earth, not art"처럼 고쳐 말하면 앞말을 바로잡아 다시 답한다(`corrected`). 짧은 소음을 "You"로 적는 버릇이 있어 `accept`로 거른다.
   - 기록(`talk-ear-log`)은 친구 고르기 화면의 '부모님께: 듣기 기록'에서 보고 복사한다. 소리는 저장하지 않는다.
-  - 헤드리스 크롬에서 녹음을 마이크 대신 넣어 시험했다. 실제 아이폰의 음량, 속도, 아이 목소리 정확도는 확인해야 한다.
+  - 2026-12-27 아이폰(iOS 27.2.1)에서 22번 이어서 들었고, 알아듣기 0.1~0.4초(12초짜리 말은 1.8초), 토리 목소리 크기도 그대로였다. 아이 목소리만 따로 잰 정확도는 아직 모른다. PC에서는 헤드리스 크롬에 녹음을 마이크 대신 넣어 시험한다.
 - **마이크**: 말이 1.5초(예비 1학년은 2초) 멈추면 바로 듣기를 끝내고 대답합니다. `SpeechRecognition`(크롬·엣지·사파리)이 있을 때만 버튼이 보입니다. 듣는 중에 누르면 바로 끝냅니다. 후보 문장 여러 개 중 알아들을 수 있는 것을 고릅니다. 크롬 음성 인식은 소리를 구글 서버로 보냅니다.
-- **저장**: 학년(`talk-level`), 저절로 듣기(`talk-auto`), 한글 뜻 표시 여부(`talk-show-ko`), 아이 이름(`talk-name`, 다음 대화부터 이름으로 인사), 스티커(`talk-stickers`, 한 친구와 8번 대답하면 받음)를 `localStorage`에 둡니다.
+- **저장**: 학년(`talk-level`), 저절로 듣기(`talk-auto`), 한글 뜻 표시 여부(`talk-show-ko`), 아이 이름(`talk-name`, 다음 대화부터 이름으로 인사. 음성 인식이 이름을 잘못 적을 수 있어 친구 고르기 화면에서 직접 적거나 고칠 수 있음), 스티커(`talk-stickers`, 한 친구와 8번 대답하면 받음)를 `localStorage`에 둡니다.
 
 ## 변경 이력 요약
 

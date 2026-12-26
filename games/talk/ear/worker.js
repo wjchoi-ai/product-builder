@@ -70,18 +70,17 @@ function keep(out, past) {
   }
   return next;
 }
-// 가장 그럴듯한 글자 조각 n개. 확률이 1등의 1/20보다 낮으면 버린다
-function best(logits, n, skipEnd) {
-  const top = [];
+// 가장 그럴듯한 글자 조각 셋을 [번호, 1등과의 점수 차이]로. skipEnd면 '끝' 표시를 뺀다
+function best(logits, skipEnd) {
+  const ids = [];
   for (let i = 0; i < logits.length; i++) {
     if (skipEnd && i === END) continue;
-    if (top.length < n || logits[i] > top[top.length - 1][1]) {
-      top.push([i, logits[i]]);
-      top.sort((a, b) => b[1] - a[1]);
-      if (top.length > n) top.pop();
-    }
+    if (ids.length === 3 && logits[i] <= logits[ids[2]]) continue;
+    ids.push(i);
+    ids.sort((a, b) => logits[b] - logits[a]);
+    if (ids.length > 3) ids.pop();
   }
-  return top.filter(t => t[1] > top[0][1] - 3).map(t => t[0]);
+  return ids.map(i => [i, logits[ids[0]] - logits[i]]);
 }
 function toText(tokens) {
   const bytes = [];
@@ -93,27 +92,37 @@ function toText(tokens) {
   }
   return new TextDecoder().decode(new Uint8Array(bytes)).trim();
 }
-// 16kHz 소리 → 후보 문장들. 첫 조각이 갈리는 후보를 셋까지 끝까지 읽어 본다
+const GAP = 3, FORKS = 4, EXTRA_MS = 500;
+// 16kHz 소리 → 후보 문장들. 첫 후보는 가장 그럴듯한 문장이고, 나머지는 가장 헷갈린 자리(최대 넷)에서
+// 다음으로 그럴듯한 조각을 골라 다시 읽은 문장이다 ("Is art hot?" / "Is earth hot?")
 async function hear(pcm) {
   const state = (await enc.run({ input_values: new ort.Tensor('float32', pcm, [1, pcm.length]) })).last_hidden_state;
-  const max = Math.min(60, Math.ceil(pcm.length / 16000 * 6.5) + 3);
-  const first = await step(START, state, null);
-  const past0 = keep(first, null);
-  const texts = [];
-  for (const t0 of best(first.logits.data, 3, true)) {
-    const out = [t0];
-    let past = past0;
+  const max = Math.min(120, Math.ceil(pcm.length / 16000 * 6.5) + 3);
+  // out: 지금까지 고른 조각, past: 마지막 조각을 넣기 직전의 기억
+  const read = async (out, past, forks) => {
     while (out.length < max) {
-      const o = await step(out[out.length - 1], state, past);
+      const o = await step(out.length ? out[out.length - 1] : START, state, past);
       past = keep(o, past);
-      const t = best(o.logits.data, 1)[0];
-      if (t === END) break;
-      out.push(t);
+      const [[top], ...rest] = best(o.logits.data, !out.length);
+      if (forks && top !== END) {
+        for (const [id, gap] of rest) if (gap < GAP && id !== END) forks.push({ gap, out: [...out, id], past });
+        forks.sort((a, b) => a.gap - b.gap);
+        forks.length = Math.min(forks.length, FORKS);
+      }
+      if (top === END) break;
+      out.push(top);
     }
-    const text = toText(out);
-    if (text && !texts.includes(text)) texts.push(text);
+    return toText(out);
+  };
+  const forks = [];
+  const t0 = performance.now();
+  const texts = [await read([], null, forks)];
+  const t1 = performance.now(), once = t1 - t0;
+  for (const f of forks) {
+    if (performance.now() - t1 + once > EXTRA_MS) break;   // 긴 말은 후보를 덜 읽어 대답이 늦지 않게
+    texts.push(await read(f.out, f.past, null));
   }
-  return texts;
+  return texts.filter((t, i) => t && texts.indexOf(t) === i);
 }
 
 let line = Promise.resolve();

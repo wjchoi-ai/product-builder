@@ -4,6 +4,7 @@
 // 친구가 말하는 동안 마이크를 켜 두면 아이폰이 소리를 통화용으로 줄이므로, 차례마다 열고 말이 끝나면 바로 닫는다
 window.EAR = (() => {
   const RATE = 16000, LOG_KEY = 'talk-ear-log', LOG_MAX = 60;
+  const MAX_MS = 20000;   // 한 번에 듣는 가장 긴 말
   const Ctx = window.AudioContext || window.webkitAudioContext;
   const ok = !!(navigator.mediaDevices?.getUserMedia && Ctx && window.Worker && window.WebAssembly);
 
@@ -136,7 +137,7 @@ window.EAR = (() => {
       if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 1500))]);
       if (this.over) return this.close();
       if (ctx.state !== 'running') { tapFirst = true; return this.fail('needs-tap', ctx.state); }
-      this.pre = []; this.blocks = []; this.loud = 0; this.quiet = 0; this.peak = 0; this.floor = .004; this.alive = false;
+      this.pre = []; this.blocks = []; this.loud = 0; this.quiet = 0; this.peak = 0; this.floor = .0015; this.alive = false;
       this.source = ctx.createMediaStreamSource(stream);
       this.node = ctx.createScriptProcessor(2048, 1, 1);
       this.node.onaudioprocess = e => this.take(new Float32Array(e.inputBuffer.getChannelData(0)));
@@ -160,12 +161,12 @@ window.EAR = (() => {
       const rms = Math.sqrt(sum / block.length), ms = block.length / this.ctx.sampleRate * 1000;
       if (rms > 0) this.alive = true;
       this.onlevel?.(Math.min(1, rms * 12));
-      const talking = rms > Math.max(.006, this.floor * 3, this.peak * .08);
+      const talking = rms > Math.max(.0035, this.floor * 3, this.peak * .08);   // 아이폰에서 잰 목소리 크기는 .012~.17
       if (!this.loud) {
         // 주변 소음 크기를 따라간다. 조용해지면 빨리, 시끄러워지면 천천히
         this.floor = rms < this.floor ? this.floor * .7 + rms * .3 : Math.min(.05, this.floor * 1.02 + 1e-6);
         this.pre.push(block);
-        while (this.pre.length * ms > 450) this.pre.shift();
+        while (this.pre.length * ms > 600) this.pre.shift();
         if (!talking) return;
         this.blocks = this.pre;
         this.pre = [];
@@ -177,12 +178,12 @@ window.EAR = (() => {
       this.blocks.push(block);
       this.peak = Math.max(this.peak, rms);
       if (talking) { this.loud += ms; this.quiet = 0; } else this.quiet += ms;
-      const long = this.blocks.length * ms > 12000;
+      const long = this.blocks.length * ms > MAX_MS;
       if (this.loud < 120 && this.quiet > 400) { this.pre = this.blocks.slice(-8); this.blocks = []; this.loud = 0; this.peak = 0; }   // 딸깍 소리
       else if (this.quiet > this.quietMs || long) this.finish();
     }
     async finish() {
-      const { peak, openMs } = this, rate = this.ctx.sampleRate;
+      const { peak, openMs, loud, floor } = this, rate = this.ctx.sampleRate;
       const sec = this.blocks.reduce((n, b) => n + b.length, 0) / rate;
       const blocks = this.blocks;
       this.blocks = [];
@@ -190,11 +191,11 @@ window.EAR = (() => {
       this.set('hear');
       this.close();   // 토리가 대답하기 전에 마이크를 먼저 닫는다
       const { texts, why, ms } = await hear(prepare(blocks, rate));
-      record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), text: texts[0] || '', why });
+      record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), loud: Math.round(loud), floor: +floor.toFixed(4), text: texts[0] || '', more: texts.slice(1), why });
       if (this.over) return;
       if (why) return this.fail('model', why);
       const said = texts.filter(t => /[a-z0-9]/i.test(t));
-      if (!said.length) {   // 말이 아니었으면 이어서 듣는다
+      if (!said.length || (this.accept && !this.accept(said))) {   // 말이 아니었으면 이어서 듣는다
         this.onmiss?.();
         return this.open().catch(e => this.fail('audio-capture', `${e.name} ${e.message}`));
       }

@@ -83,6 +83,10 @@ window.TALK_DAILY = (() => {
   const answer = t => { const a = hit(asks, t); return a && a.say; };
   const chat = t => { const c = hit(chats, t); return c && c.say; };
   const small = t => { const m = hit(misc, t); return m && m.say; };
+  // 식구나 친구가 놀아 주지 못한다는 말. '놀다'만 듣고 "좋겠다!"라고 하지 않도록 먼저 챙긴다
+  const WHO = '(?:mom|mommy|mother|dad|daddy|father|brother|sister|grandma|grandpa|friends?|parents|they|he|she)';
+  const LONELY = new RegExp(` (?:${WHO} (?:\\w+ ){0,3}not (?:\\w+ )?(?:play|playing)(?: with me| together|(?= $| (?:and|but|because|so|now|today) )) |(?:nobody|no one) (?:\\w+ ){0,2}(?:play|plays|playing) |i can not play with (?:\\w+ )?${WHO} |i (?:have|got) (?:nobody|no one|no friends?)(?: to play with)? )`);
+  const lonely = t => LONELY.test(t) ? { say: ["Oh no. I'm here with you.", '저런. 내가 옆에 있을게.'], next: 'f_better' } : null;
   const secret = t => chats[0].re.test(t.trim()) ? chats[0].say : null;
   // "Let's talk about my family"
   function want(t, used) {
@@ -108,5 +112,5 @@ window.TALK_DAILY = (() => {
     // '{X}!'는 단어 사전에서 따로 녹음한다
     return { friend: friend.map(s => s.replace(/^\{X\}! /, '')), kid };
   }
-  return { nodes, threads, after: D.after, feelings: D.feelings, activities: D.activities, bridge: D.bridge, starts, asks, chats, setup, reply, follow, start, answer, chat, small, secret, want, openers, recall, canRecall, voiceLines };
+  return { nodes, threads, after: D.after, feelings: D.feelings, activities: D.activities, bridge: D.bridge, starts, asks, chats, setup, reply, follow, start, answer, chat, small, secret, lonely, want, openers, recall, canRecall, voiceLines };
 })();
