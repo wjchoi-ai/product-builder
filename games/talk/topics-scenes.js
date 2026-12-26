@@ -34,6 +34,8 @@
         [['land|space|people|city|cities|room|small', "Exactly! We can fit more people in one place.|바로 그거야! 한곳에 더 많은 사람이 살 수 있어."], ['cool|fun|tall|high|see|view|best', 'True! People love a great view, too.|맞아! 사람들은 멋진 경치도 좋아해.']], "Good thinking! Cities don't have much land, so we build up.|좋은 생각이야! 도시에는 땅이 좁아서 위로 지어.")
     ],
     apartment: [
+      talk(0, 'Do you live in an apartment or a house?', '너는 아파트에 살아, 주택에 살아?', ['I live in an apartment.|나는 아파트에 살아.', 'I live in a house.|나는 주택에 살아.'],
+        [['apartment|apart|building|tower|high|floor', 'An apartment! You have so many neighbors!|아파트! 이웃이 정말 많겠다!'], ['house|villa|yard|garden', 'A house! That sounds so cozy!|주택! 정말 아늑하겠다!']], 'That sounds like a nice place to live!|살기 좋은 곳 같다!'),
       talk(0, 'What floor do you live on?', '너는 몇 층에 살아?', ['The third floor.|3층.', 'Ten!|10층!', 'I live in a house.|나는 주택에 살아.'],
         [['house', 'A house! That sounds cozy.|주택! 아늑하겠다.'], ['first|second|third|one|two|three|four|five|1|2|3|4|5|1st|2nd|3rd|4th|5th', "That's close to the ground. You can take the stairs!|땅이랑 가깝구나. 계단으로 다닐 수 있겠다!"], ['\\d+(?:st|nd|rd|th)?|six|sixth|seven|seventh|eight|eighth|nine|ninth|ten|tenth|eleven|eleventh|twelve|twelfth|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|high|top', "Wow, that's high! What a great view!|우와, 높다! 경치가 좋겠다!"]], 'That sounds like a nice home!|좋은 집 같다!'),
       quiz(0, 'Is an apartment one home or many homes?', '아파트에는 집이 하나 있을까, 많이 있을까?', ['Many homes!|많이!', 'One home.|하나.'], 'many|many home|a lot|lots|lots of|100|hundred', "Yes! Many, many homes in one building!|맞아! 한 건물에 집이 아주 많아!", 'Think about your neighbors!|이웃들을 생각해 봐!'),
@@ -121,11 +123,12 @@
 
   // 고를 수 있는 주제. mix는 원래의 자유 대화에 모든 주제를 조금씩 섞는다
   const topics = {
-    mix: ['🎲', '아무거나'], building: ['🏙️', '건물'], apartment: ['🏢', '아파트'], climate: ['🌍', '지구온난화'], site: ['🏗️', '공사장'],
+    mix: ['🎲', '아무거나'], daily: ['☀️', '일상'], building: ['🏙️', '건물'], apartment: ['🏢', '아파트'], climate: ['🌍', '지구온난화'], site: ['🏗️', '공사장'],
     earth: ['🌈', '날씨와 지구'], space: ['🚀', '우주'], animal: ['🐘', '동물'], dino: ['🦖', '공룡'], body: ['🦷', '우리 몸'], food: ['🍕', '음식'], ride: ['🚆', '탈것']
   };
   // 주제를 시작하는 말
   const intro = {
+    daily: "Let's talk about your day!|오늘 하루 이야기 하자!",
     building: "Let's talk about buildings!|건물 이야기 하자!", apartment: "Let's talk about apartments!|아파트 이야기 하자!", climate: "Let's talk about our Earth!|우리 지구 이야기 하자!",
     site: "Let's talk about big machines!|큰 기계 이야기 하자!", earth: "Let's talk about the sky and the Earth!|하늘과 땅 이야기 하자!", space: "Let's talk about space!|우주 이야기 하자!",
     animal: "Let's talk about animals!|동물 이야기 하자!", dino: "Let's talk about dinosaurs!|공룡 이야기 하자!", body: "Let's talk about your body!|우리 몸 이야기 하자!",

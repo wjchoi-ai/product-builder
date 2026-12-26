@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, '../../games/talk/');
 global.window = global;
-for (const f of ['topics-facts.js', 'topics-scenes.js', 'fallback.js', 'topics.js']) (0, eval)(fs.readFileSync(DIR + f, 'utf8'));
+for (const f of ['topics-facts.js', 'topics-scenes.js', 'fallback.js', 'topics.js', 'daily-data.js', 'daily.js']) (0, eval)(fs.readFileSync(DIR + f, 'utf8'));
 // 게임의 norm()을 그대로 쓴다
 const html = fs.readFileSync(DIR + 'index.html', 'utf8');
 const norm = (0, eval)(`(${html.match(/function norm\(s\) \{[\s\S]*?\n    \}/)[0]})`);
@@ -37,6 +37,30 @@ for (const list of Object.values(T.scenes)) for (const q of list) {
   if (q.ok && !q.sug.some(([en]) => q.ok.test(norm(en)))) fail('맞는 예시 답이 없음:', q.say);
   if (q.ok && !q.sug.some(([en]) => !q.ok.test(norm(en)))) fail('틀린 예시 답이 없음:', q.say);
   if (q.ans) for (const [en] of q.sug) if (!q.ans.some(([re]) => re.test(norm(en)))) console.log('  (기본 대꾸로 감)', q.say, '←', en);
+}
+// 4) 일상 대화: 이어지는 질문이 모두 있고, 줄마다 기본 대꾸가 끝에 하나 있어야 한다
+const D = window.TALK_DAILY, ids = new Set(Object.keys(D.nodes));
+// 게임의 단어 사전(LEX, DICT, findEntity)을 그대로 쓴다
+const dict = html.slice(html.indexOf('const LEX = {'), html.indexOf('window.TALK_DAILY.setup(findEntity)'));
+D.setup((0, eval)(`(() => { ${dict}; return findEntity; })()`));
+const links = [...Object.values(D.nodes).flatMap(q => q.ans.map(a => a.next)), ...[...D.starts, ...D.asks].map(s => s.next), ...Object.values(D.after), ...Object.values(D.feelings), ...Object.values(D.activities)];
+for (const id of links) if (id && !ids.has(id)) fail('없는 질문으로 이어짐:', id);
+for (const q of Object.values(D.nodes)) {
+  n++;
+  if (q.ans.filter(a => !a.on).length !== 1 || q.ans.at(-1).on) fail('기본 대꾸(*)가 끝에 하나 있어야 함:', q.id);
+  if (q.sug.length < 2) fail('예시 답이 모자람:', q.id);
+  for (const a of q.ans) if (!a.say[0] || !a.say[1] || !/[가-힣]/.test(a.say[1])) fail('대꾸나 뜻이 없음:', q.id, a.say[0]);
+}
+// daily.txt: '질문 이름 :: 아이의 말 => 이어질 질문', '아이의 말 => 이어질 질문'(먼저 꺼낸 말), '? 아이의 질문', '~ 짧은 말'(대꾸가 있어야 함)
+for (const line of fs.readFileSync(path.join(__dirname, 'daily.txt'), 'utf8').split('\n')) {
+  if (!line.trim() || line.startsWith('#')) continue;
+  n++;
+  if (line[0] === '?') { if (!D.answer(norm(line.slice(1)))) fail('친구가 대답 못 함:', line); continue; }
+  if (line[0] === '~') { if (!D.chat(norm(line.slice(1))) && !D.small(norm(line.slice(1)))) fail('대꾸가 없음:', line); continue; }
+  const [left, want] = line.split('=>').map(s => s.trim()), [id, say] = left.includes('::') ? left.split('::').map(s => s.trim()) : [null, left];
+  const r = id ? D.reply(D.nodes[id], norm(say)) : D.start(norm(say)) || {};
+  if (id && !r.known) fail('못 알아들음:', line);
+  if ((r.next || '-') !== want) fail(line, '→', r.next || '-');
 }
 console.log(`낱말만으로 자기 답을 못 찾은 예시 질문: ${loose}개`);
 console.log(`${n}개 중 ${n - bad}개 통과`);
