@@ -191,6 +191,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   const fx = new T.Group(); scene.add(fx);   // 장면마다 바뀌는 바닥 표시
 
   /* ── 장면 상태 ── */
+  const GS = { fhg: ['fhgBack', 'fhg', 'fhgFollow'], bhg: ['bhgBack', 'bhg', 'bhgFollow'] };
   let callShown = '', si = 0, t = 0, playing = true, last = 0, raf = 0, closed = false, built = -1, fxItems = [];
   const S = () => script.scenes[si];
   function build() {
@@ -221,7 +222,8 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   function swingAmt(p, sc, tt) {
     for (const [id, t0, kind] of sc.swings || []) {
       if (id !== p.id) continue;
-      const u = (tt - t0) / (kind === 'serve' ? .9 : .45);
+      if (GS[kind]) { const d = tt - t0; if (d > -.75 && d < .95) return [kind, d]; continue; }
+      const u = (tt - t0) / (kind === 'serve' || kind === 'smash' ? .9 : .45);
       if (u > -.6 && u < 1) return [kind, u];
     }
     return null;
@@ -259,7 +261,12 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
       let pose = POSE.ready, w = ready;
       if (sw) {
         const [kind, su] = sw;
-        if (kind === 'serve') { pose = su < 0 ? mixPose(POSE.stand, POSE.trophy, ease((su + .6) / .6)) : su < .3 ? mixPose(POSE.trophy, POSE.contact, ease(su / .3)) : mixPose(POSE.contact, POSE.follow, ease((su - .3) / .5)); w = 1; }
+        if (GS[kind]) {
+          // 시간(초) 기준: 준비 → 테이크백(-.75~-.3) → 임팩트(0) → 팔로스루(.35) → 준비(.95)
+          const [B, C, F] = GS[kind], d = su;
+          pose = d < -.3 ? mixPose(POSE.ready, POSE[B], ease((d + .75) / .45)) : d < 0 ? mixPose(POSE[B], POSE[C], ease((d + .3) / .3)) : d < .35 ? mixPose(POSE[C], POSE[F], ease(d / .35)) : mixPose(POSE[F], POSE.ready, ease((d - .35) / .6));
+          w = 1;
+        } else if (kind === 'serve' || kind === 'smash') { pose = su < 0 ? mixPose(POSE.stand, POSE.trophy, ease((su + .6) / .6)) : su < .3 ? mixPose(POSE.trophy, POSE.contact, ease(su / .3)) : mixPose(POSE.contact, POSE.follow, ease((su - .3) / .5)); w = 1; }
         else { const v = su < 0 ? ease((su + .6) / .6) : 1 - ease((su - .15) / .85); pose = mixPose(POSE.ready, POSE[kind] || POSE.volley, v); w = Math.max(w, v); }
       } else if ((sc.still || script.still || []).includes(p.id)) pose = POSE.stand;
       else if ((sc.poses || {})[p.id]) pose = POSE[sc.poses[p.id]];

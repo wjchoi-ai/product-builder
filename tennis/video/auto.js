@@ -6,7 +6,7 @@
    - 영역(z)·다각형(g)은 바닥 색칠, 설명 상자(n)는 자막 아래 말풍선, 그림 설명(c)은 자막이 됩니다. */
 const NET = 11.885;
 // 라켓 머리 위치(몸 기준: x 왼쪽, h 높이, z 앞). player.js 자세에서 잰 값
-export const RK = { volley: [-.77, 1.42, .67], bh: [.51, 1.38, .78], block: [.2, 1.5, .75], serve: [-.3, 2.6, .3] };
+export const RK = { volley: [-.77, 1.42, .67], bh: [.51, 1.38, .78], block: [.2, 1.5, .75], fhg: [-.86, .99, .52], bhg: [.62, 1, .57], serve: [-.24, 2.41, .12], smash: [-.24, 2.41, .12] };
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -14,12 +14,13 @@ function racketAt(pl, kind) {
   const [bx, h, bz] = RK[kind], us = pl.team === 'us';
   return [pl.x + (us ? -bx : bx), pl.y + (us ? -bz : bz), h];
 }
-function sideKind(pl, from) {
-  // from: 공이 오는 점(또는 공이 지나갈 점). 오른손잡이: 우리 팀은 +x가 오른쪽, 상대 팀은 -x가 오른쪽
+const nearNet = pl => Math.abs(pl.y - NET) < 6;
+function sideKind(pl, from, lob) {
+  // from: 공이 그 선수 앞을 지나는 점. 오른손잡이: 우리 팀은 +x가 오른쪽, 상대 팀은 -x가 오른쪽
+  // 네트 근처는 발리(포핸드 volley·백핸드 bh·몸 앞 block), 로브가 오면 스매시, 뒤쪽은 그라운드 스트로크(fhg·bhg)
   const lat = (from[0] - pl.x) * (pl.team === 'us' ? 1 : -1);
-  if (lat > .35) return 'volley';
-  if (lat < -.35) return 'bh';
-  return Math.abs(pl.y - NET) < 5 ? 'block' : 'volley';
+  if (nearNet(pl)) { if (lob) return 'smash'; return lat > .35 ? 'volley' : lat < -.35 ? 'bh' : 'block'; }
+  return lat < -.35 ? 'bhg' : 'fhg';
 }
 const sentences = c => String(c).replace(/\n/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
 
@@ -28,6 +29,33 @@ export function fromLesson(L, no) {
   for (const f of L.frames) for (const q of f.s.p || []) { const key = q[1] + ':' + q[0]; if (!cast[key]) { cast[key] = [q[1], q[2], q[3], q[4]]; order.push(key); } }
   const scenes = L.frames.map((f, k) => frameScene(L, f, k, no, cast));
   return { title: L.title, cast, scenes };
+}
+
+/* 카메라 맞춤: 우리 코트 뒤 위에서, 주어진 점(발·머리)이 제목 아래와 버튼 위 사이에 다 들어오는
+   가장 가까운 거리를 찾습니다. 화면은 세로 휴대폰(가로/세로 약 0.47, 세로 시야 50도)으로 가정합니다. */
+function fitCam(pts, cx, overview) {
+  const VT = Math.tan(25 * Math.PI / 180), HT = VT * .47, TOP = .42, BOT = -.8, SIDE = .94;
+  // 멀리 있는 상대 선수는 발만 제목 아래(조금 겹쳐도 됨)에 들어오면 됩니다
+  const P3 = []; for (const [x, y, far] of pts) { if (far) P3.push([x, y, 0, .62]); else P3.push([x, y, 0, TOP], [x, y, 1.85, TOP]); }
+  const ys = pts.map(p => p[1]), ymid = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const e = (overview ? 40 : 33) * Math.PI / 180;
+  let best = null;
+  for (let D = 8; D <= 34 && !best; D += .5) for (let sh = -4; sh <= 4 && !best; sh += .5) {
+    const L = [cx, ymid + sh, 0], c = [cx, L[1] + D * Math.cos(e), D * Math.sin(e)];
+    // 앞(f), 오른쪽(r), 위(u). 코트 좌표: x 오른쪽, y 우리 쪽(카메라 쪽), z 위
+    const f = [L[0] - c[0], L[1] - c[1], L[2] - c[2]], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl);
+    const r = [-f[1], f[0], 0], rl = Math.hypot(...r); r.forEach((v, i) => r[i] = v / rl);
+    // 화면 오른쪽이 코트 +x가 되도록(카메라가 +y 쪽에서 -y를 봄)
+    if (r[0] < 0) r.forEach((v, i) => r[i] = -v);
+    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    if (u[2] < 0) u.forEach((v, i) => u[i] = -v);
+    const ok = P3.every(([x, y, z, top]) => { const d = [x - c[0], y - c[1], z - c[2]], zz = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; if (zz < 1) return false;
+      const sx = (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / zz / HT, sy = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / zz / VT;
+      return Math.abs(sx) < SIDE && sy < top && sy > BOT; });
+    if (ok) best = { c, L };
+  }
+  if (!best) { const D = 30, L = [cx, ymid, 0]; best = { c: [cx, ymid + D * Math.cos(e), D * Math.sin(e)], L }; }
+  return best;
 }
 
 function frameScene(L, f, k, no, cast) {
@@ -69,23 +97,23 @@ function frameScene(L, f, k, no, cast) {
       if (cur) { start = cur; }
       else if (hitter) {
         const serve = first && hitter.server && (hitter.y > 22.6 || hitter.y < 1.2) && !sh.lob && Math.abs(sh.b[1] - NET) < 7.2;
-        const kind = serve ? 'serve' : 'volley';
+        const kind = serve ? 'serve' : nearNet(hitter) ? 'volley' : 'fhg';
         start = racketAt(hitter, kind);
-        sc.swings.push([hitter.id, tt - (kind === 'serve' ? .3 : .05), kind]);
+        sc.swings.push([hitter.id, tt - (kind === 'serve' ? .3 : kind === 'fhg' ? 0 : .05), kind]);
       } else start = [sh.a[0], sh.a[1], 1];
       // 끝: 다음 화살표를 칠 선수가 있으면 그 선수의 라켓으로
       let end, recv = next ? nearest(next.a, 2.2) : nearest(sh.b, 1.3);
       if (recv && (next || d2(sh.b, [recv.x, recv.y]) < 1.3)) {
         // 공이 그 선수 앞을 지나는 x로 포핸드·백핸드를 정합니다
         const dy = sh.b[1] - sh.a[1], cx = Math.abs(dy) > .5 ? sh.a[0] + (sh.b[0] - sh.a[0]) * (recv.y - sh.a[1]) / dy : sh.b[0];
-        const kind = sideKind(recv, [cx, recv.y]);
+        const kind = sideKind(recv, [cx, recv.y], sh.lob);
         end = racketAt(recv, kind);
         recv._kind = kind;
       } else end = [sh.b[0], sh.b[1], 0];
       const dist = d2(start, end), dur = sh.lob ? dist / 9 + .7 : dist / 15 + .3;
       segs.push([start[0], start[1], start[2], end[0], end[1], end[2], dur, sh.lob ? 4.2 : clamp(dist / 40, .15, .5)]);
       tt += dur;
-      if (recv && recv._kind) { sc.swings.push([recv.id, tt - .05, recv._kind]); recv._kind = null; }
+      if (recv && recv._kind) { sc.swings.push([recv.id, tt - (recv._kind === 'smash' ? .3 : recv._kind.endsWith('g') ? 0 : .05), recv._kind]); recv._kind = null; }
       cur = end; first = false;
     });
     // 마지막 공이 바닥에 닿으면 한 번 튀어 나가게
@@ -126,12 +154,13 @@ function frameScene(L, f, k, no, cast) {
   for (const pl of Object.values(P)) if (pl.me || pl.team === 'us') pts.push([pl.x, pl.y]);
   const overview = !sc.moves.length && !sc.balls.some(b => b.segs[0][6] < 100);
   if (overview) for (const pl of Object.values(P)) pts.push([pl.x, pl.y]);
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const cx = (x0 + x1) / 2, cy = (y0 * .38 + y1 * .62), w = x1 - x0 + 3.4, dp = y1 - y0 + 2;
-  const D = clamp(Math.max(2.0 * w, dp * 1.2 + 3), 11, overview ? 26 : 23), e = (D > 15 ? 38 : 31) * Math.PI / 180;
-  const cam = (dd, dx = 0) => [[cx + dx, cy + dd * Math.cos(e), dd * Math.sin(e)], [cx, cy + .6, 0]];
-  const a0 = cam(D * 1.12, .5), a1 = cam(D), a2 = cam(D * .9, -.2);
+  // 치는 상대 선수도 화면에 넣습니다
+  const hitters = new Set(sc.swings.map(w => w[0]));
+  for (const pl of Object.values(P)) if (pl.team === 'op' && hitters.has(pl.id)) pts.push([pl.x, pl.y, 'far']);
+  const cx = (Math.min(...pts.map(p => p[0])) + Math.max(...pts.map(p => p[0]))) / 2;
+  const fit = fitCam(pts, cx, overview);
+  const cam = (k, dx = 0) => [[fit.c[0] + dx, fit.L[1] + (fit.c[1] - fit.L[1]) * k, fit.c[2] * k], fit.L];
+  const a0 = cam(1.1, .4), a1 = cam(1), a2 = cam(.96, -.15);
   sc.cam = [[0, ...a0], [Math.min(2, dur * .3), ...a1], [dur, ...a2]];
   Object.assign(sc, { dur, kicker: `레슨 ${no} · 장면 ${k + 1}/${L.frames.length}`, big });
   return sc;
