@@ -117,7 +117,7 @@ function drawLesson() {
       <div class="box"><b>왜 배우나요?</b>${esc(L.why)}</div>
       <div class="box"><b>${esc(L.ana[0])}</b>${esc(L.ana[1])}</div></div></div>`;
   } else if (step === 1) {
-    body = `<div class="frames"><div class="fh"><h2>그림으로 보기</h2>${VIDEOS.includes(L.id) ? '<button class="vbtn" id="v3btn">▶ 3D 영상으로 보기 <small>시범</small></button>' : ''}<p class="fno mute" id="fno"></p><p class="cap" id="cap" aria-live="polite"></p></div>
+    body = `<div class="frames"><div class="fh"><h2>그림으로 보기</h2>${hasVideo(L.id) ? '<button class="vbtn" id="v3btn">▶ 3D 영상으로 보기 <small>시범</small></button>' : ''}<p class="fno mute" id="fno"></p><p class="cap" id="cap" aria-live="polite"></p></div>
       <div class="cw">${courtSVG('장면 그림')}</div>
       <div class="fs"><div class="fnav"><button id="fprev">← 이전 장면</button><button id="fnext" class="pri">다음 장면 →</button></div>
       <p class="legend"><span><i class="dot us"></i> 우리 팀</span><span><i class="dot op"></i> 상대 팀</span><span><i class="dot ball"></i> 공</span><span>점선은 공이 가는 길, 실선은 선수의 움직임</span></p></div></div>`;
@@ -167,13 +167,17 @@ function startDrill(r) {
 }
 // 단계를 넘길 때: 휴대폰에서는 그림 단계가 한 화면(설명·코트·버튼)에 꽉 차게, 다른 단계는 단계 표시줄부터 보이게
 /* 3D 영상(시범): 필요할 때만 불러옵니다. */
-const VIDEOS = ['t2'];
+// 레슨 2는 손으로 쓴 대본(scripts.js), 나머지는 그림 장면에서 자동으로 만듭니다(auto.js).
+// t31(포인트 사이 작전)·t32(누가 어느 쪽에 설까)는 움직임이 거의 없어 3D가 도움이 안 되어 뺍니다.
+const NO_VIDEO = ['t31', 't32'];
+const hasVideo = id => !NO_VIDEO.includes(id);
 function playVideo(id) {
   const box = document.createElement('div'); document.body.appendChild(box);
   box.innerHTML = '<div style="position:fixed;inset:0;z-index:50;background:#0b1730;color:#cfe0f5;display:grid;place-items:center">3D 장면 불러오는 중…</div>';
   const back = scrollY;
-  Promise.all([import('./video/scene3d.js'), import('./video/scripts.js')])
-    .then(([m, d]) => m.play(box, Object.assign({}, d.VIDEO[id], { onclose: () => scrollTo(0, back) })))
+  const i = LESSONS.findIndex(L => L.id === id);
+  Promise.all([import('./video/scene3d.js'), import('./video/scripts.js'), import('./video/auto.js')])
+    .then(([m, d, a]) => m.play(box, Object.assign({}, d.VIDEO[id] || a.fromLesson(LESSONS[i], i + 1), { onclose: () => scrollTo(0, back) })))
     .catch(err => { box.innerHTML = `<div style="position:fixed;inset:0;z-index:50;background:#0b1730;color:#fff;display:grid;place-items:center;padding:24px;text-align:center">3D 영상을 열지 못했습니다.<br>${esc(String(err.message || err))}<br><br><button onclick="this.closest('div').parentNode.remove()">닫기</button></div>`; });
 }
 function toStep() {

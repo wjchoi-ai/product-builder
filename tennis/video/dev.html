@@ -1,9 +1,14 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">
 <div id="v"></div>
+<!-- 확인용 페이지: dev.html#cap&l=t5 (l 없으면 레슨 2 손 대본), dbg=[[x,y,h],[x,y,h]] 카메라 고정 -->
+<script src="../court.js"></script><script src="../data/lessons.js"></script><script src="../data/u2-4.js"></script><script src="../data/u5-7.js"></script>
 <script type="module">
-import { play } from './scene3d.js'; import { VIDEO } from './scripts.js';
-const cap = location.hash.includes('cap');
+import { play } from './scene3d.js'; import { VIDEO } from './scripts.js'; import { fromLesson } from './auto.js';
+const h = location.hash, cap = h.includes('cap'), lid = (h.match(/l=(t\d+)/) || [])[1];
 window.__mods = { P: await import('./player.js') };
-await play(document.getElementById('v'), Object.assign({}, VIDEO.t2, { capture: cap }, location.hash.includes('dbg') ? { debugCam: JSON.parse(decodeURIComponent(location.hash.split('dbg=')[1])) } : {}));
+let sc = VIDEO.t2;
+if (lid) { const i = LESSONS.findIndex(L => L.id === lid); sc = VIDEO[lid] || fromLesson(LESSONS[i], i + 1); }
+window.__script = sc;
+await play(document.getElementById('v'), Object.assign({}, sc, { capture: cap }, h.includes('dbg') ? { debugCam: JSON.parse(decodeURIComponent(h.split('dbg=')[1].split('&')[0])) } : {}));
 window.__ready = true;
 </script></body></html>

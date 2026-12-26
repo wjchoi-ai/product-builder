@@ -196,10 +196,10 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   function build() {
     built = si; fx.clear(); fxItems = [];
     const sc = S();
-    for (const z of sc.zones || []) { const m = groundPoly(z.poly, z.color === 'op' ? COL.op : z.color === 'us' ? COL.us : COL.mint, z.op || .5); fx.add(m); fxItems.push([m, z.t0 || 0, z.t1 ?? 1e9, z.op || .5]); }
+    for (const z of sc.zones || []) { const m = groundPoly(z.poly, z.color === 'op' ? COL.op : z.color === 'us' ? COL.us : z.color === 'y' ? COL.ball : COL.mint, z.op || .5); fx.add(m); fxItems.push([m, z.t0 || 0, z.t1 ?? 1e9, z.op || .5]); }
     for (const a of sc.arrows || []) { const m = groundArrow(a.from, a.to, a.color === 'us' ? COL.us : COL.mint); fx.add(m); fxItems.push([m, a.t0 || 0, a.t1 ?? 1e9, .92]); }
     for (const r of sc.rings || []) { const m = ring(r.color === 'y' ? COL.ball : COL.mint); m.userData.follow = r.id; fx.add(m); fxItems.push([m, r.t0 || 0, r.t1 ?? 1e9, .9]); }
-    callShown = '';
+    callShown = ''; q('.v3-call').innerHTML = '';
     root.querySelector('.v3-labs').innerHTML = (sc.labels || []).map((l, i) => `<div class="v3-lab ${l.kind || ''}" data-i="${i}">${fmt(l.text)}</div>`).join('');
     q('.v3-kick').innerHTML = fmt(sc.kicker || ''); q('.v3-big').innerHTML = fmt(sc.big || '');
     q('.v3-cap').classList.remove('on'); void q('.v3-cap').offsetWidth; q('.v3-cap').classList.add('on');
@@ -249,6 +249,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
       // 각도 보간(가까운 쪽으로)
       let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 9);
       p.o.position.copy(V(s.x, s.y)); p.o.rotation.y = p.yaw;
+      const hid = (sc.hide || []).includes(p.id); p.o.visible = !hid; p.blob.visible = !hid;
       p.blob.position.set(p.o.position.x, .008, p.o.position.z);
       const g = s.moving > .05 ? 1 : 0; p.gait += (g - p.gait) * Math.min(1, dt * 8);
       p.acts.idle.setEffectiveWeight(1 - p.gait); p.acts.walk.setEffectiveWeight(s.run ? 0 : p.gait); p.acts.run.setEffectiveWeight(s.run ? p.gait : 0);
