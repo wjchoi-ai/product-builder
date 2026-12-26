@@ -1,43 +1,49 @@
-"""lines.json의 문장을 Kokoro TTS로 녹음해서 games/talk/voice/<목소리>/<해시>.mp3로 저장한다
+"""lines.json의 문장을 Qwen3-TTS로 녹음해서 games/talk/voice/<목소리>/<해시>.mp3로 저장한다
 
+- 목소리는 ref/<목소리>.wav를 그대로 따라 한다. 이 기준 음성은 Qwen3-TTS VoiceDesign이 글 설명만으로 만든 합성 음성이다
+  (실제 사람의 녹음이나 복제가 아님, 2026-12-26 사용자가 샘플을 듣고 고름)
 - 이미 있는 파일은 건너뛰고, 목록에서 빠진 문장의 파일은 지운다 (문장을 조금 고친 뒤 다시 돌리면 바뀐 것만 만든다)
+- 녹음한 뒤 Whisper로 받아써서 문장과 다르면 다시 녹음한다. 세 번 해도 다르면 가장 비슷한 것을 두고 이름을 알려 준다
 - 끝나면 games/talk/voice/list.json에 목소리별 해시 목록을 쓴다. 게임은 이 목록에 있는 문장만 녹음으로 읽는다
-- 어른 목소리를 아이 목소리로 바꾼다: 음색(포먼트)은 formant배, 음높이는 pitch배로 올린다 (ffmpeg rubberband)
 
-준비 (한 번만, Python 3.12 가상 환경. kokoro-onnx는 아직 3.13+를 지원하지 않음):
-  pip install uv && uv venv -p 3.12 ~/tts && VIRTUAL_ENV=~/tts uv pip install kokoro-onnx soundfile imageio-ffmpeg numpy
-  모델: https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0 의
-        kokoro-v1.0.onnx, voices-v1.0.bin 을 받아서 KOKORO_DIR(기본 ~/kokoro)에 둔다
-실행: ~/tts/bin/python tools/talk-voices/make_voices.py   (2코어에서 클립 1,000개에 20분쯤)
+준비 (한 번만):
+  uv venv -p 3.12 ~/qwen && VIRTUAL_ENV=~/qwen uv pip install qwen-tts faster-whisper phonemizer-fork espeakng-loader   (ffmpeg도 필요)
+  HF_HUB_DISABLE_XET=1 ~/qwen/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir ~/qmodels/Base
+실행: ~/qwen/bin/python tools/talk-voices/make_voices.py [목소리 ...] [--minutes 분]   (4코어에서 문장 하나에 약 1초)
 """
+import argparse
+import difflib
 import json
 import os
 import pathlib
+import re
 import subprocess
-import sys
-import tempfile
 import time
 
-import imageio_ffmpeg
+import librosa
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
+import torch
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / 'games/talk/voice'
-LINES = pathlib.Path(__file__).resolve().parent / 'lines.json'
-MODEL = pathlib.Path(os.environ.get('KOKORO_DIR', pathlib.Path.home() / 'kokoro'))
-FF = imageio_ffmpeg.get_ffmpeg_exe()
+HERE = pathlib.Path(__file__).resolve().parent
+OUT = HERE.parents[1] / 'games/talk/voice'
+MODEL = os.environ.get('QWEN_TTS_DIR', str(pathlib.Path.home() / 'qmodels/Base'))
+CACHE = pathlib.Path(os.environ.get('VOICE_CACHE', pathlib.Path.home() / '.cache/talk-voices'))   # 점검을 마친 녹음 기록
+VOICES = ['tori', 'tohee']
+REF_TEXT = "I'm great! What's the best thing about your school? I love tall buildings. How many floors does your apartment have?"
+SR = 24000
+BATCH = 48
+TRIES = 3
 
-# 목소리: Kokoro 목소리(섞기 가능), 음높이 배율, 음색 배율, 어떤 문장 목록을 읽을지
-#  - dog (버디, 남자아이): 여자 목소리 af_heart에 남자 목소리 am_puck을 35% 섞어 소년 느낌. 기본 음높이 약 174Hz → 245Hz
-#  - squirrel (너티, 여자아이): af_bella. 약 209Hz → 290Hz, 음색을 더 밝게
-#  - kid (아이가 누른 예시 답 읽기): af_sarah. 약 202Hz → 270Hz
-VOICES = {
-    'dog': {'mix': {'af_heart': .65, 'am_puck': .35}, 'pitch': 1.41, 'formant': 1.08, 'lines': 'friend'},
-    'squirrel': {'mix': {'af_bella': 1}, 'pitch': 1.39, 'formant': 1.15, 'lines': 'friend'},
-    'kid': {'mix': {'af_sarah': 1}, 'pitch': 1.34, 'formant': 1.12, 'lines': 'kid'},
-}
+# 글자 그대로 두면 잘못 읽는 말 → 소리 나는 대로
+SAY = [
+    (r'\bTohee\b', 'Toh-hee'), (r'\bTori\b', 'Tory'), (r'\btteokbokki\b', 'tuck-boh-key'), (r'\bTteokbokki\b', 'Tuck-boh-key'),
+    (r'\bUlsan\b', 'Ool-sahn'), (r'\bChuseok\b', 'Choo-sock'), (r'\b[Jj]ajangmyeon\b', 'Jah-jahng-myun'), (r'^Seoul!', 'Soul!'),
+    (r'T, O, H, E, E', 'Tee, oh, aitch, ee, ee'),
+    (r'\bLCT\b', 'L.C.T.'), (r'\bKTX\b', 'K.T.X.'), (r'\bLED\b', 'L.E.D.'),
+    (r'\b1203\b', 'Twelve oh three'), (r'\b502\b', 'Five oh two'), (r'\bTaipei 101\b', 'Taipei one oh one'), (r'\bMerdeka 118\b', 'Merdeka one eighteen'),
+    (r'\b119\b', 'one one nine'), (r'\b1885\b', 'eighteen eighty-five'), (r'\b1969\b', 'nineteen sixty-nine'),
+]
 
 
 def fnv(s):
@@ -49,26 +55,123 @@ def fnv(s):
     return f'{h:08x}'
 
 
-def tidy(a, sr):
+def said(t):
+    for a, b in SAY:
+        t = re.sub(a, b, t)
+    return t.replace('"', '')
+
+
+def tidy(a):
     """앞뒤 조용한 부분을 잘라 40ms만 남기고, 소리 크기를 고르게 맞춘다"""
-    loud = np.where(np.abs(a) > 0.01)[0]
-    if len(loud):
-        pad = int(sr * .04)
-        a = a[max(0, loud[0] - pad): loud[-1] + pad]
-    rms = np.sqrt(np.mean(a ** 2)) or 1
-    a = a * (10 ** (-19 / 20) / rms)
     peak = np.max(np.abs(a)) or 1
-    if peak > .95:
-        a = a * (.95 / peak)
-    return a.astype(np.float32)
+    loud = np.where(np.abs(a) > peak * .02)[0]
+    pad = int(SR * .04)
+    a = a[max(0, loud[0] - pad): loud[-1] + pad * 2]
+    a = a * (10 ** (-19 / 20) / (np.sqrt(np.mean(a ** 2)) or 1))
+    # 크기를 맞추다 넘치는 순간만 부드럽게 누른다
+    return (np.tanh(a / .95) * .95).astype(np.float32)
 
 
-def render(k, style, v, text, path, tmp):
-    a, sr = k.create(text, voice=style, speed=1, lang='en-us')
-    sf.write(tmp, tidy(a, sr), sr)
-    f, p = v['formant'], v['pitch']
-    af = f'asetrate={int(sr * f)},aresample={sr},rubberband=pitch={p / f:.4f}:tempo={1 / f:.4f}:formant=preserved'
-    subprocess.run([FF, '-v', 'error', '-y', '-i', tmp, '-af', af, '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '40k', str(path)], check=True)
+class Recorder:
+    def __init__(self):
+        from qwen_tts import Qwen3TTSModel
+        self.m = Qwen3TTSModel.from_pretrained(MODEL, device_map='cpu', dtype=torch.bfloat16)
+        self.prompts = {}
+        # 기준 음성까지 매번 소리로 푸는 것을 막는다. 바로 앞 8프레임(0.6초)만 문맥으로 남긴다
+        tok = self.m.model.speech_tokenizer
+        decode = tok.decode
+
+        def short(items):
+            cut = max(0, self.ref_len - 8)
+            wavs, sr = decode([{'audio_codes': c['audio_codes'][cut:]} for c in items])
+            return [np.concatenate([np.zeros(cut * 1920, np.float32), w]) for w in wavs], sr
+        tok.decode = short
+
+    def record(self, who, texts, seed):
+        if who not in self.prompts:
+            self.prompts[who] = self.m.create_voice_clone_prompt(ref_audio=str(HERE / f'ref/{who}.wav'), ref_text=REF_TEXT)
+        p = self.prompts[who]
+        self.ref_len = int(p[0].ref_code.shape[0])
+        torch.manual_seed(seed)
+        longest = max(len(said(t)) for t in texts)
+        wavs, sr = self.m.generate_voice_clone(text=[said(t) for t in texts], language=['English'] * len(texts),
+                                               voice_clone_prompt=p, max_new_tokens=30 + longest * 2)
+        assert sr == SR
+        return wavs
+
+
+ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
+TENS = '- - twenty thirty forty fifty sixty seventy eighty ninety'.split()
+
+
+def num(n):
+    if n < 20: return ONES[n]
+    if n < 100: return TENS[n // 10] + (ONES[n % 10] if n % 10 else '')
+    if n < 1000: return ONES[n // 100] + 'hundred' + (num(n % 100) if n % 100 else '')
+    return num(n // 1000) + 'thousand' + (num(n % 1000) if n % 1000 else '')
+
+
+def letters(t):
+    """받아쓴 글과 비교할 때 쓰는 꼴: 소문자 글자만, 숫자는 낱말로"""
+    t = re.sub(r'(?<=\d),(?=\d)', '', t.lower())
+    t = re.sub(r'\d+', lambda m: num(int(m[0])) if int(m[0]) < 10 ** 6 else m[0], t)
+    return re.sub(r'[^a-z]', '', t)
+
+
+class Checker:
+    def __init__(self):
+        import espeakng_loader
+        from faster_whisper import WhisperModel
+        from phonemizer.backend import EspeakBackend
+        from phonemizer.backend.espeak.wrapper import EspeakWrapper
+        EspeakWrapper.set_library(espeakng_loader.get_library_path())
+        EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
+        self.w = WhisperModel('small.en', device='cpu', compute_type='int8', cpu_threads=4)
+        self.ph = EspeakBackend('en-us', with_stress=False)
+
+    def hear(self, wav):
+        x = np.pad(librosa.resample(wav, orig_sr=SR, target_sr=16000), 4000)
+        return ' '.join(s.text for s in self.w.transcribe(x, language='en', beam_size=1, without_timestamps=True, condition_on_previous_text=False)[0]).strip()
+
+    def sound(self, t):
+        """소리가 같은 말(bee와 B)을 같게 보려고 발음 기호로 바꾼다"""
+        return re.sub(r'[^\w]|\u02d0', '', self.ph.phonemize([t])[0])
+
+    def one(self, wav, text):
+        """0~1. 받아쓴 글이 문장과 얼마나 같은지"""
+        heard = self.hear(wav)
+        like = lambda a, b: difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+        return max(max(like(letters(heard), letters(t)) for t in (text, said(text))), like(self.sound(heard), self.sound(said(text)))), heard
+
+    def scores(self, items):
+        """[(문장, 소리)] → [(점수, 받아쓴 글)]. 25초쯤씩 이어 붙여 한꺼번에 받아쓰고, 어긋난 것만 하나씩 다시 듣는다"""
+        out, groups, sec = [None] * len(items), [[]], 0
+        for i, (t, w) in enumerate(items):
+            n = len(w) / SR
+            if n > 1.6 + len(t) * .13 or n < .15 + len(t) * .025:
+                out[i] = (0, f'({n:.1f}초)')
+                continue
+            if sec + n + .7 > 26:
+                groups.append([])
+                sec = 0
+            groups[-1].append(i)
+            sec += n + .7
+        for g in filter(None, groups):
+            heard = letters(self.hear(np.concatenate([np.pad(items[i][1], (0, int(SR * .7))) for i in g])))
+            want = [letters(items[i][0]) for i in g]
+            hit = np.zeros(sum(map(len, want)), bool)
+            for b in difflib.SequenceMatcher(None, ''.join(want), heard, autojunk=False).get_matching_blocks():
+                hit[b.a:b.a + b.size] = True
+            at = 0
+            for i, x in zip(g, want):
+                ok = hit[at:at + len(x)].mean() if x else 0
+                at += len(x)
+                out[i] = (1, '') if ok == 1 else self.one(items[i][1], items[i][0])
+        return out
+
+
+def save(a, path):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '40k', str(path)], input=a.tobytes(), check=True)
 
 
 def write_list():
@@ -77,27 +180,45 @@ def write_list():
 
 
 def main():
-    lines = json.loads(LINES.read_text())
-    k = Kokoro(str(MODEL / 'kokoro-v1.0.onnx'), str(MODEL / 'voices-v1.0.bin'))
-    only = sys.argv[1:] or list(VOICES)
-    tmp = tempfile.mktemp(suffix='.wav')
-    for who in only:
-        v = VOICES[who]
-        style = sum(k.get_voice_style(n) * w for n, w in v['mix'].items())
+    ap = argparse.ArgumentParser()
+    ap.add_argument('who', nargs='*', default=[])
+    ap.add_argument('--minutes', type=float, default=1e9, help='이만큼 지나면 멈춘다. 다시 돌리면 이어서 한다')
+    ap.add_argument('--only', help='이 파일(json 배열)에 있는 문장만')
+    a = ap.parse_args()
+    t0 = time.time()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    lines = json.loads((HERE / 'lines.json').read_text())
+    rec = chk = None
+    for who in a.who or VOICES:
         d = OUT / who
         d.mkdir(parents=True, exist_ok=True)
-        want = {fnv(t): t for t in lines[v['lines']]}
+        want = {fnv(t): t for t in lines['friend'] + lines['own'].get(who, [])}
         for old in d.glob('*.mp3'):
             if old.stem not in want:
                 old.unlink()
-        todo = [(h, t) for h, t in want.items() if not (d / f'{h}.mp3').exists()]
+        only = set(json.loads(pathlib.Path(a.only).read_text())) if a.only else None
+        todo = sorted((t for h, t in want.items() if not (d / f'{h}.mp3').exists() and (not only or t in only)), key=len)
         print(f'[{who}] {len(want)}개 중 {len(todo)}개 새로 녹음', flush=True)
-        t0 = time.time()
-        for i, (h, t) in enumerate(todo, 1):
-            render(k, style, v, t, d / f'{h}.mp3', tmp)
-            if i % 50 == 0 or i == len(todo):
+        log = CACHE / f'{who}.jsonl'
+        for i in range(0, len(todo), BATCH):
+            if time.time() - t0 > a.minutes * 60:
                 write_list()
-                print(f'[{who}] {i}/{len(todo)}  {time.time() - t0:.0f}초', flush=True)
+                raise SystemExit(3)   # 시간이 되어 멈춤. 다시 돌리면 이어서 한다
+            rec, chk = rec or Recorder(), chk or Checker()
+            left, best = todo[i:i + BATCH], {}
+            for k in range(TRIES):
+                wavs = [tidy(np.asarray(w, np.float32)) for w in rec.record(who, left, 1 + k)]
+                for t, w, (s, heard) in zip(left, wavs, chk.scores(list(zip(left, wavs)))):
+                    if t not in best or s > best[t][0]:
+                        best[t] = (s, heard, w)
+                left = [t for t in left if best[t][0] < .85]
+                if not left:
+                    break
+            with log.open('a') as f:
+                for t, (s, heard, w) in best.items():
+                    save(w, d / f'{fnv(t)}.mp3')
+                    f.write(json.dumps({'text': t, 'score': round(s, 2), 'heard': heard, 'sec': round(len(w) / SR, 2)}) + '\n')
+            print(f'[{who}] {min(i + BATCH, len(todo))}/{len(todo)}  {time.time() - t0:.0f}초  다시 들어 볼 것 {left}', flush=True)
     write_list()
     print('끝', flush=True)
 

@@ -1,0 +1,234 @@
+// 게임이 직접 듣는 귀. 브라우저 음성 인식이 두 번째부터 멈추는 아이폰에서 쓴다
+// 마이크 소리를 받아 말이 끝난 곳을 찾고, 기기 안의 모델(worker.js)로 글자로 바꾼다. 소리는 밖으로 나가지 않는다
+// EAR.Rec은 SpeechRecognition과 같은 모양(start·stop·abort·onresult·onerror·onend)이라 바꿔 끼울 수 있다
+// 친구가 말하는 동안 마이크를 켜 두면 아이폰이 소리를 통화용으로 줄이므로, 차례마다 열고 말이 끝나면 바로 닫는다
+window.EAR = (() => {
+  const RATE = 16000, LOG_KEY = 'talk-ear-log', LOG_MAX = 60;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ok = !!(navigator.mediaDevices?.getUserMedia && Ctx && window.Worker && window.WebAssembly);
+
+  // ── 모델 ──
+  let worker = null, loading = null, ready = false, pct = 0, nextId = 1;
+  const waiting = new Map(), watchers = new Set();
+  function load() {
+    if (loading) return loading;
+    pct = 0;
+    loading = new Promise((resolve, reject) => {
+      const fail = why => {
+        worker?.terminate();
+        worker = loading = null;
+        ready = false;
+        for (const done of waiting.values()) done({ texts: [], why, ms: 0 });
+        waiting.clear();
+        reject(new Error(why));
+      };
+      worker = new Worker('ear/worker.js');
+      worker.onerror = e => fail(e.message || 'worker');
+      worker.onmessage = ({ data }) => {
+        if (data.type === 'progress') { pct = data.pct; for (const w of watchers) w(pct); }
+        else if (data.type === 'ready') { ready = true; resolve(); }
+        else if (data.type === 'failed') fail(data.why);
+        else if (data.type === 'heard') { waiting.get(data.id)?.(data); waiting.delete(data.id); }
+      };
+      worker.postMessage({ type: 'load' });
+    });
+    return loading;
+  }
+  const hear = pcm => new Promise(resolve => {
+    if (!ready) return resolve({ texts: [], why: 'worker', ms: 0 });
+    const id = nextId++;
+    // 20초가 지나도 답이 없으면 일꾼이 멈춘 것이니 새로 시작하게 한다
+    const slow = setTimeout(() => {
+      waiting.delete(id);
+      worker?.terminate();
+      worker = loading = null;
+      ready = false;
+      resolve({ texts: [], why: 'slow', ms: 20000 });
+    }, 20000);
+    waiting.set(id, data => { clearTimeout(slow); resolve(data); });
+    worker.postMessage({ type: 'hear', id, pcm }, [pcm.buffer]);
+  });
+
+  // ── 기록 (부모님께 화면에 보여 준다. 이 기기에만 둔다) ──
+  const list = () => { try { return JSON.parse(localStorage.getItem(LOG_KEY)) || []; } catch (e) { return []; } };
+  function record(entry) {
+    try { localStorage.setItem(LOG_KEY, JSON.stringify([...list(), { at: Date.now(), ...entry }].slice(-LOG_MAX))); } catch (e) { /* 저장할 수 없으면 넘어간다 */ }
+  }
+  function clear() { try { localStorage.removeItem(LOG_KEY); } catch (e) { /* 무시 */ } }
+
+  // ── 소리 다듬기 ──
+  function join(blocks) {
+    const all = new Float32Array(blocks.reduce((n, b) => n + b.length, 0));
+    let at = 0;
+    for (const b of blocks) { all.set(b, at); at += b.length; }
+    return all;
+  }
+  // 높은 소리를 걸러 내며 16kHz로 줄인다 (창을 씌운 sinc)
+  function resample(x, from) {
+    if (from === RATE) return x;
+    const ratio = from / RATE, cut = Math.min(1, 1 / ratio), half = Math.ceil(12 / cut);
+    const out = new Float32Array(Math.floor(x.length / ratio));
+    for (let i = 0; i < out.length; i++) {
+      const c = i * ratio, a = Math.max(0, Math.ceil(c - half)), b = Math.min(x.length - 1, Math.floor(c + half));
+      let s = 0;
+      for (let j = a; j <= b; j++) {
+        const d = j - c, p = Math.PI * d * cut;
+        s += x[j] * (p ? Math.sin(p) / p : 1) * (.5 + .5 * Math.cos(Math.PI * d / half));
+      }
+      out[i] = s * cut;
+    }
+    return out;
+  }
+  // 작은 목소리는 키우고, 너무 짧으면 뒤에 조용한 틈을 붙인다
+  function prepare(blocks, from) {
+    const x = resample(join(blocks), from);
+    let peak = 0;
+    for (const v of x) peak = Math.max(peak, Math.abs(v));
+    const gain = peak ? Math.min(30, .7 / peak) : 1;
+    const out = new Float32Array(Math.max(RATE, x.length + RATE * .2));
+    for (let i = 0; i < x.length; i++) out[i] = x[i] * gain;
+    return out;
+  }
+
+  function audioSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* 없는 브라우저 */ } }
+
+  let tapFirst = false;
+  class Rec {
+    constructor() {
+      this.quietMs = 900;     // 말이 이만큼 멈추면 끝난 것으로 본다
+      this.state = 'idle';    // load(모델 준비) → open(마이크 켜기) → listen(듣기) → hear(알아듣기)
+      this.over = false;
+      this.reopened = false;
+    }
+    get speaking() { return this.state === 'listen' && !!this.loud; }
+    // 기다리는 시간을 재지 않아야 할 때
+    get holding() { return this.state !== 'listen' || this.speaking; }
+    set(state) { this.state = state; this.onstate?.(state, pct); }
+
+    start() {
+      if (tapFirst) this.ctx = new Ctx();   // 누른 순간에 만들어야 소리를 받을 수 있는 브라우저
+      this.run();
+    }
+    async run() {
+      try {
+        if (!ready) {
+          this.set('load');
+          const w = p => { if (!this.over) this.onstate?.('load', p); };
+          watchers.add(w);
+          try { await load(); } catch (e) { return this.fail('model', e.message); } finally { watchers.delete(w); }
+        }
+        if (!this.over) await this.open();
+      } catch (e) {
+        this.fail(e.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture', `${e.name} ${e.message}`);
+      }
+    }
+    async open() {
+      this.set('open');
+      const t0 = performance.now();
+      audioSession('play-and-record');
+      // 통화용 소리 처리(echoCancellation)를 켜면 아이폰이 다른 소리를 줄이므로 끈다
+      this.stuck = setTimeout(() => this.fail('audio-capture', 'open timeout'), 30000);
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      clearTimeout(this.stuck);
+      this.stream = stream;
+      if (this.over) return this.close();
+      const ctx = this.ctx = this.ctx || new Ctx();
+      if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 1500))]);
+      if (this.over) return this.close();
+      if (ctx.state !== 'running') { tapFirst = true; return this.fail('needs-tap', ctx.state); }
+      this.pre = []; this.blocks = []; this.loud = 0; this.quiet = 0; this.peak = 0; this.floor = .004; this.alive = false;
+      this.source = ctx.createMediaStreamSource(stream);
+      this.node = ctx.createScriptProcessor(2048, 1, 1);
+      this.node.onaudioprocess = e => this.take(new Float32Array(e.inputBuffer.getChannelData(0)));
+      this.source.connect(this.node);
+      this.node.connect(ctx.destination);
+      this.openMs = Math.round(performance.now() - t0);
+      // 마이크가 켜졌는데 소리가 전혀 안 들어오면 한 번 다시 열어 본다
+      this.watch = setTimeout(() => {
+        if (this.alive || this.state !== 'listen') return;
+        if (this.reopened) return this.fail('no-sound', '');
+        this.reopened = true;
+        this.close();
+        this.open().catch(e => this.fail('audio-capture', `${e.name} ${e.message}`));
+      }, 2500);
+      this.set('listen');
+    }
+    take(block) {
+      if (this.state !== 'listen') return;
+      let sum = 0;
+      for (const v of block) sum += v * v;
+      const rms = Math.sqrt(sum / block.length), ms = block.length / this.ctx.sampleRate * 1000;
+      if (rms > 0) this.alive = true;
+      this.onlevel?.(Math.min(1, rms * 12));
+      const talking = rms > Math.max(.006, this.floor * 3, this.peak * .08);
+      if (!this.loud) {
+        // 주변 소음 크기를 따라간다. 조용해지면 빨리, 시끄러워지면 천천히
+        this.floor = rms < this.floor ? this.floor * .7 + rms * .3 : Math.min(.05, this.floor * 1.02 + 1e-6);
+        this.pre.push(block);
+        while (this.pre.length * ms > 450) this.pre.shift();
+        if (!talking) return;
+        this.blocks = this.pre;
+        this.pre = [];
+        this.loud = ms;
+        this.quiet = 0;
+        this.peak = rms;
+        return;
+      }
+      this.blocks.push(block);
+      this.peak = Math.max(this.peak, rms);
+      if (talking) { this.loud += ms; this.quiet = 0; } else this.quiet += ms;
+      const long = this.blocks.length * ms > 12000;
+      if (this.loud < 120 && this.quiet > 400) { this.pre = this.blocks.slice(-8); this.blocks = []; this.loud = 0; this.peak = 0; }   // 딸깍 소리
+      else if (this.quiet > this.quietMs || long) this.finish();
+    }
+    async finish() {
+      const { peak, openMs } = this, rate = this.ctx.sampleRate;
+      const sec = this.blocks.reduce((n, b) => n + b.length, 0) / rate;
+      const blocks = this.blocks;
+      this.blocks = [];
+      this.loud = 0;
+      this.set('hear');
+      this.close();   // 토리가 대답하기 전에 마이크를 먼저 닫는다
+      const { texts, why, ms } = await hear(prepare(blocks, rate));
+      record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), text: texts[0] || '', why });
+      if (this.over) return;
+      if (why) return this.fail('model', why);
+      const said = texts.filter(t => /[a-z0-9]/i.test(t));
+      if (!said.length) {   // 말이 아니었으면 이어서 듣는다
+        this.onmiss?.();
+        return this.open().catch(e => this.fail('audio-capture', `${e.name} ${e.message}`));
+      }
+      this.onresult?.({ results: [Object.assign(said.map(transcript => ({ transcript })), { isFinal: true })] });
+      this.end();
+    }
+    stop() {
+      if (this.state === 'listen' && this.loud) this.finish();
+      else if (this.state !== 'hear') this.end();
+    }
+    abort() { this.end(); }
+    close() {
+      clearTimeout(this.watch);
+      clearTimeout(this.stuck);
+      if (this.node) { this.node.onaudioprocess = null; this.node.disconnect(); this.source.disconnect(); }
+      this.stream?.getTracks().forEach(t => t.stop());
+      this.ctx?.close().catch(() => {});
+      this.node = this.source = this.stream = this.ctx = null;
+      this.onlevel?.(0);
+      audioSession('playback');   // 목소리가 다시 크게 나오게
+    }
+    fail(error, detail) {
+      if (this.over) return;
+      record({ why: `${error} ${detail || ''}`.trim() });
+      this.onerror?.({ error });
+      this.end();
+    }
+    end() {
+      if (this.over) return;
+      this.over = true;
+      this.state = 'idle';
+      this.close();
+      setTimeout(() => this.onend?.(), 0);
+    }
+  }
+  return { ok, load, Rec, list, clear, isReady: () => ready };
+})();
