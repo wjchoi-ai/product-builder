@@ -172,12 +172,14 @@ function startDrill(r) {
 const NO_VIDEO = ['t31', 't32'];
 const hasVideo = id => !NO_VIDEO.includes(id);
 function playVideo(id) {
+  // 아이폰은 누른 순간에 소리 장치를 깨워야 나중에 소리가 납니다
+  let ac = null; try { ac = playVideo.ac || (playVideo.ac = new (window.AudioContext || window.webkitAudioContext)()); ac.resume(); } catch (e) {}
   const box = document.createElement('div'); document.body.appendChild(box);
   box.innerHTML = '<div style="position:fixed;inset:0;z-index:50;background:#0b1730;color:#cfe0f5;display:grid;place-items:center">3D 장면 불러오는 중…</div>';
   const back = scrollY;
   const i = LESSONS.findIndex(L => L.id === id);
   Promise.all([import('./video/scene3d.js'), import('./video/scripts.js'), import('./video/auto.js')])
-    .then(([m, d, a]) => m.play(box, Object.assign({}, d.VIDEO[id] || a.fromLesson(LESSONS[i], i + 1), { onclose: () => scrollTo(0, back) })))
+    .then(([m, d, a]) => m.play(box, Object.assign({}, d.VIDEO[id] || a.fromLesson(LESSONS[i], i + 1), { audioCtx: ac, onclose: () => scrollTo(0, back) })))
     .catch(err => { box.innerHTML = `<div style="position:fixed;inset:0;z-index:50;background:#0b1730;color:#fff;display:grid;place-items:center;padding:24px;text-align:center">3D 영상을 열지 못했습니다.<br>${esc(String(err.message || err))}<br><br><button onclick="this.closest('div').parentNode.remove()">닫기</button></div>`; });
 }
 function toStep() {

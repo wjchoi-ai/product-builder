@@ -99,6 +99,7 @@ const css = `
 .v3 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .v3-top{position:absolute;left:0;right:0;top:0;padding:max(10px,env(safe-area-inset-top)) 12px 0;display:flex;gap:10px;align-items:center;z-index:3}
 .v3-bars{flex:1;display:flex;gap:4px}.v3-bars i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}.v3-bars i b{display:block;height:100%;width:0;background:#fff}
+.v3-snd{height:40px;border-radius:20px;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:15px;padding:0 12px;display:flex;gap:6px;align-items:center;cursor:pointer;font-weight:700}.v3-snd small{font-size:10px;opacity:.75;font-weight:600}
 .v3-x{width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center;cursor:pointer}
 .v3-cap{position:absolute;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 52px);padding:0 16px;z-index:2;text-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
 .v3-kick{font-weight:800;font-size:clamp(18px,5.2vw,26px);opacity:0;transform:translateY(8px);transition:.35s}
@@ -127,11 +128,32 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   if (!document.getElementById('v3-css')) { const st = document.createElement('style'); st.id = 'v3-css'; st.textContent = css; document.head.appendChild(st); }
   root.className = 'v3';
   root.innerHTML = `<canvas></canvas><div class="v3-tap l"></div><div class="v3-tap r"></div>
-    <div class="v3-top"><div class="v3-bars">${script.scenes.map(() => '<i><b></b></i>').join('')}</div><button class="v3-x" aria-label="닫기">×</button></div>
+    <div class="v3-top"><div class="v3-bars">${script.scenes.map(() => '<i><b></b></i>').join('')}</div>${script.voice ? '<button class="v3-snd" aria-label="설명 소리 켜기/끄기"></button>' : ''}<button class="v3-x" aria-label="닫기">×</button></div>
     <div class="v3-cap"><div class="v3-kick"></div><div class="v3-big"></div><div class="v3-sub"><span></span></div><div class="v3-call"></div></div><div class="v3-labs"></div>
     <div class="v3-ctl"><button class="pv" aria-label="이전 장면">◀</button><button class="pp" aria-label="재생/멈춤">❚❚</button><button class="nx" aria-label="다음 장면">▶</button></div>
     <div class="v3-load">3D 장면 불러오는 중…</div>`;
   const q = s => root.querySelector(s), canvas = q('canvas');
+  /* 설명 음성: 장면마다 자막 한 줄 = mp3 한 개(voice/<레슨>/index.json). 말이 끝나기 전에 다음 자막 시점에 닿으면
+     동작을 천천히 흘려서 말과 맞춥니다. 소리를 끄면 원래 속도로 갑니다. */
+  const VO = { on: false, idx: null, buf: {}, wait: 0, src: null, li: -1, st: 0, dur: 0, ac: null };
+  if (script.voice && !script.capture) {
+    VO.on = localStorage.getItem('tennis-voice') !== 'off';
+    VO.ac = script.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const vbase = new URL(`voice/${script.voice}/`, base).href;
+    fetch(vbase + 'index.json').then(r => r.json()).then(ix => { VO.idx = ix;
+      ix.scenes.forEach((row, i) => row.forEach(([f], j) => fetch(vbase + f).then(r => r.arrayBuffer()).then(b => VO.ac.decodeAudioData(b)).then(a => { VO.buf[i + '_' + j] = a; }).catch(() => {}))); }).catch(() => {});
+  }
+  const voStop = () => { if (VO.src) { try { VO.src.stop(); } catch (e) {} VO.src = null; } VO.li = -1; };
+  const voRemain = () => VO.src ? Math.max(0, VO.st + VO.dur - VO.ac.currentTime) : 0;
+  const voPlay = (i, j) => {
+    voStop(); VO.li = j; const b = VO.buf[i + '_' + j]; if (!VO.on || !b) return;
+    if (VO.ac.state === 'suspended') VO.ac.resume();
+    const s = VO.ac.createBufferSource(); s.buffer = b; s.connect(VO.ac.destination); s.start(); VO.src = s; VO.st = VO.ac.currentTime; VO.dur = b.duration;
+    s.onended = () => { if (VO.src === s) VO.src = null; };
+  };
+  const sndBtn = q('.v3-snd');
+  const sndDraw = () => { if (sndBtn) sndBtn.innerHTML = (VO.on ? '🔊' : '🔇') + '<small>AI 음성</small>'; };
+  if (sndBtn) { sndDraw(); sndBtn.onclick = () => { VO.on = !VO.on; localStorage.setItem('tennis-voice', VO.on ? 'on' : 'off'); if (VO.on) VO.ac.resume(); else voStop(); sndDraw(); }; }
 
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: !!script.capture });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
@@ -327,22 +349,34 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   }
   addEventListener('resize', resize); resize();
 
-  function go(n) { si = clamp(n, 0, script.scenes.length - 1); t = 0; build(); playing = true; q('.pp').textContent = '❚❚'; }
+  function go(n) { si = clamp(n, 0, script.scenes.length - 1); t = 0; voStop(); build(); playing = true; q('.pp').textContent = '❚❚'; if (VO.ac && VO.on) VO.ac.resume(); }
   function loop(now) {
     if (closed) return;
     const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
     if (playing) {
       const sl = (S().slow || []).find(([a, b]) => t >= a && t < b);
-      t += dt * (sl ? sl[2] : 1);
+      let k = sl ? sl[2] : 1;
+      if (VO.on && script.voice && !VO.idx && VO.wait < 2) { VO.wait += dt; k = 0; }
+      else if (VO.on && VO.idx) {
+        // 지금 말할 자막 줄이 바뀌면 그 줄의 음성을 틉니다
+        const subs = S().subs || [], j = subs.filter(([s0]) => t >= s0).length - 1;
+        // 음성 파일이 아직 안 왔으면 잠깐(최대 2초) 기다립니다
+        if (j >= 0 && j !== VO.li) { if (VO.buf[si + '_' + j] || VO.wait > 2) { VO.wait = 0; voPlay(si, j); } else { VO.wait += dt; k = 0; } }
+        // 다음 자막(또는 장면 끝)까지 남은 동작 시간보다 말이 길면 동작을 늦춥니다(최소 0.2배)
+        const rem = voRemain(), next = j + 1 < subs.length ? subs[j + 1][0] : S().dur;
+        if (rem > 0) k = Math.min(k, clamp((next - t) / (rem + .15), .2, 1));
+        if (t + dt * k > next && rem > 0) k = 0;
+      }
+      t += dt * k;
       if (t > S().dur) { if (si < script.scenes.length - 1) go(si + 1); else { t = S().dur; playing = false; q('.pp').textContent = '↺'; } }
     }
     update(playing ? dt : 0);
     raf = requestAnimationFrame(loop);
   }
-  q('.pp').onclick = () => { if (!playing && si === script.scenes.length - 1 && t >= S().dur) go(0); else { playing = !playing; q('.pp').textContent = playing ? '❚❚' : '▶'; } };
+  q('.pp').onclick = () => { if (!playing && si === script.scenes.length - 1 && t >= S().dur) go(0); else { playing = !playing; q('.pp').textContent = playing ? '❚❚' : '▶'; if (VO.ac) playing ? VO.ac.resume() : VO.ac.suspend(); } };
   q('.nx').onclick = q('.v3-tap.r').onclick = () => go(si + 1);
   q('.pv').onclick = q('.v3-tap.l').onclick = () => go(t > 1.2 ? si : si - 1);
-  const close = () => { closed = true; cancelAnimationFrame(raf); removeEventListener('resize', resize); renderer.dispose(); root.remove(); script.onclose && script.onclose(); };
+  const close = () => { voStop(); if (VO.ac && !script.audioCtx) VO.ac.close(); closed = true; cancelAnimationFrame(raf); removeEventListener('resize', resize); renderer.dispose(); root.remove(); script.onclose && script.onclose(); };
   q('.v3-x').onclick = close;
 
   build();

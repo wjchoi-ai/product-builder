@@ -8,6 +8,7 @@
 export const VIDEO = {
   t2: {
     title: '서브 방향과 전위의 한 발',
+    voice: 't2',
     still: ['S'],
     cast: { S: ['us', 8.2, 24.3, '서버'], N: ['us', 2.75, 15.2, '전위'], R: ['op', 1.9, -.5, '리시버'], RP: ['op', 7.6, 6, '파트너'] },
     scenes: [
