@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">
+<div id="v"></div>
+<script type="module">
+import { play } from './scene3d.js'; import { VIDEO } from './scripts.js';
+const cap = location.hash.includes('cap');
+await play(document.getElementById('v'), Object.assign({}, VIDEO.t2, { capture: cap }, location.hash.includes('dbg') ? { debugCam: JSON.parse(decodeURIComponent(location.hash.split('dbg=')[1])) } : {}));
+window.__ready = true;
+</script></body></html>
