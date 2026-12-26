@@ -22,10 +22,10 @@ def find(name, ext):
     raise FileNotFoundError(name + ext)
 
 CONFIGS = {
-  'male': dict(targets=[('universal-male-young-averagemuscle-averageweight', .6), ('universal-male-young-maxmuscle-averageweight', .4), ('asian-male-young', .7), ('caucasian-male-young', .3)],
-               skin='young_asian_male', parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('short02', 'hair'), ('eyebrow001', 'brow'), ('low-poly', 'eye')]),
+  'male': dict(targets=[('universal-male-young-averagemuscle-averageweight', .85), ('universal-male-young-maxmuscle-averageweight', .15), ('asian-male-young', .7), ('caucasian-male-young', .3)],
+               skin='young_asian_male', drape=True, flatchest=True, parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('short02', 'hair'), ('eyebrow001', 'brow'), ('low-poly', 'eye')]),
   'female': dict(targets=[('universal-female-young-averagemuscle-averageweight', .6), ('universal-female-young-maxmuscle-averageweight', .4), ('asian-female-young', .7), ('caucasian-female-young', .3)],
-               skin='young_asian_female', parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('ponytail01', 'hair'), ('eyebrow010', 'brow'), ('low-poly', 'eye')]),
+               skin='young_asian_female', drape=True, parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('ponytail01', 'hair'), ('eyebrow010', 'brow'), ('low-poly', 'eye')]),
 }
 
 # ---------- MakeHuman 읽기 ----------
@@ -122,6 +122,85 @@ def subdivide(P, F, UV, W):
             F2.append(([fv[i], eidx[i], cidx, eidx[i - 1]], [cnr[i], euv[i], cuv, euv[i - 1]]))
     return P2, F2, np.array(UV2), W2
 
+def drape(P, F, top, body=None):
+    """셔츠 앞·옆판을 몸 굴곡에서 떼어 천처럼 떨어지게 함.
+       (1) 가슴에서 아래로: 몸통 둘레 방향마다 가슴 높이의 반지름을 재서, 그 아래는 그보다 거의 줄지 않게(조금만 좁아지게) 밖으로 폄
+           → 가슴이 튀어나오고 배가 들어가 보이던 몸에 달라붙은 모양 대신 가슴에서 배로 곧게 떨어짐
+       (2) 오목한 곳(가슴 사이 골·가슴 아래 주름)은 이웃보다 낮으면 올려서 메움. 앞으로만 부풀고 안으로는 들어가지 않음"""
+    nb = [set() for _ in range(len(P))]
+    for fv, _ in F:
+        for i in range(len(fv)): a, b = fv[i], fv[(i + 1) % len(fv)]; nb[a].add(b); nb[b].add(a)
+    nb = [np.array(sorted(x)) for x in nb]
+    bnd = np.array(sorted(boundary_verts(F)))
+    zc = np.median(P[:, 2])
+    # (0) 가슴 앞판의 둥근 근육 모양을 펴서 판판하게: 앞쪽(z) 값을 이웃 평균으로 여러 번 고르게(옆선·목·소매 쪽은 약하게)
+    wc = np.clip((1.45 - np.abs(P[:, 0])) / .45, 0, 1) * np.clip((top + .1 - P[:, 1]) / .5, 0, 1) * np.clip((P[:, 1] - (top - 2.2)) / .5, 0, 1) * np.clip((P[:, 2] - zc) / .5, 0, 1)
+    wc[bnd] = 0; z = P[:, 2].copy(); z0 = z.copy()
+    # 몸을 뚫고 들어가지 않게: 처음 셔츠와 몸 사이 틈에서 4mm는 남김
+    if body is not None:
+        from scipy.spatial import cKDTree
+        d0, _ = cKDTree(body).query(P); floor = z0 - np.clip(d0 - .04, 0, None)
+    else: floor = z0
+    for _ in range(120):
+        avg = np.array([z[n].mean() if len(n) else z[i] for i, n in enumerate(nb)])
+        z = np.maximum(z + .6 * wc * (avg - z), floor)
+    P = P.copy(); P[:, 2] = z
+    th = np.arctan2(P[:, 0], P[:, 2] - zc); r = np.hypot(P[:, 0], P[:, 2] - zc)
+    yc = top - .8                                   # 가슴 높이(가장 앞으로 나온 곳 근처)
+    band = (np.abs(P[:, 1] - yc) < .45) & (np.abs(P[:, 0]) < 1.75)
+    bins = np.linspace(-np.pi, np.pi, 73); bi = np.clip(np.digitize(th, bins) - 1, 0, 71)
+    rmax = np.zeros(72)
+    for b in range(72):
+        m = band & (bi == b)
+        if m.any(): rmax[b] = r[m].max()
+    # 빈 칸·튀는 값 정리: 둥글게 이웃 평균
+    for _ in range(3): rmax = np.maximum(rmax, (np.roll(rmax, 1) + np.roll(rmax, -1)) / 2 * (rmax > 0))
+    rmax = (np.roll(rmax, 1) + 2 * rmax + np.roll(rmax, -1)) / 4
+    below = np.clip((yc - P[:, 1]) / .3, 0, 1)                       # 가슴 높이에서 아래로 서서히
+    side = np.clip((np.radians(115) - np.abs(th)) / np.radians(25), 0, 1)   # 앞·옆만(등은 그대로)
+    torso = np.clip((1.95 - np.abs(P[:, 0])) / .25, 0, 1) * (P[:, 1] < top)  # 소매 제외
+    w = below * side * torso
+    want = rmax[bi] - .05 * np.clip(yc - P[:, 1], 0, None)         # 아래로 갈수록 아주 조금 좁아짐(1dm에 0.5cm)
+    grow = np.clip(want - r, 0, None) * w
+    P = P.copy(); u = np.stack([np.sin(th), np.zeros_like(th), np.cos(th)], 1)
+    P += u * grow[:, None]
+    # 펴진 곳 매끄럽게(바뀐 곳 주변만)
+    act = np.zeros(len(P)); act[grow > 1e-4] = 1
+    for _ in range(4): act = np.maximum(act, np.array([act[n].max() if len(n) else 0 for n in nb]))
+    act[bnd] = 0
+    for _ in range(8):
+        avg = np.array([P[n].mean(0) if len(n) else P[i] for i, n in enumerate(nb)])
+        P += (avg - P) * (.5 * act)[:, None]
+    # 오목한 곳 메우기(앞쪽 z만)
+    wx = np.clip((1.75 - np.abs(P[:, 0])) / .5, 0, 1); wy = np.clip((top - P[:, 1]) / .6, 0, 1); wz = np.clip((P[:, 2] - zc) / .4, 0, 1)
+    wf = wx * wy * wz; wf[bnd] = 0; z = P[:, 2].copy()
+    for _ in range(60):
+        avg = np.array([z[n].mean() if len(n) else z[i] for i, n in enumerate(nb)])
+        z = np.where(avg > z, z + wf * (avg - z), z)
+    P[:, 2] = z
+    return P
+
+def smooth_chest_weights(P, F, W, bones, top):
+    """셔츠 앞판 뼈 가중치 정리(팔을 내릴 때 가슴에 둥근 불룩함·주름이 생기지 않게)
+       (1) 몸통 앞쪽에 섞인 위팔 가중치는 쇄골로 옮김(팔을 내려도 가슴 천이 끌려 내려가지 않음)
+       (2) 가슴 근육 뼈가 만든 얼룩진 가중치를 이웃끼리 고르게 퍼뜨림"""
+    W = W.copy(); zc = np.median(P[:, 2])
+    front = np.clip((1.6 - np.abs(P[:, 0])) / .7, 0, 1) * np.clip((P[:, 2] - zc + .3) / .4, 0, 1) * (P[:, 1] < top + .5)
+    for side in ('L', 'R'):
+        cl = bones.index('clavicle.' + side); sx = 1 if side == 'L' else -1
+        arm = [i for i, b in enumerate(bones) if (b.startswith('upperarm') or b.startswith('shoulder01')) and b.endswith('.' + side)]
+        m = front * (P[:, 0] * sx > -.2)
+        for a in arm: mv = W[:, a] * m; W[:, a] -= mv; W[:, cl] += mv
+    nb = [set() for _ in range(len(P))]
+    for fv, _ in F:
+        for i in range(len(fv)): a, b = fv[i], fv[(i + 1) % len(fv)]; nb[a].add(b); nb[b].add(a)
+    nb = [np.array(sorted(x)) if x else np.array([i]) for i, x in enumerate(nb)]
+    wt = front * np.clip((top + .2 - P[:, 1]) / .4, 0, 1)
+    for _ in range(40):
+        avg = np.array([W[n].mean(0) for n in nb])
+        W += (.5 * wt)[:, None] * (avg - W)
+    return W
+
 def vnormals(P, F):
     n = np.zeros_like(P)
     for fv, _ in F:
@@ -142,6 +221,19 @@ def build(cfg):
     for t, w in cfg['targets']: V += w * read_target(t, len(V))
     skel = json.load(open(os.path.join(MH, 'rigs', 'default.mhskel')))
     J = {k: V[v].mean(0) for k, v in skel['joints'].items()}
+    if cfg.get('flatchest'):
+        # 남자: 가슴 근육 굴곡을 펴서 보통 체형으로(셔츠가 이 몸을 따라 만들어지므로 셔츠도 함께 판판해짐). 셔츠에 가려지는 곳만
+        top = J[skel['bones']['clavicle.L']['head']][1] - .4
+        bf = [fv for (fv, _), g in zip(F0, G0) if g == 'body']
+        nb = [set() for _ in range(len(V))]
+        for fv in bf:
+            for i in range(len(fv)): a, b = fv[i], fv[(i + 1) % len(fv)]; nb[a].add(b); nb[b].add(a)
+        idx = np.array([i for i in range(13380) if nb[i]]); nbl = {i: np.array(sorted(nb[i])) for i in idx}
+        B = V[idx]; zc = np.median(B[:, 2])
+        wc = np.clip((1.45 - np.abs(B[:, 0])) / .45, 0, 1) * np.clip((top - .2 - B[:, 1]) / .5, 0, 1) * np.clip((B[:, 1] - (top - 2.2)) / .5, 0, 1) * np.clip((B[:, 2] - zc) / .5, 0, 1)
+        for _ in range(150):
+            avg = np.array([V[nbl[i], 2].mean() for i in idx])
+            V[idx, 2] += .6 * wc * (avg - V[idx, 2])
     head = {b: J[d['head']] for b, d in skel['bones'].items()}; tail = {b: J[d['tail']] for b, d in skel['bones'].items()}
     W = json.load(open(os.path.join(MH, 'rigs', 'default_weights.mhw')))['weights']
     bones = list(skel['bones']); bi = {b: i for i, b in enumerate(bones)}
@@ -193,6 +285,9 @@ def build(cfg):
                     _, kk = mt.query(P[vs], k=3)
                     P[vs] += nn * .04; Wc[vs] = Wc[mi[kk]].mean(1)
             P, Fc, VTc, Wc = subdivide(P, Fc, VTc, Wc)
+            if kind == 'shirt' and cfg.get('drape'):
+                top = J[skel['bones']['clavicle.L']['head']][1] - .4
+                P = drape(P, Fc, top, V[:13380]); Wc = smooth_chest_weights(P, Fc, Wc, bones, top)
         parts.append(dict(kind=kind, P=P, UV=VTc, F=Fc, W=Wc, tex=tex))
     # 겹치는 곳 정리(셔츠를 바지 위로 내어 입음):
     #  (1) 셔츠 밑단에 덮인 바지 허리는 셔츠 안쪽 1.5cm로 당기고, 그 부분의 뼈 가중치를 셔츠와 똑같이 맞춤
@@ -228,7 +323,18 @@ def build(cfg):
         for C in allc:
             CP = C['P']; CN, _ = outward(CP, C['F']); cb = np.array(sorted(boundary_verts(C['F'])))
             t = cKDTree(CP); d, k = t.query(V[:13380]); db, _ = cKDTree(CP[cb]).query(V[:13380])
-            inside |= (np.sum((V[:13380] - CP[k]) * CN[k], 1) < 0) & (d < .4) & (db > (.5 if C['kind'] == 'shirt' else .7))
+            if C['kind'] == 'shirt' and cfg.get('drape'):
+                # 셔츠를 판판하게 편 곳에서 몸(유두 끝 등)이 셔츠 밖으로 나오면 셔츠 3mm 안쪽으로 넣음(보이지 않는 곳)
+                zc_ = np.median(CP[:, 2]); sd = np.sum((V[:13380] - CP[k]) * CN[k], 1)
+                fix = np.where((sd > -.03) & (d < .3) & (db > .25) & (V[:13380, 2] > zc_) & (np.abs(V[:13380, 0]) < 1.6))[0]
+                V[fix] -= CN[k[fix]] * (sd[fix] + .03)[:, None]
+                d, k = t.query(V[:13380])
+            ins = (np.sum((V[:13380] - CP[k]) * CN[k], 1) < 0) & (d < .4)
+            inside |= ins & (db > (.5 if C['kind'] == 'shirt' else .7))
+            if C['kind'] == 'shirt' and cfg.get('drape'):
+                # 셔츠 가중치를 고쳤으니 그 밑의 몸도 셔츠와 같이 움직이게(가슴 앞쪽, 가장자리에서 떨어진 곳) → 자세를 잡아도 몸이 셔츠를 뚫지 않음
+                zc_ = np.median(CP[:, 2]); sel = np.where(ins & (V[:13380, 2] > zc_ - .2) & (db > .25) & (np.abs(V[:13380, 0]) < 1.6))[0]
+                _, kk = t.query(V[sel], k=4); Wm[sel] = C['W'][kk].mean(1)
         hidden = set(np.where(inside)[0])
     # 몸: body 그룹만, 옷 밑 꼭짓점 지움
     keep_f = [(fv, ft) for (fv, ft), g in zip(F0, G0) if g == 'body' and not any(v in deleted for v in fv) and not all(v in hidden for v in fv)]
