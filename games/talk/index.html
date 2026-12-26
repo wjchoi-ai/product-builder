@@ -1588,11 +1588,11 @@
     autoBox.addEventListener('change', () => { autoOn = autoBox.checked; save(AUTO_KEY, autoOn ? '1' : '0'); });
 
     // ───────────────────────── 목소리 ─────────────────────────
-    // 1) 미리 녹음한 목소리: voice/<목소리>/<해시>.mp3 (tools/talk-voices로 Kokoro TTS를 써서 만든다)
-    //    버디는 남자아이, 너티는 여자아이 목소리. 문장 하나가 파일 하나이고, 해시는 문장 글자로 만든다
+    // 1) 미리 녹음한 목소리: voice/<목소리>/<해시>.mp3 (tools/talk-voices로 Qwen3-TTS를 써서 만든다)
+    //    친구마다 목소리가 다르다. 문장 하나가 파일 하나이고, 해시는 문장 글자로 만든다
     // 2) 녹음이 없는 문장(아이 이름, AI 대답 등)은 브라우저 음성으로 읽는다. 짧은 말(3단어 이하)은 건너뛴다
     const VOICE_DIR = 'voice/';
-    let clips = null;   // { dog: Set(해시), squirrel: Set, kid: Set }
+    let clips = null;   // { tori: Set(해시), tohee: Set }
     fetch(VOICE_DIR + 'list.json')
       .then(r => r.ok ? r.json() : null)
       .then(j => { if (j) clips = Object.fromEntries(Object.entries(j).map(([k, v]) => [k, new Set(v)])); })
@@ -1651,7 +1651,7 @@
     const keep = [];   // 크롬에서 참조가 없으면 끝 신호가 오지 않는 문제를 막는다
     // 말이 끝나면 풀리는 Promise. 문장마다 녹음 파일이 있으면 그것을, 없으면 브라우저 음성을 쓴다
     // 끝 신호가 오지 않아도 글자 수에 맞춘 시간이 지나면 넘어간다
-    // who: 녹음 폴더(dog, squirrel, kid), fallback: 녹음이 없을 때 브라우저 음성으로 읽을지
+    // who: 녹음 폴더(tori, tohee, 아이가 누른 예시 답은 kid: 아직 녹음이 없어 소리 내지 않음), fallback: 녹음이 없을 때 브라우저 음성으로 읽을지
     function speak(text, { who = null, voice = null, pitch = 1, rate = 1, talker = null, fallback = true } = {}) {
       const id = ++speakId;
       return new Promise(resolve => {
