@@ -273,7 +273,7 @@ def build(cfg):
         p = find(name, '.mhclo'); C = read_mhclo(p); d = os.path.dirname(p)
         # 'knee': 긴 바지를 무릎 위에서 잘라 반바지로(무릎 위 몸만 지움)
         cut = knee + .45 if opt and opt[0] == 'knee' else None
-        if kind in ('shirt', 'shorts', 'shoe'): deleted |= set(v for v in C['delete'] if cut is None or V[v][1] > cut + .25)
+        if kind in ('shirt', 'shorts'): deleted |= set(v for v in C['delete'] if cut is None or V[v][1] > cut + .25)
         Vc, VTc, Fc, _ = read_obj(os.path.join(d, C['obj_file']))
         ref = np.array([r for r, _, _ in C['verts']]); wts = np.array([w for _, w, _ in C['verts']]); off = np.array([o for _, _, o in C['verts']])
         sc = np.ones(3)
@@ -281,6 +281,9 @@ def build(cfg):
             if ax in C['scale']: a, b, s = C['scale'][ax]; sc[i] = abs(V[a][i] - V[b][i]) / s
         P = (V[ref] * wts[..., None]).sum(1) + off * sc
         Wc = (Wm[ref] * wts[..., None]).sum(1)
+        if kind == 'shoe':
+            # 신발 목(양말 부분) 위쪽 4cm 안의 다리는 남김: 다 지우면 신발 목과 다리 사이로 바닥이 비쳐 파란 띠처럼 보였음
+            deleted |= set(v for v in C['delete'] if V[v][1] < P[:, 1].max() - .4)
         if cut is not None:
             Fc = [(fv, ft) for fv, ft in Fc if min(P[v][1] for v in fv) > cut]
         mat = read_mhmat(os.path.join(d, C['material'])) if 'material' in C else {}

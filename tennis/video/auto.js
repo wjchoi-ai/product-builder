@@ -22,7 +22,11 @@ function sideKind(pl, from, lob) {
   if (nearNet(pl)) { if (lob) return 'smash'; return lat > .35 ? 'volley' : lat < -.35 ? 'bh' : 'block'; }
   return lat < -.35 ? 'bhg' : 'fhg';
 }
-const sentences = c => String(c).replace(/\n/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+// 영상 자막에서는 출처 괄호(LTA, ITF, 일반적인 코칭 등)를 뺍니다. 말로 읽기 어렵고 화면을 가립니다(레슨 본문에는 그대로 있음)
+const CITE = /\s*\((?=[^()]*(?:LTA|ITF|USTA|Tennis Australia|TENNIS\.com|일반적인 코칭|레슨 \d+|테니스 규칙))[^()]*\)/g;
+const sentences = c => String(c).replace(/\n/g, ' ').replace(CITE, '').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+// 역할 이름만 적힌 구역 이름표는 '○○가 맡는 곳'으로(혼자 떠 있으면 선수 이름표처럼 보였음)
+const ROLE = /^(서버|전위|후위|리시버|파트너|나)$/;
 
 export function fromLesson(L, no) {
   const cast = {}, order = [];
@@ -33,14 +37,16 @@ export function fromLesson(L, no) {
 
 /* 카메라 맞춤: 우리 코트 뒤 위에서, 주어진 점(발·머리)이 제목 아래와 버튼 위 사이에 다 들어오는
    가장 가까운 거리를 찾습니다. 화면은 세로 휴대폰(가로/세로 약 0.47, 세로 시야 50도)으로 가정합니다. */
-function fitCam(pts, cx, overview) {
+export function fitCam(pts, cx, overview) {
   const VT = Math.tan(25 * Math.PI / 180), HT = VT * .47, TOP = .42, BOT = -.8, SIDE = .76;  // SIDE: 선수 몸·라켓 폭과, 장면 끝에 카메라가 조금 다가가고 옆으로 흘러도 선수가 화면 밖으로 잘리지 않게 여유
-  // 멀리 있는 상대 선수는 발만 제목 아래(조금 겹쳐도 됨)에 들어오면 됩니다
-  const P3 = []; for (const [x, y, far] of pts) { if (far) P3.push([x, y, 0, .62]); else P3.push([x, y, 0, TOP], [x, y, 1.85, TOP]); }
+  // 멀리 있는 상대 선수는 머리까지 자막 상자 아래(FAR)에 들어와야 함(가리지 않게)
+  const FAR = .3;
+  const P3 = []; for (const [x, y, far] of pts) { if (far) P3.push([x, y, 0, FAR], [x, y, 1.8, FAR]); else P3.push([x, y, 0, TOP], [x, y, 1.85, TOP]); }
   const ys = pts.map(p => p[1]), ymid = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const e = (overview ? 40 : 33) * Math.PI / 180;
   let best = null;
-  for (let D = 8; D <= 34 && !best; D += .5) for (let sh = -4; sh <= 4 && !best; sh += .5) {
+  // 기본 각도에서 안 맞으면(멀리 있는 상대가 자막에 가리는 등) 조금씩 더 위에서 내려다봄
+  for (let ed = (overview ? 40 : 33); ed <= 62 && !best; ed += 4) { const e = ed * Math.PI / 180;
+  for (let D = 8; D <= 44 && !best; D += .5) for (let sh = -4; sh <= 4 && !best; sh += .5) {
     const L = [cx, ymid + sh, 0], c = [cx, L[1] + D * Math.cos(e), D * Math.sin(e)];
     // 앞(f), 오른쪽(r), 위(u). 코트 좌표: x 오른쪽, y 우리 쪽(카메라 쪽), z 위
     const f = [L[0] - c[0], L[1] - c[1], L[2] - c[2]], fl = Math.hypot(...f); f.forEach((v, i) => f[i] = v / fl);
@@ -53,18 +59,18 @@ function fitCam(pts, cx, overview) {
       const sx = (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / zz / HT, sy = (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / zz / VT;
       return Math.abs(sx) < SIDE && sy < top && sy > BOT; });
     if (ok) best = { c, L };
-  }
-  if (!best) { const D = 30, L = [cx, ymid, 0]; best = { c: [cx, ymid + D * Math.cos(e), D * Math.sin(e)], L }; }
+  } }
+  if (!best) { console.warn('fitCam: no fit'); const e = 40 * Math.PI / 180, D = 30, L = [cx, ymid, 0]; best = { c: [cx, ymid + D * Math.cos(e), D * Math.sin(e)], L }; }
   return best;
 }
 
 function frameScene(L, f, k, no, cast) {
   const s = f.s, P = {};
   // 같은 id라도 대형에 따라 팀이 다를 수 있어서(SERVE의 R은 상대, RETURN의 R은 우리) 팀:id로 구분
-  for (const q of s.p || []) { const key = q[1] + ':' + q[0]; P[key] = { id: key, team: q[1], x: q[2], y: q[3], me: q[5] === 'me', server: /서버/.test(q[4] || '') }; }
+  for (const q of s.p || []) { const key = q[1] + ':' + q[0]; P[key] = { id: key, team: q[1], x: q[2], y: q[3], me: q[5] === 'me', role: q[4], server: /서버/.test(q[4] || '') }; }
   const sc = { set: {}, moves: [], swings: [], balls: [], zones: [], arrows: [], rings: [], labels: [], hide: Object.keys(cast).filter(id => !P[id]) };
   // 1) 이동: 화살표 끝 근처의 선수는 시작점에서 출발
-  let moveEnd = 0; const arrive = {};
+  let moveEnd = 0; const arrive = {}, labeled = new Set();
   for (const a of (s.a || []).filter(a => a[4] === 'mu' || a[4] === 'mo')) {
     const end = [a[2], a[3]];
     let who = null, best = .9;
@@ -80,6 +86,9 @@ function frameScene(L, f, k, no, cast) {
     sc.moves.push([who.id, .7, dur, who.x, who.y, dist > 1.6 ? 'run' : undefined]);
     moveEnd = Math.max(moveEnd, .7 + dur); arrive[who.id] = .7 + dur;
     if (who.team === 'us') sc.arrows.push({ from: [a[0], a[1]], to: [a[2], a[3]], color: 'us', t0: .3, t1: 99 });
+    // 움직이는 선수 머리 위에 역할 이름(화살표가 누구 움직임인지 보이게)
+    const role = who.role;
+    if (role && !who.me && !labeled.has(who.id)) { labeled.add(who.id); sc.labels.push({ at: who.id, text: String(role).replace(/\n/g, ' '), kind: (who.team === 'op' ? 'op' : 'us') + ' small', t0: .3 }); }
   }
   for (const pl of Object.values(P)) if (!sc.set[pl.id]) sc.set[pl.id] = [pl.x, pl.y];
   // 2) 공: 이어지는 화살표끼리 묶기
@@ -142,7 +151,15 @@ function frameScene(L, f, k, no, cast) {
   for (const g of s.g || []) {
     const [pts, kind, lab] = g, [col, op] = gc[kind] || ['mint', .3];
     sc.zones.push({ poly: pts, color: col, op, t0: Math.max(.5, moveEnd - .3) });
-    if (lab) { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length; sc.labels.push({ at: [cx, cy, .05], text: lab, kind: kind === 'op' ? 'op small' : 'us small', t0: Math.max(.7, moveEnd) }); }
+    if (lab) {
+      // 구역 안에서 선수와 가장 먼 곳에 이름표(선수 몸을 가리지 않게)
+      const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+      const cand = [[cx, cy], ...pts.map(p => [cx + (p[0] - cx) * .45, cy + (p[1] - cy) * .45])];
+      const far = c => Math.min(9, ...Object.values(P).map(q => d2(c, [q.x, q.y])));
+      const at = cand.reduce((b, c) => far(c) > far(b) + .3 ? c : b);
+      const text = ROLE.test(lab) ? lab + (lab === '나' ? '의' : '가') + ' 맡는 곳' : lab;
+      sc.labels.push({ at: [at[0], at[1], .05], text, kind: kind === 'op' ? 'op small' : 'us small', t0: Math.max(.7, moveEnd) });
+    }
   }
   for (const pl of Object.values(P)) if (pl.me) { sc.rings.push({ id: pl.id, t0: .2 }); sc.labels.push({ at: pl.id, text: '나', kind: 'us', t0: .3, t1: 2.2 }); }
   // 4) 글자
@@ -157,14 +174,14 @@ function frameScene(L, f, k, no, cast) {
   notes.forEach((n, i) => sc.labels.push({ call: true, text: n, t0: 1.2 + i * 2.2 }));
   // 5) 카메라: 우리 코트 뒤 위에서, 움직임·공이 모이는 곳이 화면에 다 들어오게
   const pts = [];
-  for (const m of sc.moves) pts.push([m[3], m[4]], sc.set[m[0]]);
+  for (const m of sc.moves) { const far = P[m[0]] && P[m[0]].team === 'op' ? 'far' : 0; pts.push([m[3], m[4], far], [...sc.set[m[0]], far]); }
   for (const b of sc.balls) for (const sg of b.segs) if (sg[6] < 100) pts.push([sg[0], sg[1]], [sg[3], sg[4]]);
   for (const pl of Object.values(P)) if (pl.me || pl.team === 'us') pts.push([pl.x, pl.y]);
   const overview = !sc.moves.length && !sc.balls.some(b => b.segs[0][6] < 100);
-  if (overview) for (const pl of Object.values(P)) pts.push([pl.x, pl.y]);
+  if (overview) for (const pl of Object.values(P)) if (pl.team !== 'op') pts.push([pl.x, pl.y]);
   // 치는 상대 선수도 화면에 넣습니다
   const hitters = new Set(sc.swings.map(w => w[0]));
-  for (const pl of Object.values(P)) if (pl.team === 'op' && hitters.has(pl.id)) pts.push([pl.x, pl.y, 'far']);
+  for (const pl of Object.values(P)) if (pl.team === 'op') pts.push([pl.x, pl.y, 'far']);   // 치지 않는 상대도 자막에 가리지 않게
   const cx = (Math.min(...pts.map(p => p[0])) + Math.max(...pts.map(p => p[0]))) / 2;
   const fit = fitCam(pts, cx, overview);
   const cam = (k, dx = 0) => [[fit.c[0] + dx, fit.L[1] + (fit.c[1] - fit.L[1]) * k, fit.c[2] * k], fit.L];
