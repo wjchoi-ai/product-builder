@@ -13,7 +13,7 @@ const lerp = (a, b, u) => a + (b - a) * u;
 const COL = { us: 0xff6a3d, op: 0x9b6cff, mint: 0x3ef0c0, ball: 0xdcf53a, court: 0x2f64a8, apron: 0x214a80 };
 
 let glbPromise = null;
-const loadBot = url => glbPromise || (glbPromise = new T.GLTFLoader().loadAsync(url));
+const glbCache = {}; const loadBot = url => glbCache[url] || (glbCache[url] = new T.GLTFLoader().loadAsync(url));
 
 /* ───────── 코트 ───────── */
 function courtTexture() {
@@ -188,10 +188,12 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   scene.fog.near = 34; scene.fog.far = 90;
 
   // 선수
-  const gltf = await loadBot(base + 'player.glb');
+  // 선수 모델: script.models가 있으면 [남, 여] 두 모델을 번갈아 씀(비교 시험용), script.toon이면 단순한 색 칠하기
+  const models = await Promise.all((script.models || ['player.glb']).map(f => loadBot(base + f)));
   const players = {}, nlook = { us: 0, op: 0 };
   for (const [id, [team, x, y, name]] of Object.entries(script.cast)) {
-    const P = makePlayer(gltf, team, LOOKS[team][nlook[team]++ % 2]), o = P.holder;
+    const n = nlook[team]++, look = Object.assign({}, LOOKS[team][n % 2], script.toon ? { toon: true } : {});
+    const P = makePlayer(models[n % models.length], team, look), o = P.holder;
     const shadowBlob = new T.Mesh(new T.CircleGeometry(.45, 24), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
     shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = .008; scene.add(shadowBlob);
     scene.add(o);

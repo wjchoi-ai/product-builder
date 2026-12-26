@@ -102,11 +102,28 @@ export function makePlayer(gltf, team, look) {
   model.rotation.y = toe.z < heel.z ? Math.PI : 0;
   model.scale.setScalar(k); model.position.y = -box.min.y * k;
   holder.updateMatrixWorld(true);
-  // 칠하기
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0 });
+  // 옷을 입은 모델(MakeHuman으로 만든 것, 재질 이름이 skin/shirt/shorts/shoe/hair…)은 재질 색만 팀에 맞춥니다
+  let dressed = false; model.traverse(n => { if (n.isMesh && n.material && n.material.name === 'skin') dressed = true; });
   const hb = new T.Box3();
+  if (dressed) {
+    const tint = { shirt: look.shirt, shorts: look.shorts, shoe: look.shoe, hair: look.hair };
+    const toonCol = { skin: look.skin, shirt: look.shirt, shorts: look.shorts, shoe: look.shoe, hair: look.hair, brow: look.hair, eye: 0x2a1c12 };
+    const grad = look.toon ? (() => { const d = new Uint8Array([90, 170, 255]); const t = new T.DataTexture(d, 3, 1, T.RedFormat); t.needsUpdate = true; t.minFilter = t.magFilter = T.NearestFilter; return t; })() : null;
+    model.traverse(n => {
+      if (!n.isMesh) return; n.castShadow = true; n.receiveShadow = true;
+      const m0 = n.material, k = m0.name;
+      if (look.toon) {
+        const keepMap = k === 'eye' || k === 'brow' || k === 'hair';
+        n.material = new T.MeshToonMaterial({ color: toonCol[k] ?? 0xffffff, gradientMap: grad, map: keepMap ? m0.map : null, alphaTest: m0.alphaTest, transparent: false, side: m0.side });
+        if (keepMap && k !== 'eye') n.material.color.set(toonCol[k]);
+      } else { n.material = m0.clone(); if (tint[k] != null) n.material.color.set(k === 'hair' ? 0xffffff : tint[k]); n.material.roughness = k === 'skin' ? .6 : .8; }
+    });
+  } else {
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0 });
   model.traverse(n => { if (n.isSkinnedMesh) { n.geometry = n.geometry.clone(); hb.union(paint(n, bones, look, 1.8)); n.material = mat; n.castShadow = true; n.receiveShadow = true; } });
+  }
   // 머리카락(+모자): 머리 뼈에 붙임. 머리 크기는 머리 뼈 근처 꼭짓점에서 잽니다
+  if (!dressed) {
   const head = bones.head, hc = hb.getCenter(new T.Vector3()), hsz = hb.getSize(new T.Vector3());
   const R = Math.max(hsz.x, hsz.z) / 2 * 1.06, top = hb.max.y;
   const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; holder.add(m); head.attach(m); };
@@ -125,6 +142,7 @@ export function makePlayer(gltf, team, look) {
   } else if (look.band) {
     const band = new T.Mesh(new T.CylinderGeometry(R * 1.02, R * 1.02, .03, 24, 1, true), new T.MeshStandardMaterial({ color: look.band, roughness: .7, side: T.DoubleSide }));
     band.rotation.x = -.3; add(band, hc.x, hc.y + Hh * .5, hc.z - .01);
+  }
   }
   // 라켓
   const r = racket(look.frame || 0xf2f4f8); bones.handR.add(r);

@@ -9,6 +9,6 @@ window.__mods = { P: await import('./player.js') };
 let sc = VIDEO.t2;
 if (lid) { const i = LESSONS.findIndex(L => L.id === lid); sc = VIDEO[lid] || fromLesson(LESSONS[i], i + 1); }
 window.__script = sc;
-await play(document.getElementById('v'), Object.assign({}, sc, { capture: cap }, h.includes('dbg') ? { debugCam: JSON.parse(decodeURIComponent(h.split('dbg=')[1].split('&')[0])) } : {}));
+await play(document.getElementById('v'), Object.assign({}, sc, { capture: cap }, h.includes('models=') ? { models: h.split('models=')[1].split('&')[0].split(',') } : {}, h.includes('toon') ? { toon: true } : {}, h.includes('dbg') ? { debugCam: JSON.parse(decodeURIComponent(h.split('dbg=')[1].split('&')[0])) } : {}));
 window.__ready = true;
 </script></body></html>

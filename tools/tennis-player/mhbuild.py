@@ -1,0 +1,380 @@
+"""MakeHuman(CC0) 몸·옷·머리카락을 합쳐 테니스 선수 모델을 만들고, 지금 쓰는 Quaternius UAL(CC0) 뼈대에 다시 묶어
+   player.glb와 같은 뼈 이름·동작을 가진 glb로 저장합니다. 그래서 자세(POSE)·라켓·동작 코드가 그대로 동작합니다.
+
+필요한 재료(모두 CC0):
+  MH      = makehuman 저장소(github.com/makehumancommunity/makehuman)의 makehuman/data (base.obj, rigs, targets)
+  ASSETS  = files.makehumancommunity.org/asset_packs 의 makehuman_system_assets, shirts01, pants01, hair01 압축을 푼 폴더
+  UAL     = tennis/video/player.glb (뼈대·동작을 가져올 원본)
+실행: python mhbuild.py <설정이름> <출력.glb>   (설정은 아래 CONFIGS)
+"""
+import json, os, sys, re, io
+import numpy as np
+from PIL import Image
+from pygltflib import GLTF2
+
+MH = os.environ.get('MH', '/tmp/av/mh/makehuman/data')
+AS = os.environ.get('ASSETS', '/tmp/mha')
+UAL = os.environ.get('UAL', os.path.join(os.path.dirname(__file__), '..', '..', 'tennis', 'video', 'player.glb'))
+
+def find(name, ext):
+    for root, _, files in os.walk(AS):
+        if name + ext in files: return os.path.join(root, name + ext)
+    raise FileNotFoundError(name + ext)
+
+CONFIGS = {
+  'male': dict(targets=[('universal-male-young-averagemuscle-averageweight', .6), ('universal-male-young-maxmuscle-averageweight', .4), ('asian-male-young', .7), ('caucasian-male-young', .3)],
+               skin='young_asian_male', parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('short02', 'hair'), ('eyebrow001', 'brow'), ('low-poly', 'eye')]),
+  'female': dict(targets=[('universal-female-young-averagemuscle-averageweight', .6), ('universal-female-young-maxmuscle-averageweight', .4), ('asian-female-young', .7), ('caucasian-female-young', .3)],
+               skin='young_asian_female', parts=[('joepal_crude_t-shirt_female', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('ponytail01', 'hair'), ('eyebrow010', 'brow'), ('low-poly', 'eye')]),
+}
+
+# ---------- MakeHuman 읽기 ----------
+def read_obj(path):
+    V, VT, F, groups, g = [], [], [], [], None
+    for ln in open(path):
+        if ln.startswith('v '): V.append([float(x) for x in ln.split()[1:4]])
+        elif ln.startswith('vt '): VT.append([float(x) for x in ln.split()[1:3]])
+        elif ln.startswith('g '): g = ln.split()[1]
+        elif ln.startswith('f '):
+            idx = [p.split('/') for p in ln.split()[1:]]
+            F.append(([int(a[0]) - 1 for a in idx], [int(a[1]) - 1 if len(a) > 1 and a[1] else -1 for a in idx])); groups.append(g)
+    return np.array(V), np.array(VT) if VT else np.zeros((0, 2)), F, groups
+
+def read_target(name, n):
+    d = np.zeros((n, 3))
+    p = os.path.join(MH, 'targets', 'macrodetails', name + '.target')
+    for ln in open(p):
+        if ln[0].isdigit():
+            a = ln.split(); d[int(a[0])] = [float(x) for x in a[1:4]]
+    return d
+
+def read_mhclo(path):
+    H = {'verts': [], 'delete': [], 'scale': {}}
+    lines = open(path).read().splitlines(); i = 0; mode = None
+    for ln in lines:
+        s = ln.strip()
+        if not s or s.startswith('#'): continue
+        k = s.split()
+        if k[0] in ('obj_file', 'material', 'name'): H[k[0]] = s.split(None, 1)[1]; continue
+        if k[0] in ('x_scale', 'y_scale', 'z_scale'): H['scale'][k[0][0]] = (int(k[1]), int(k[2]), float(k[3])); continue
+        if k[0] == 'verts': mode = 'v'; continue
+        if k[0] == 'delete_verts': mode = 'd'; continue
+        if k[0] == 'weights': mode = 'w'; continue
+        if k[0][0].isalpha(): continue
+        if mode == 'v' and k[0][0].isdigit() or (mode == 'v' and k[0][0] == '-'):
+            if len(k) == 1: H['verts'].append(([int(k[0])] * 3, [1, 0, 0], [0, 0, 0]))
+            else: H['verts'].append(([int(x) for x in k[:3]], [float(x) for x in k[3:6]], [float(x) for x in k[6:9]]))
+        elif mode == 'd':
+            for m in re.finditer(r'(\d+)(?:\s*-\s*(\d+))?', s):
+                a_, b_ = int(m.group(1)), int(m.group(2) or m.group(1)); H['delete'] += list(range(a_, b_ + 1))
+    return H
+
+def read_mhmat(path):
+    M = {}
+    for ln in open(path):
+        k = ln.split()
+        if len(k) >= 2: M[k[0]] = ' '.join(k[1:])
+    return M
+
+# ---------- 만들기 ----------
+def build(cfg):
+    V0, VT0, F0, G0 = read_obj(os.path.join(MH, '3dobjs', 'base.obj'))
+    V = V0.copy()
+    for t, w in cfg['targets']: V += w * read_target(t, len(V))
+    skel = json.load(open(os.path.join(MH, 'rigs', 'default.mhskel')))
+    J = {k: V[v].mean(0) for k, v in skel['joints'].items()}
+    head = {b: J[d['head']] for b, d in skel['bones'].items()}; tail = {b: J[d['tail']] for b, d in skel['bones'].items()}
+    W = json.load(open(os.path.join(MH, 'rigs', 'default_weights.mhw')))['weights']
+    bones = list(skel['bones']); bi = {b: i for i, b in enumerate(bones)}
+    Wm = np.zeros((len(V), len(bones)), np.float32)
+    for b, lst in W.items():
+        for v, w in lst: Wm[v, bi[b]] = w
+    parts = []
+    deleted = set()
+    # 옷·머리카락
+    knee = J[skel['bones']['lowerleg01.L']['head']][1]
+    for name, kind, *opt in cfg['parts']:
+        p = find(name, '.mhclo'); C = read_mhclo(p); d = os.path.dirname(p)
+        # 'knee': 긴 바지를 무릎 위에서 잘라 반바지로(무릎 위 몸만 지움)
+        cut = knee + .45 if opt and opt[0] == 'knee' else None
+        if kind in ('shirt', 'shorts', 'shoe'): deleted |= set(v for v in C['delete'] if cut is None or V[v][1] > cut + .25)
+        Vc, VTc, Fc, _ = read_obj(os.path.join(d, C['obj_file']))
+        ref = np.array([r for r, _, _ in C['verts']]); wts = np.array([w for _, w, _ in C['verts']]); off = np.array([o for _, _, o in C['verts']])
+        sc = np.ones(3)
+        for ax, i in zip('xyz', range(3)):
+            if ax in C['scale']: a, b, s = C['scale'][ax]; sc[i] = abs(V[a][i] - V[b][i]) / s
+        P = (V[ref] * wts[..., None]).sum(1) + off * sc
+        Wc = (Wm[ref] * wts[..., None]).sum(1)
+        if cut is not None:
+            Fc = [(fv, ft) for fv, ft in Fc if min(P[v][1] for v in fv) > cut]
+        mat = read_mhmat(os.path.join(d, C['material'])) if 'material' in C else {}
+        tex = mat.get('diffuseTexture'); tex = os.path.join(d, os.path.basename(tex)) if tex else None
+        if kind == 'eye':
+            em = os.path.join(AS, 'makehuman_system_assets', 'eyes', 'materials', 'brown_eye.png'); tex = em
+        parts.append(dict(kind=kind, P=P, UV=VTc, F=Fc, W=Wc, tex=tex))
+    # 셔츠 밑단 안쪽으로 들어가는 바지 허리는 지움(셔츠를 뚫고 나오지 않게)
+    sh = [p for p in parts if p['kind'] == 'shirt']; pa = [p for p in parts if p['kind'] == 'shorts']
+    if sh and pa:
+        hem = np.percentile(sh[0]['P'][:, 1], 3) + .9
+        pa[0]['F'] = [(fv, ft) for fv, ft in pa[0]['F'] if max(pa[0]['P'][v][1] for v in fv) < hem]
+        # 셔츠 밑에 들어가는 허리 부분은 몸 쪽으로 살짝 줄임
+        Pq = pa[0]['P']; up = Pq[:, 1] > hem - 1.1
+        if up.any():
+            zc = np.median(Pq[up, 2]); k = np.clip((Pq[up, 1] - (hem - 1.1)) / 1.1, 0, 1)[:, None]
+            c = np.c_[np.zeros(up.sum()), Pq[up, 1], np.full(up.sum(), zc)]
+            Pq[up] = c + (Pq[up] - c) * (1 - .1 * k)
+    # 몸: body 그룹만, 옷 밑 꼭짓점 지움
+    keep_f = [(fv, ft) for (fv, ft), g in zip(F0, G0) if g == 'body' and not any(v in deleted for v in fv)]
+    sk = os.path.join(AS, 'makehuman_system_assets', 'skins', cfg['skin'])
+    stex = [os.path.join(sk, f) for f in os.listdir(sk) if f.endswith('_diffuse.png') or (f.endswith('.png') and 'diffuse' in f)]
+    parts.insert(0, dict(kind='skin', P=V, UV=VT0, F=keep_f, W=Wm, tex=stex[0] if stex else None))
+    return parts, bones, head, tail, skel
+
+# ---------- 면을 꼭짓점 하나에 UV 하나인 삼각형 배열로 ----------
+def flatten(part):
+    P, UV, F, W = part['P'], part['UV'], part['F'], part['W']
+    key = {}; pos, uv, wt, idx = [], [], [], []
+    for fv, ft in F:
+        tri = []
+        for v, t in zip(fv, ft):
+            k = (v, t)
+            if k not in key:
+                key[k] = len(pos); pos.append(P[v]); uv.append(UV[t] if t >= 0 and len(UV) else [0, 0]); wt.append(W[v])
+            tri.append(key[k])
+        for i in range(1, len(tri) - 1): idx += [tri[0], tri[i], tri[i + 1]]
+    return np.array(pos, np.float64), np.array(uv, np.float32), np.array(wt, np.float32), np.array(idx, np.uint32)
+
+
+# ---------- UAL 뼈대 ----------
+def qmat(q):
+    x, y, z, w = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+def mat2q(R):
+    t = np.trace(R)
+    if t > 0: s = np.sqrt(t + 1) * 2; return np.array([(R[2, 1] - R[1, 2]) / s, (R[0, 2] - R[2, 0]) / s, (R[1, 0] - R[0, 1]) / s, .25 * s])
+    i = np.argmax(np.diag(R))
+    if i == 0: s = np.sqrt(1 + R[0, 0] - R[1, 1] - R[2, 2]) * 2; return np.array([.25 * s, (R[0, 1] + R[1, 0]) / s, (R[0, 2] + R[2, 0]) / s, (R[2, 1] - R[1, 2]) / s])
+    if i == 1: s = np.sqrt(1 + R[1, 1] - R[0, 0] - R[2, 2]) * 2; return np.array([(R[0, 1] + R[1, 0]) / s, .25 * s, (R[1, 2] + R[2, 1]) / s, (R[0, 2] - R[2, 0]) / s])
+    s = np.sqrt(1 + R[2, 2] - R[0, 0] - R[1, 1]) * 2; return np.array([(R[0, 2] + R[2, 0]) / s, (R[1, 2] + R[2, 1]) / s, .25 * s, (R[1, 0] - R[0, 1]) / s])
+def trs(n):
+    M = np.eye(4)
+    if n.matrix: return np.array(n.matrix).reshape(4, 4).T
+    R = qmat(n.rotation) if n.rotation else np.eye(3); S = np.array(n.scale) if n.scale else np.ones(3)
+    M[:3, :3] = R * S; M[:3, 3] = n.translation or [0, 0, 0]; return M
+def rot_between(a, b):
+    a = a / np.linalg.norm(a); b = b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b
+    if c < -.9999: return -np.eye(3)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)
+
+def ual_skeleton(g):
+    par = {}
+    for i, n in enumerate(g.nodes):
+        for c in n.children or []: par[c] = i
+    world = {}
+    def W(i):
+        if i not in world: world[i] = (W(par[i]) if i in par else np.eye(4)) @ trs(g.nodes[i])
+        return world[i]
+    for j in g.skins[0].joints: W(j)
+    return par, world
+
+# MakeHuman 뼈 → UAL 뼈 (가중치 합치기)
+def mh2ual(b):
+    s = b.replace('.L', 'L').replace('.R', 'R'); side = 'L' if b.endswith('.L') else 'R' if b.endswith('.R') else ''
+    if b in ('root',) or b.startswith('pelvis') or b == 'spine05': return 'hips'
+    if b in ('spine04', 'spine03'): return 'spine.001'
+    if b == 'spine02': return 'spine.002'
+    if b == 'spine01' or b.startswith('breast'): return 'spine.003'
+    if b.startswith('neck'): return 'neck'
+    if b.startswith('clavicle'): return 'shoulder.' + side
+    if b.startswith('shoulder01') or b.startswith('upperarm'): return 'upper_arm.' + side
+    if b.startswith('lowerarm'): return 'forearm.' + side
+    if b.startswith('wrist') or b.startswith('metacarpal'): return 'hand.' + side
+    m = re.match(r'finger(\d)-(\d)\.', b)
+    if m:
+        f, k = int(m.group(1)), int(m.group(2))
+        return ('thumb' if f == 1 else 'f_' + ['', '', 'index', 'middle', 'ring', 'pinky'][f]) + '.0%d.' % k + side
+    if b.startswith('upperleg'): return 'thigh.' + side
+    if b.startswith('lowerleg'): return 'shin.' + side
+    if b.startswith('foot'): return 'foot.' + side
+    if b.startswith('toe'): return 'toe.' + side
+    return 'head'
+# UAL 뼈 머리 위치를 가져올 MakeHuman 뼈(머리)
+def ual_src(u):
+    side = '.' + u[-1] if u[-2] == '.' else ''
+    base = u[:-2] if side else u
+    M = {'hips': ('root', 'head'), 'spine.001': ('spine04', 'head'), 'spine.002': ('spine02', 'head'), 'spine.003': ('spine01', 'head'), 'neck': ('neck01', 'head'), 'head': ('head', 'head'),
+         'shoulder': ('clavicle', 'head'), 'upper_arm': ('upperarm01', 'head'), 'forearm': ('lowerarm01', 'head'), 'hand': ('wrist', 'head'),
+         'thigh': ('upperleg01', 'head'), 'shin': ('lowerleg01', 'head'), 'foot': ('foot', 'head'), 'toe': ('foot', 'tail')}
+    if base in M: b, e = M[base]; return (b + side, e)
+    m = re.match(r'(thumb|f_index|f_middle|f_ring|f_pinky)\.0(\d)', base)
+    f = {'thumb': 1, 'f_index': 2, 'f_middle': 3, 'f_ring': 4, 'f_pinky': 5}[m.group(1)]
+    return ('finger%d-%s%s' % (f, m.group(2), side), 'head')
+
+# ---------- 다시 묶기 ----------
+def rebind(parts, head, tail, g):
+    par, world = ual_skeleton(g)
+    joints = g.skins[0].joints; jn = [g.nodes[j].name.replace('DEF-', '') for j in joints]; ji = {n: i for i, n in enumerate(jn)}
+    UW = {jn[i]: world[j] for i, j in enumerate(joints)}
+    # 크기·위치: 엉덩이 높이를 맞춤
+    ymin = min(p['P'][:, 1].min() for p in parts if p['kind'] in ('skin', 'shoe'))
+    s = UW['hips'][1, 3] / (head['root'][1] - ymin)
+    tf = lambda x: (np.asarray(x) - [0, ymin, 0]) * s
+    for p in parts: p['P'] = tf(p['P'])
+    H = {b: tf(v) for b, v in head.items()}; Tl = {b: tf(v) for b, v in tail.items()}
+    piv = {}
+    for u in jn:
+        if u == 'root': piv[u] = UW['root'][:3, 3].copy(); continue
+        b, e = ual_src(u); piv[u] = (H if e == 'head' else Tl)[b]
+    # UAL 그룹별 가중치
+    bones = list(head)
+    gidx = np.array([ji[mh2ual(b)] for b in bones])
+    for p in parts:
+        Wu = np.zeros((len(p['P']), len(jn)), np.float32)
+        np.add.at(Wu.T, gidx, p['W'].T)
+        sm = Wu.sum(1, keepdims=True); sm[sm == 0] = 1; p['Wu'] = Wu / sm
+    # 자세 맞추기(MakeHuman A자세 → UAL T자세): 뼈마다 부모 변환을 받은 뒤 방향을 UAL 뼈 방향으로 돌림
+    upar = {jn[i]: (g.nodes[par[j]].name.replace('DEF-', '') if par.get(j) in joints else None) for i, j in enumerate(joints)}
+    kids = {u: [c for c in jn if upar[c] == u] for u in jn}
+    def child_of(u):
+        pref = {'hand': 'f_middle.01', 'spine.003': 'neck', 'hips': 'spine.001', 'foot': 'toe'}
+        base = u[:-2] if u[-2] == '.' else u; side = u[-2:] if u[-2] == '.' else ''
+        if base in pref: return pref[base] + side
+        return kids[u][0] if len(kids[u]) == 1 else None
+    R = {}; Pp = {}
+    order = []; seen = set()
+    def visit(u):
+        if u in seen: return
+        if upar[u]: visit(upar[u])
+        seen.add(u); order.append(u)
+    for u in jn: visit(u)
+    for u in order:
+        pu = upar[u]
+        Rp = R[pu] if pu else np.eye(3)
+        Pp[u] = (Rp @ (piv[u] - piv[pu]) + Pp[pu]) if pu else piv[u].copy()
+        c = child_of(u)
+        if c is None or u in ('hips', 'root') or u.startswith('spine') or u in ('neck', 'head'):
+            R[u] = Rp; continue
+        if u.startswith('toe'):
+            R[u] = Rp; continue
+        dmh = Rp @ (piv[c] - piv[u]); dua = UW[c][:3, 3] - UW[u][:3, 3]
+        Ra = rot_between(dmh, dua)
+        if u.startswith('hand'):
+            sd = u[-2:]; a2 = Ra @ Rp @ (piv['f_pinky.01' + sd] - piv['f_index.01' + sd]); b2 = UW['f_pinky.01' + sd][:3, 3] - UW['f_index.01' + sd][:3, 3]
+            ax = dua / np.linalg.norm(dua)
+            a2 -= ax * (a2 @ ax); b2 -= ax * (b2 @ ax)
+            Ra = rot_between(a2, b2) @ Ra
+        R[u] = Ra @ Rp
+    for p in parts:
+        P = p['P']; out = np.zeros_like(P)
+        for i, u in enumerate(jn):
+            w = p['Wu'][:, i]
+            if not w.any(): continue
+            out += w[:, None] * ((P - piv[u]) @ R[u].T + Pp[u])
+        p['P'] = out
+    return Pp, jn, joints, par, world
+
+def tex_bytes(path, size, kind):
+    im = Image.open(path); alpha = im.mode in ('RGBA', 'LA', 'P') and kind in ('hair', 'brow')
+    im = im.convert('RGBA' if alpha else 'RGB'); im.thumbnail((size, size))
+    if kind in ('shirt', 'shorts'):
+        # 팀 색을 곱해서 쓰도록 밝은 회색조로(주름·끝단 무늬는 남김)
+        gray = np.asarray(im.convert('L'), np.float32); gray = 255 * np.clip(.55 + .45 * gray / max(1, np.percentile(gray, 95)), 0, 1)
+        im = Image.fromarray(gray.astype(np.uint8)).convert('RGB')
+    b = io.BytesIO()
+    if alpha: im.save(b, 'PNG'); return b.getvalue(), 'image/png', True
+    im.save(b, 'JPEG', quality=85); return b.getvalue(), 'image/jpeg', False
+
+def normals(P, idx):
+    # 같은 위치 꼭짓점끼리 노멀을 합쳐 이음새가 보이지 않게
+    key = np.round(P, 5); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel()
+    tri = idx.reshape(-1, 3); fn = np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]])
+    acc = np.zeros((inv.max() + 1, 3)); 
+    for k in range(3): np.add.at(acc, inv[tri[:, k]], fn)
+    n = acc[inv]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12; return n.astype(np.float32)
+
+def write_glb(parts, Pp, jn, joints, par, world, g, out, style):
+    import pygltflib as G
+    blob = bytearray(); views = []; accs = []
+    def add(arr, target=None, comp=None, typ=None, minmax=False):
+        arr = np.ascontiguousarray(arr)
+        while len(blob) % 4: blob.append(0)
+        off = len(blob); blob.extend(arr.tobytes())
+        views.append(G.BufferView(buffer=0, byteOffset=off, byteLength=arr.nbytes, target=target))
+        a = G.Accessor(bufferView=len(views) - 1, componentType=comp, count=len(arr), type=typ)
+        if minmax: a.min = arr.min(0).tolist(); a.max = arr.max(0).tolist()
+        accs.append(a); return len(accs) - 1
+    F, U8, U16, U32 = 5126, 5121, 5123, 5125
+    # 뼈: 회전은 그대로, 위치만 새로
+    newW = {}
+    for i, j in enumerate(joints):
+        M = world[j].copy(); M[:3, 3] = Pp[jn[i]]; newW[j] = M
+    nodes = [G.Node(**{k: v for k, v in n.to_dict().items() if k in ('name', 'children', 'translation', 'rotation', 'scale', 'matrix')}) for n in g.nodes]
+    for j in joints:
+        pw = newW.get(par.get(j)) if par.get(j) in newW else world[par[j]] if j in par else np.eye(4)
+        L = np.linalg.inv(pw) @ newW[j]; nodes[j].translation = L[:3, 3].tolist()
+    ibm = np.array([np.linalg.inv(newW[j]).T.ravel() for j in joints], np.float32)
+    # 재질
+    mats, images, textures, samplers = [], [], [], [G.Sampler(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)]
+    size = {'skin': 1024, 'shirt': 512, 'shorts': 512, 'shoe': 512, 'hair': 512, 'brow': 256, 'eye': 128}
+    prims = []
+    for p in parts:
+        P, UV, Wt, idx = flatten(p)
+        # flatten은 p['W']를 쓰므로 UAL 가중치로 다시
+        p2 = dict(p, W=p['Wu']); P, UV, Wt, idx = flatten(p2)
+        N = normals(P, idx)
+        top = np.argsort(-Wt, axis=1)[:, :4]; tw = np.take_along_axis(Wt, top, 1); tw /= tw.sum(1, keepdims=True) + 1e-9
+        mat = G.Material(name=p['kind'], doubleSided=p['kind'] in ('hair', 'brow', 'shirt', 'shorts'))
+        pbr = G.PbrMetallicRoughness(metallicFactor=0, roughnessFactor=.75 if p['kind'] != 'eye' else .3)
+        if p['tex'] and style == 'real':
+            data, mime, alpha = tex_bytes(p['tex'], size[p['kind']], p['kind'])
+            while len(blob) % 4: blob.append(0)
+            off = len(blob); blob.extend(data); views.append(G.BufferView(buffer=0, byteOffset=off, byteLength=len(data)))
+            images.append(G.Image(bufferView=len(views) - 1, mimeType=mime)); textures.append(G.Texture(source=len(images) - 1, sampler=0))
+            pbr.baseColorTexture = G.TextureInfo(index=len(textures) - 1)
+            if alpha: mat.alphaMode = 'MASK'; mat.alphaCutoff = .4
+        elif p['tex'] and p['kind'] in ('hair', 'brow', 'eye'):
+            data, mime, alpha = tex_bytes(p['tex'], size[p['kind']], p['kind'])
+            while len(blob) % 4: blob.append(0)
+            off = len(blob); blob.extend(data); views.append(G.BufferView(buffer=0, byteOffset=off, byteLength=len(data)))
+            images.append(G.Image(bufferView=len(views) - 1, mimeType=mime)); textures.append(G.Texture(source=len(images) - 1, sampler=0))
+            pbr.baseColorTexture = G.TextureInfo(index=len(textures) - 1)
+            if alpha: mat.alphaMode = 'MASK'; mat.alphaCutoff = .4
+        mat.pbrMetallicRoughness = pbr; mats.append(mat)
+        attrs = G.Attributes(POSITION=add(P.astype(np.float32), 34962, F, 'VEC3', True), NORMAL=add(N, 34962, F, 'VEC3'),
+                             TEXCOORD_0=add(np.c_[UV[:, 0], 1 - UV[:, 1]].astype(np.float32), 34962, F, 'VEC2'),
+                             JOINTS_0=add(top.astype(np.uint16), 34962, U16, 'VEC4'), WEIGHTS_0=add(tw.astype(np.float32), 34962, F, 'VEC4'))
+        prims.append(G.Primitive(attributes=attrs, indices=add(idx, 34963, U32, 'SCALAR'), material=len(mats) - 1))
+    skin_ibm = add(ibm, None, F, 'MAT4')
+    # 동작: 엉덩이 말고는 위치·크기 트랙을 뺌(뼈 길이가 바뀌었으므로)
+    hips = [j for j in joints if g.nodes[j].name == 'DEF-hips'][0]
+    anims = []
+    def copy_acc(i):
+        a = g.accessors[i]; bv = g.bufferViews[a.bufferView]; data = g.binary_blob()
+        nc = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a.type]; arr = np.frombuffer(data, np.float32, a.count * nc, bv.byteOffset + (a.byteOffset or 0)).reshape(a.count, nc)
+        k = add(arr.copy(), None, F, a.type); accs[k].min = a.min; accs[k].max = a.max; return k
+    for an in g.animations:
+        ch, sm, cache = [], [], {}
+        for c in an.channels:
+            if c.target.path == 'scale' or (c.target.path == 'translation' and c.target.node != hips): continue
+            s0 = an.samplers[c.sampler]
+            if c.sampler not in cache:
+                cache[c.sampler] = len(sm); sm.append(G.AnimationSampler(input=copy_acc(s0.input), output=copy_acc(s0.output), interpolation=s0.interpolation))
+            ch.append(G.AnimationChannel(sampler=cache[c.sampler], target=G.AnimationChannelTarget(node=c.target.node, path=c.target.path)))
+        anims.append(G.Animation(name=an.name, channels=ch, samplers=sm))
+    mesh_node = [i for i, n in enumerate(g.nodes) if n.mesh is not None][0]
+    nodes[mesh_node].mesh = 0; nodes[mesh_node].skin = 0
+    out_g = G.GLTF2(asset=G.Asset(version='2.0', generator='mhbuild.py'), scene=0, scenes=[G.Scene(nodes=g.scenes[0].nodes)], nodes=nodes,
+                    meshes=[G.Mesh(name='Player', primitives=prims)], skins=[G.Skin(joints=joints, inverseBindMatrices=skin_ibm, skeleton=g.skins[0].skeleton)],
+                    animations=anims, materials=mats, images=images, textures=textures, samplers=samplers, accessors=accs, bufferViews=views,
+                    buffers=[G.Buffer(byteLength=len(blob))])
+    out_g.set_binary_blob(bytes(blob)); out_g.save_binary(out)
+    print('saved', out, len(blob) // 1024, 'KB')
+
+def main():
+    name, out = sys.argv[1], sys.argv[2]; style = sys.argv[3] if len(sys.argv) > 3 else 'real'
+    parts, bones, head, tail, skel = build(CONFIGS[name])
+    g = GLTF2().load(UAL)
+    Pp, jn, joints, par, world = rebind(parts, head, tail, g)
+    write_glb(parts, Pp, jn, joints, par, world, g, out, style)
+
+if __name__ == '__main__': main()
