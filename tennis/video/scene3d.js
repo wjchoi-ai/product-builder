@@ -3,6 +3,7 @@
    좌표는 2D 그림과 같습니다(미터). x: 왼쪽 복식 사이드라인 0 → 10.97, y: 상대 베이스라인 0 → 우리 베이스라인 23.77, h: 높이.
    대본 형식은 scripts.js 맨 위 설명을 보세요. */
 import * as T from './three-lib.js';
+import { makePlayer, POSE, mixPose, LOOKS } from './player.js';
 
 const W = 10.97, L = 23.77, NET = 11.885;
 const V = (x, y, h = 0) => new T.Vector3(x - W / 2, h, y - NET);
@@ -92,46 +93,6 @@ function ballAt(segs, t) {
 }
 const segsDur = segs => segs.reduce((a, s) => a + s[6], 0);
 
-/* ───────── 자세 ─────────
-   X Bot의 기본 자세는 모든 뼈가 회전 0인 T자세라서, 각 뼈의 회전을 몸 기준 축으로 바로 쓸 수 있습니다.
-   몸 기준: +Z 앞, +Y 위, +X 왼쪽. [x, y, z] 라디안(Euler XYZ), hips는 엉덩이 높이(cm). */
-const POSE = {
-  stand: { rk: [-.25, .35, .9], hips: 101, Spine: [.05, 0, 0], LeftUpLeg: [-.05, 0, .06], RightUpLeg: [-.05, 0, -.06], LeftLeg: [.1, 0, 0], RightLeg: [.1, 0, 0],
-    LeftArm: [0, -.25, -1.25], LeftForeArm: [0, -.9, 0], RightArm: [0, .35, 1.2], RightForeArm: [0, 1.1, 0], RightHand: [0, 0, -.2] },
-  ready: { rk: [.05, .85, .5], hips: 90, Hips: [.12, 0, 0], Spine: [.22, 0, 0], Spine1: [.08, 0, 0], Neck: [-.2, 0, 0], Head: [-.15, 0, 0],
-    LeftUpLeg: [-.75, 0, .2], RightUpLeg: [-.75, 0, -.2], LeftLeg: [1.05, 0, 0], RightLeg: [1.05, 0, 0], LeftFoot: [-.42, 0, 0], RightFoot: [-.42, 0, 0],
-    LeftArm: [0, -.55, -1.05], LeftForeArm: [0, -1.35, 0], RightArm: [0, .6, 1.05], RightForeArm: [0, 1.25, 0], RightHand: [0, 0, -.35] },
-  signal: { rk: [.05, .85, .5], hips: 92, Hips: [.15, 0, 0], Spine: [.3, 0, 0], Spine1: [.1, 0, 0], Neck: [-.25, 0, 0], Head: [-.2, 0, 0],
-    LeftUpLeg: [-.7, 0, .2], RightUpLeg: [-.7, 0, -.2], LeftLeg: [1.0, 0, 0], RightLeg: [1.0, 0, 0], LeftFoot: [-.4, 0, 0], RightFoot: [-.4, 0, 0],
-    LeftArm: [.3, 1.5, -1.2], LeftForeArm: [0, 0, -1.6], RightArm: [0, .6, 1.05], RightForeArm: [0, 1.25, 0], RightHand: [0, 0, -.35] },
-  volley: { rk: [-.55, .55, .65], hips: 90, Hips: [.12, .25, 0], Spine: [.2, .25, 0], Spine1: [.08, 0, 0], Neck: [-.2, -.3, 0], Head: [-.15, 0, 0],
-    LeftUpLeg: [-.85, 0, .2], RightUpLeg: [-.6, 0, -.25], LeftLeg: [1.05, 0, 0], RightLeg: [.9, 0, 0], LeftFoot: [-.42, 0, 0], RightFoot: [-.4, 0, 0],
-    LeftArm: [0, -.9, -.9], LeftForeArm: [0, -.8, 0], RightArm: [0, -.2, .55], RightForeArm: [0, .35, 0], RightHand: [0, 0, -.6] },
-  trophy: { rk: [-.3, .5, -.8], hips: 98, Spine: [-.15, -.5, 0], Neck: [-.25, .4, 0], LeftUpLeg: [-.25, 0, .1], RightUpLeg: [0, 0, -.1], LeftLeg: [.45, 0, 0], RightLeg: [.3, 0, 0],
-    LeftArm: [0, -.2, 1.3], LeftForeArm: [0, -.1, 0], RightArm: [0, -.3, -.35], RightForeArm: [0, -1.9, 0], RightHand: [0, 0, .4] },
-  contact: { rk: [-.15, 1, .15], hips: 104, Spine: [-.1, .1, 0], Neck: [-.35, 0, 0], LeftUpLeg: [0, 0, .06], RightUpLeg: [.1, 0, -.06], LeftLeg: [.05, 0, 0], RightLeg: [.2, 0, 0],
-    LeftArm: [0, -.4, -.4], LeftForeArm: [0, -1.2, 0], RightArm: [0, .25, -1.35], RightForeArm: [0, .1, 0], RightHand: [0, 0, 0] },
-  follow: { rk: [.7, -.45, .35], hips: 96, Hips: [.2, .3, 0], Spine: [.3, .5, 0], Neck: [-.2, -.4, 0], LeftUpLeg: [-.5, 0, .1], RightUpLeg: [.3, 0, -.1], LeftLeg: [.6, 0, 0], RightLeg: [.4, 0, 0],
-    LeftArm: [0, -.6, -1.2], LeftForeArm: [0, -1.2, 0], RightArm: [0, 1.4, 1.3], RightForeArm: [0, 1.0, 0], RightHand: [0, 0, -.2] },
-};
-const BONES = ['Hips', 'Spine', 'Spine1', 'Neck', 'Head', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'RightHand'];
-const mixPose = (a, b, u) => { const o = { hips: lerp(a.hips, b.hips, u), rk: [0, 1, 2].map(i => lerp(a.rk[i], b.rk[i], u)) }; for (const k of BONES) { const x = a[k] || [0, 0, 0], y = b[k] || [0, 0, 0]; o[k] = [0, 1, 2].map(i => lerp(x[i], y[i], u)); } return o; };
-const _e = new T.Euler(), _q = new T.Quaternion(), _q2 = new T.Quaternion(), _up = new T.Vector3(0, 1, 0), _d = new T.Vector3();
-function applyPose(p, pose, w) {
-  const B = p.bones;
-  if (w > .001) {
-  for (const k of BONES) { const b = B[k]; if (!b) continue; const r = pose[k] || [0, 0, 0]; _q.setFromEuler(_e.set(r[0], r[1], r[2])); b.quaternion.slerp(_q, w); }
-  if (B.Hips) B.Hips.position.y = lerp(B.Hips.position.y, pose.hips, w);
-  }
-  // 라켓 방향은 몸 기준으로 정해서 손 좌표로 바꿉니다
-  if (B.RightHand) {
-    p.o.updateMatrixWorld(true);
-    _q.setFromUnitVectors(_up, _d.set(...pose.rk).normalize()).premultiply(p.o.quaternion);
-    B.RightHand.getWorldQuaternion(_q2);
-    p.racket.quaternion.copy(_q2.invert().multiply(_q));
-  }
-}
-
 /* ───────── 화면 글자 ───────── */
 const css = `
 .v3{position:fixed;inset:0;z-index:50;background:#0b1730;color:#fff;font-family:"Noto Sans KR",system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -191,41 +152,27 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
   const court = new T.Mesh(new T.PlaneGeometry(cw, ch), new T.MeshStandardMaterial({ map: tex, roughness: .85 }));
   court.rotation.x = -Math.PI / 2; court.position.y = .004; court.receiveShadow = true; scene.add(court);
   scene.add(netMesh());
-  // 뒤쪽 담장(어두운 띠)으로 깊이감
+  // 경기장: 양쪽 끝 높은 벽(위로 갈수록 어두운 그라데이션)과 옆 관중석 띠
+  const wallTex = (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, '#081530'); gr.addColorStop(.55, '#123063'); gr.addColorStop(.86, '#1d4b8f'); gr.addColorStop(.87, '#e9eef6'); gr.addColorStop(.885, '#1a3f78'); gr.addColorStop(1, '#16386c');
+    g.fillStyle = gr; g.fillRect(0, 0, 8, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+  const wallM = new T.MeshBasicMaterial({ map: wallTex, fog: false });
   for (const s of [-1, 1]) {
-    const wall = new T.Mesh(new T.PlaneGeometry(40, 3), new T.MeshStandardMaterial({ color: 0x10264a, roughness: 1 }));
-    wall.position.set(0, 1.5, s * 21); if (s > 0) wall.rotation.y = Math.PI; scene.add(wall);
+    const wall = new T.Mesh(new T.PlaneGeometry(46, 16), wallM); wall.position.set(0, 8 - 1.2, s * 19); if (s > 0) wall.rotation.y = Math.PI; scene.add(wall);
+    const side = new T.Mesh(new T.PlaneGeometry(40, 16), wallM); side.position.set(s * 12.5, 8 - 1.2, 0); side.rotation.y = -s * Math.PI / 2; scene.add(side);
   }
+  // 조명탑 느낌의 은은한 빛 번짐
+  scene.fog.near = 34; scene.fog.far = 90;
 
   // 선수
-  const gltf = await loadBot(base + 'xbot.glb');
-  const players = {};
+  const gltf = await loadBot(base + 'player.glb');
+  const players = {}, nlook = { us: 0, op: 0 };
   for (const [id, [team, x, y, name]] of Object.entries(script.cast)) {
-    const o = T.cloneSkinned(gltf.scene);
-    const box = new T.Box3().setFromObject(gltf.scene), k = 1.8 / (box.max.y - box.min.y);
-    o.scale.setScalar(k);
-    const bones = {};
-    o.traverse(n => {
-      if (n.isMesh) {
-        n.castShadow = true; n.receiveShadow = true;
-        n.material = n.material.clone();
-        const joint = /Joints/i.test(n.material.name);
-        n.material.color = new T.Color(joint ? (team === 'us' ? 0x3a1d14 : 0x22183d) : COL[team]);
-        n.material.roughness = joint ? .45 : .55; n.material.metalness = joint ? .35 : .05;
-      }
-      if (n.isBone) bones[n.name.replace(/^mixamorig:?/, '')] = n;
-    });
-    const r = racket(); bones.RightHand && bones.RightHand.add(r);
-    o.updateMatrixWorld(true); const hs = bones.RightHand ? bones.RightHand.getWorldScale(new T.Vector3()).x : 1;
-    r.scale.setScalar(1 / hs); r.rotation.set(0, 0, Math.PI / 2); r.position.set(-7, 0, 0);
-    const mixer = new T.AnimationMixer(o), clip = n => gltf.animations.find(a => a.name === n);
-    const acts = { idle: mixer.clipAction(clip('idle')), walk: mixer.clipAction(clip('walk')), run: mixer.clipAction(clip('run')) };
-    Object.values(acts).forEach(a => { a.play(); a.setEffectiveWeight(0); });
-    acts.idle.setEffectiveWeight(1);
-    const shadowBlob = new T.Mesh(new T.CircleGeometry(.5, 24), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .18, depthWrite: false }));
+    const P = makePlayer(gltf, team, LOOKS[team][nlook[team]++ % 2]), o = P.holder;
+    const shadowBlob = new T.Mesh(new T.CircleGeometry(.45, 24), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .16, depthWrite: false }));
     shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = .008; scene.add(shadowBlob);
     scene.add(o);
-    players[id] = { id, team, name, o, bones, mixer, acts, home: [x, y], pos: [x, y], yaw: team === 'us' ? Math.PI : 0, blob: shadowBlob, racket: r, gait: 0 };
+    players[id] = { id, team, name, o, P, bones: P.bones, mixer: P.mixer, acts: P.acts, home: [x, y], pos: [x, y], yaw: team === 'us' ? Math.PI : 0, blob: shadowBlob, racket: P.racket, gait: 0 };
   }
 
   // 공
@@ -287,6 +234,8 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
     const a = ks[k], b = ks[Math.min(k + 1, ks.length - 1)], u = b === a ? 0 : ease((tt - a[0]) / (b[0] - a[0] || 1));
     const cp = V(lerp(a[1][0], b[1][0], u), lerp(a[1][1], b[1][1], u), lerp(a[1][2], b[1][2], u));
     const cl = V(lerp(a[2][0], b[2][0], u), lerp(a[2][1], b[2][1], u), lerp(a[2][2], b[2][2], u));
+    // 손으로 든 카메라처럼 아주 조금 흔들림
+    cp.x += Math.sin(tt * .9 + si) * .05; cp.y += Math.sin(tt * 1.3) * .03;
     cam.position.copy(cp); cam.lookAt(cl);
     if (script.debugCam) { cam.position.copy(V(...script.debugCam[0])); cam.lookAt(V(...script.debugCam[1])); }
 
@@ -311,7 +260,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
         else { const v = su < 0 ? ease((su + .6) / .6) : 1 - ease(su); pose = mixPose(POSE.ready, POSE.volley, v); w = Math.max(w, v); }
       } else if ((sc.still || script.still || []).includes(p.id)) pose = POSE.stand;
       else if ((sc.poses || {})[p.id]) pose = POSE[sc.poses[p.id]];
-      applyPose(p, pose, w);
+      p.P.pose(pose, w);
     }
     // 바닥 표시
     for (const [m, t0, t1, op] of fxItems) {
@@ -370,7 +319,8 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
     if (closed) return;
     const dt = last ? Math.min(.05, (now - last) / 1000) : 0; last = now;
     if (playing) {
-      t += dt;
+      const sl = (S().slow || []).find(([a, b]) => t >= a && t < b);
+      t += dt * (sl ? sl[2] : 1);
       if (t > S().dur) { if (si < script.scenes.length - 1) go(si + 1); else { t = S().dur; playing = false; q('.pp').textContent = '↺'; } }
     }
     update(playing ? dt : 0);
