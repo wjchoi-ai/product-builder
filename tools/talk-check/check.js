@@ -51,11 +51,12 @@ for (const q of Object.values(D.nodes)) {
   if (q.sug.length < 2) fail('예시 답이 모자람:', q.id);
   for (const a of q.ans) if (!a.say[0] || !a.say[1] || !/[가-힣]/.test(a.say[1])) fail('대꾸나 뜻이 없음:', q.id, a.say[0]);
 }
-// daily.txt: '질문 이름 :: 아이의 말 => 이어질 질문', '아이의 말 => 이어질 질문'(먼저 꺼낸 말), '? 아이의 질문', '~ 짧은 말'(대꾸가 있어야 함)
+// daily.txt: '질문 이름 :: 아이의 말 => 이어질 질문', '아이의 말 => 이어질 질문'(먼저 꺼낸 말), '? 아이의 질문', '~ 짧은 말'(대꾸가 있어야 함), '! 놀아 줄 사람이 없다는 말'
 for (const line of fs.readFileSync(path.join(__dirname, 'daily.txt'), 'utf8').split('\n')) {
   if (!line.trim() || line.startsWith('#')) continue;
   n++;
   if (line[0] === '?') { if (!D.answer(norm(line.slice(1)))) fail('친구가 대답 못 함:', line); continue; }
+  if (line[0] === '!') { if (!D.lonely(norm(line.slice(1)))) fail('놀아 줄 사람이 없다는 말을 못 챙김:', line); continue; }
   if (line[0] === '~') { if (!D.chat(norm(line.slice(1))) && !D.small(norm(line.slice(1)))) fail('대꾸가 없음:', line); continue; }
   const [left, want] = line.split('=>').map(s => s.trim()), [id, say] = left.includes('::') ? left.split('::').map(s => s.trim()) : [null, left];
   const r = id ? D.reply(D.nodes[id], norm(say)) : D.start(norm(say)) || {};

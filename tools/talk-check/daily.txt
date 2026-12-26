@@ -101,3 +101,10 @@ k_when :: my mom reads to me => -
 ~ I don't have a brother
 ~ let's go
 ~ this is fun
+
+# 놀아 줄 사람이 없다는 말
+! my mom is not playing with me and then my mom is working
+! I cannot play with my mom
+! nobody plays with me
+! my dad can't play with me
+my mom is working => f_hug

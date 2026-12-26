@@ -102,6 +102,8 @@
     .levels button[aria-pressed="true"] { background: #fff; color: #2d1f45; box-shadow: 0 6px 16px rgba(0, 0, 0, .15); }
     .level-note { font-size: 14px; font-weight: 600; text-align: center; opacity: .95; }
     .auto { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .kid-name { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 15px; font-weight: 700; }
+    .kid-name input { width: 150px; padding: 8px 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #2d1f45; font: inherit; font-size: 16px; }
     .auto input { width: 20px; height: 20px; accent-color: #ff3cac; }
     @keyframes pop { from { opacity: 0; transform: translateY(20px) scale(.92); } }
 
@@ -418,6 +420,7 @@
       <div class="levels" id="levels" role="group" aria-label="학년 고르기"><span>학년</span></div>
       <p class="level-note" id="levelNote"></p>
       <label class="auto"><input type="checkbox" id="autoOn" checked> 🎤 저절로 듣기 (15초 기다린 뒤 다음 이야기)</label>
+      <label class="kid-name">아이 이름 <input id="kidName" type="text" lang="en" maxlength="20" placeholder="영어로 (예: Alex)" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
     </div>
     <div class="friends" id="friends"></div>
     <details class="missed" id="missed" hidden>
@@ -1417,12 +1420,34 @@
 
     // ───────────────────────── 대답 정하기 ─────────────────────────
     // then: 'next' 다음 질문, 'same' 같은 질문 다시, 'end' 작별
+    // 아이 발음을 음성 인식이 자주 잘못 적는 낱말. 적힌 대로는 못 알아들을 때만 바꿔 본다
+    const SOUNDS = [[/\b(art|arts|ars|earse|erse|urs|orth|birth|worth)\b/i, 'earth'], [/\b(warning|worming|warm in)\b/i, 'warming'], [/\b(department|a part ?men?t?|a pavement)\b/i, 'apartment']];
+    const soundsLike = text => SOUNDS.filter(([re]) => re.test(text)).map(([re, to]) => text.replace(re, to));
+    // "I mean earth, not art": 앞에서 한 말의 낱말을 바로잡는다. 바꿀 자리를 모르면 바로잡은 말만 돌려준다
+    let lastText = '';
+    function corrected(t) {
+      const m = /^ (?:no |oh |sorry )*i (?:mean|meant|said) (?:the )?(.+?)(?: not (?:the |an? )?(.+))? $/.exec(t);
+      if (!m) return null;
+      const [, right, wrong] = m;
+      const re = wrong ? new RegExp(`\\b${esc(wrong)}\\b`, 'i') : (SOUNDS.find(([, to]) => to === right) || [])[0];
+      return re && re.test(lastText) ? lastText.replace(re, right) : right;
+    }
     function respond(raw) {
+      const fixed = corrected(norm(raw));
+      if (fixed) {
+        const r = answerTo(fixed);
+        if (r.strong) return { ...r, heardAs: fixed };
+      }
+      return answerTo(raw);
+    }
+    function answerTo(raw) {
       const t = norm(raw), q = cur;
       const n = t.trim() ? t.trim().split(' ').length : 0;
       const nameQ = ['name', 'petname'].includes(q.type);
       const cared = KNOW.care(t);
       if (cared) return { say: cared, then: 'next', strong: true };
+      const lonely = DAILY.lonely(t);
+      if (lonely) return { say: lonely.say, then: 'next', follow: DAILY.follow(lonely.next, t, used), strong: true };
       const secret = DAILY.secret(t);
       if (secret) return { say: secret, then: 'next', strong: true };
       const want = !nameQ && KNOW.wantTopic(t);
@@ -1650,7 +1675,7 @@
     $('earClear').addEventListener('click', () => { EAR.clear(); renderEar(); });
     $('earCopy').addEventListener('click', async () => {
       const text = [navigator.userAgent, `audioSession ${navigator.audioSession ? 'O' : 'X'}`,
-        ...EAR.list().map(x => `${new Date(x.at).toLocaleTimeString('ko-KR')} ${earLine(x)}${x.sec === undefined ? '' : ` · 켜기 ${x.openMs}ms · 크기 ${x.peak}`}`)].join('\n');
+        ...EAR.list().map(x => `${new Date(x.at).toLocaleTimeString('ko-KR')} ${earLine(x)}${x.sec === undefined ? '' : ` · 켜기 ${x.openMs}ms · 크기 ${x.peak} · 소리 ${x.loud}ms · 소음 ${x.floor}${x.more?.length ? ` · 다른 후보: ${x.more.join(' / ')}` : ''}`}`)].join('\n');
       try { await navigator.clipboard.writeText(text); $('earCopy').textContent = '복사했어요'; } catch (e) { $('earCopy').textContent = '복사할 수 없어요'; }
       setTimeout(() => { $('earCopy').textContent = '복사하기'; }, 2000);
     });
@@ -1856,8 +1881,16 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     let queue = [], answered = 0, gotSticker = false, chatId = 0;
     let chatTheme = 'mix', lastFact = null, said = new Set(), words = new Set(), used = new Set(), memory = [];   // 이번 대화의 주제, 방금 한 이야기, 들려준 이야기, 따라 한 낱말, 물어본 일상 질문, 기억한 말
     let userName = load(NAME_KEY, '') || '';
+    // 음성 인식은 이름을 자주 잘못 적는다. 어른이 적어 두면 이름을 묻지 않고 그 이름으로 부른다 (이 기기에만 저장)
+    const kidName = $('kidName');
+    kidName.addEventListener('input', () => {
+      const n = kidName.value.replace(/[^A-Za-z' -]/g, '').replace(/\s+/g, ' ').trim();
+      userName = n && n[0].toUpperCase() + n.slice(1);
+      save(NAME_KEY, userName);
+    });
 
     function renderPick() {
+      kidName.value = userName;
       const got = stickers();
       const box = $('friends');
       box.innerHTML = '';
@@ -1953,6 +1986,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       gotSticker = false;
       chatTheme = theme;
       lastFact = null;
+      lastText = '';
       said = new Set();
       words = new Set();
       used = new Set();
@@ -2024,6 +2058,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       meEl.textContent = text;
       hintEl.textContent = '';
       const r = respond(text);
+      lastText = r.heardAs || text;
       // 아이가 누른 예시 문장을 아이 목소리로 한 번 읽어 준다 (따라 말하기). 녹음이 있는 문장만
       if (echo && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: rate(), fallback: false })) return;
       const missed = r.miss || (r.note && { text, asked: cur.say });
@@ -2260,6 +2295,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           micBtn.classList.toggle('listening', state === 'listen');
           if (state === 'listen') watchDeaf(); else clearTimeout(deaf);
         };
+        // 짧은 소음이나 잘 안 들린 말을 모델이 "You"로 적는 버릇이 있다. 질문에 맞는 대답일 때만 받는다
+        r.accept = texts => !/^(you|thank you)\W*$/i.test(texts[0]) || texts.some(a => respond(a).strong);
         r.onmiss = () => { heardEl.textContent = '잘 안 들렸어요. 한 번 더 말해 볼까요?'; };
         r.onlevel = v => micBtn.style.setProperty('--lv', v.toFixed(2));
       } else watchDeaf();
@@ -2303,7 +2340,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         micLabel.textContent = '영어로 말하기';
         if (finalAlts && finalAlts[0]) {
           // 여러 후보 중 알아들을 수 있는 문장을 고른다
-          const best = finalAlts.find(a => respond(a).strong) || finalAlts[0];
+          const best = [...finalAlts, ...finalAlts.flatMap(soundsLike)].find(a => respond(a).strong) || finalAlts[0];
           heardEl.textContent = `“${best}” 👍`;
           handleInput(best, { echo: false });
           return;
