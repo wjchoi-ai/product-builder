@@ -1,0 +1,103 @@
+# 일상 대화 시험 (형식은 check.js 4번). 아이가 한 말을 못 알아들으면 여기에 더한다. '-'는 이야기가 끝난다는 뜻
+# 먼저 꺼낸 말
+I went to the zoo with my dad => o_zoo
+We go to the park with mommy => o_who
+tomorrow I will go to the beach => o_beach
+I'm going to grandma's house tomorrow => o_grand
+I am so hungry => f_hungry
+my tummy hurts => b_rest
+I have a cold => b_rest
+I hurt my knee => b_rest
+I lost my tooth => b_brush
+I played soccer with my friends => p_who
+I play with my friends => fr_play
+my friend is mean => fr_sorry
+my brother took my toy => f_angry
+I have two sisters => fam_play
+I love my mom => fam_do
+mom is cooking => fam_do
+My mom is angry => f_hug
+I got a new toy => t_share
+Santa gave me a present => bd_give
+today is my birthday => bd_cake
+I have a dog => a_care
+my dog is cute => a_care
+I want a puppy => a_care
+it's raining => w_rain
+It's snowing => w_snow
+I'm cold => w_wear
+I'm not cold => d_best
+I don't like school => s_recess
+I go to kindergarten => s_do
+my teacher is nice => s_do
+I have homework => s_ready
+I cried => f_sad
+I miss my grandma => f_better
+I'm scared => f_scared
+I had a bad dream => n_good
+I can't sleep => n_with
+I'm bored => f_bored
+I drew a cat => t_draw
+I made a robot => t_big
+I'm watching TV => k_char
+I like dancing => k_song
+I woke up => d_first
+I want to go home => h_like
+It's Sunday => d_today
+# 질문에 대한 대답
+d_wake :: 7 o'clock => d_who
+d_who :: my mom wakes me up => d_first
+d_first :: brush teeth => d_dress
+d_today :: I ate ice cream => m_what
+d_today :: nothing => h_do
+fam_who :: mommy daddy and my sister => fam_play
+fam_nice :: no it's mine => fam_do
+fr_play :: we play tag => fr_fast
+fr_fast :: my friend is faster => fr_like
+p_inout :: outside => p_out
+p_who :: with my dad => p_win
+m_what :: rice and kimchi => m_good
+m_good :: no it's too spicy => m_who
+m_veg :: yes I like cucumber => m_cook
+s_do :: painting => s_recess
+s_teacher :: she is beautiful => s_recess
+w_today :: not cold => w_out
+n_sleep :: ten => n_before
+n_with :: yes with my rabbit => n_dream
+h_room :: I don't have a room => h_do
+o_where :: swimming pool => o_beach
+a_like :: I like both => a_touch
+b_teeth :: it is shaking => b_brush
+f_sad :: because my friend go away => fr_sorry
+k_when :: my mom reads to me => -
+# 친구에게 묻는 말
+? how are you feeling? do you miss me?
+? what did you do today?
+? what do you like?
+? do you want to be my friend?
+? where is your mom?
+? are you okay?
+? what do you want to eat?
+? did you eat lunch?
+? did you sleep well?
+? what makes you happy?
+? can you tell me a story?
+? why are you so soft?
+? do you poop?
+? what do you play?
+? do you want some candy?
+# 짧은 말
+~ I like you
+~ wow
+~ me too
+~ really
+~ look at me
+~ your ears are long
+~ it's too hard
+~ I don't want to talk
+~ I am strong
+~ I like trains
+~ I want a robot
+~ I don't have a brother
+~ let's go
+~ this is fun

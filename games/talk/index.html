@@ -59,11 +59,13 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       gap: 26px;
       padding: 10px 20px 40px;
       color: #fff;
     }
+    /* 가운데에 두되, 화면보다 길면 위쪽이 잘리지 않고 스크롤되게 */
+    .pick > :first-child { margin-top: auto; }
+    .pick > .friends { margin-bottom: auto; }
     .pick h2 { font-size: clamp(26px, 5vw, 40px); font-weight: 900; text-align: center; text-shadow: 0 4px 20px rgba(0, 0, 0, .2); }
     .pick h2 small { display: block; font-size: .5em; font-weight: 700; opacity: .9; margin-top: 4px; }
     .friends { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
@@ -80,6 +82,8 @@
       animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) both;
     }
     .friend:nth-child(2) { animation-delay: .08s; }
+    .friend:nth-child(3) { animation-delay: .16s; }
+    .friend:nth-child(4) { animation-delay: .24s; }
     .friend:hover { transform: translateY(-6px) scale(1.03); }
     .friend svg { display: block; width: 150px; height: 165px; margin: 0 auto 8px; }
     .friend b { display: block; font-size: 28px; font-weight: 900; }
@@ -122,24 +126,44 @@
       box-shadow: 0 20px 50px rgba(0, 0, 0, .2);
       background: linear-gradient(#9fdcff, #d9f3ff 62%, #7ccf6a 62%, #5fb554);
     }
-    .scene.forest { background: linear-gradient(#bfe8c8, #e8f7df 62%, #8fca6a 62%, #6aa94c); }
     .scene .sun {
       position: absolute; top: 18px; right: 24px;
       width: 54px; height: 54px; border-radius: 50%;
       background: #ffe66d; box-shadow: 0 0 40px 10px rgba(255, 230, 109, .7);
     }
-    .scene .trunk {
-      position: absolute; left: 6%; bottom: 38%;
-      width: 60px; height: 70%;
-      border-radius: 14px 14px 0 0;
-      background: linear-gradient(90deg, #7a4e2d, #a06a3d 50%, #7a4e2d);
+    .scene.room .sun { display: none; }
+    /* 토리의 방: 별이 보이는 창문과 포근한 바닥 */
+    .scene.room { background: linear-gradient(#c9d3ee, #dfe4f6 66%, #b99f8c 66%, #a98d79); }
+    .scene .window { display: none; }
+    .scene.room .window {
+      display: block;
+      position: absolute; left: 7%; top: 30%;
+      width: clamp(76px, 24%, 150px); aspect-ratio: 4 / 5;
+      border: 8px solid #fff; border-radius: 999px 999px 14px 14px;
+      background:
+        radial-gradient(circle at 25% 38%, #fff 0 2px, transparent 3px),
+        radial-gradient(circle at 72% 30%, #fff 0 2px, transparent 3px),
+        radial-gradient(circle at 48% 58%, #fff 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 80% 66%, #fff 0 2px, transparent 3px),
+        radial-gradient(circle at 22% 76%, #fff 0 1.5px, transparent 2.5px),
+        linear-gradient(#2c3a78, #6573b8);
+      box-shadow: 0 8px 20px rgba(60, 60, 110, .2);
     }
-    .scene .trunk::before {
-      content: ""; position: absolute; left: -70px; top: -60px;
-      width: 200px; height: 140px; border-radius: 50%;
-      background: #4f9a55; box-shadow: 60px 30px 0 -10px #5fb05f;
+    .scene.room::before {
+      content: ""; position: absolute; left: 50%; bottom: -9%;
+      width: min(92%, 520px); height: 30%; border-radius: 50%;
+      background: #f3ead9; box-shadow: inset 0 0 0 12px #e3d3ba;
+      translate: -50% 0;
     }
-    .scene:not(.forest) .trunk, .scene.forest .sun { display: none; }
+    /* 토희의 꽃밭 */
+    .scene.meadow { background: linear-gradient(#ffd9e4, #fff3e6 62%, #a5da85 62%, #7fc266); }
+    .scene.meadow::before {
+      content: ""; position: absolute; top: 64%; left: 0; right: 0; height: 54px;
+      background:
+        radial-gradient(circle, #fff 0 4px, transparent 5px) 0 0 / 74px 62px,
+        radial-gradient(circle, #ff8fb1 0 5px, transparent 6px) 30px 26px / 98px 78px,
+        radial-gradient(circle, #ffd54a 0 4px, transparent 5px) 56px 10px / 122px 70px;
+    }
 
     /* 말풍선 */
     .bubble {
@@ -181,27 +205,30 @@
       gap: 4%;
       padding-top: 18px;
     }
-    .actor .char { height: 100%; max-height: 420px; aspect-ratio: 200 / 220; }
+    .actor .char { min-width: 0; height: 100%; max-height: 420px; aspect-ratio: 200 / 220; }
     .char svg { display: block; width: 100%; height: 100%; overflow: visible; }
     .actor .char { animation: bob 3s ease-in-out infinite; transform-origin: bottom center; }
     .actor .char.hop { animation: hop .6s ease; }
     @keyframes bob { 50% { transform: translateY(-6px); } }
     @keyframes hop { 30% { transform: translateY(-40px) scale(1.04); } 60% { transform: none; } 75% { transform: translateY(-12px); } }
-    .prop { align-self: flex-end; margin-bottom: 4%; animation: pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+    .prop { flex: none; align-self: flex-end; margin-bottom: 4%; animation: pop .5s cubic-bezier(.2, 1.4, .4, 1) both; }
     .prop svg { display: block; height: clamp(60px, 12vh, 110px); width: auto; }
+    .prop svg.two-rows { height: clamp(90px, 19vh, 170px); }
     .prop:empty { display: none; }
 
-    /* 캐릭터 SVG 움직임: 눈 깜빡임, 말할 때 입, 꼬리 */
+    /* 캐릭터 SVG 움직임: 눈 깜빡임, 귀, 말할 때 입 */
     .eye { transform-box: fill-box; transform-origin: center; animation: blink 4.2s infinite; }
     @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
-    .mouth { transform-box: fill-box; transform-origin: center top; transform: scaleY(.35); transition: transform .1s; }
-    .talking .mouth { animation: talk .24s ease-in-out infinite alternate; }
-    @keyframes talk { from { transform: scaleY(.35); } to { transform: scaleY(1.2); } }
-    .tail { transform-box: fill-box; }
-    .dog .tail { transform-origin: left bottom; animation: wag .5s ease-in-out infinite alternate; }
-    .squirrel .tail { transform-origin: left bottom; animation: swish 2.4s ease-in-out infinite alternate; }
-    @keyframes wag { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
-    @keyframes swish { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+    .bunny .ear.l { animation: earL 3.4s ease-in-out infinite alternate; }
+    .bunny .ear.r { animation: earR 3.4s ease-in-out infinite alternate; }
+    @keyframes earL { from { transform: rotate(-.8deg); } to { transform: rotate(1.6deg); } }
+    @keyframes earR { from { transform: rotate(.8deg); } to { transform: rotate(-1.6deg); } }
+    /* 토끼 입: 조금 벌린 그림(m1)과 크게 벌린 그림(m2)을 말소리처럼 고르지 않은 박자로 바꾼다 */
+    .bunny .m1, .bunny .m2 { opacity: 0; }
+    .talking .bunny .m1 { animation: say1 1.44s step-end infinite; }
+    .talking .bunny .m2 { animation: say2 1.44s step-end infinite; }
+    @keyframes say1 { 0%, 25%, 42%, 67%, 92% { opacity: 1; } 8%, 33%, 50%, 75% { opacity: 0; } }
+    @keyframes say2 { 0%, 25%, 42%, 67%, 83% { opacity: 0; } 8%, 50%, 75% { opacity: 1; } }
 
     /* 오른쪽: 답 고르기 */
     .panel {
@@ -303,6 +330,22 @@
     }
     .bye:disabled { opacity: .5; cursor: default; }
 
+    /* 이야깃거리 고르기 */
+    .themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 640px; margin-bottom: 8px; }
+    .themes button { padding: 7px 13px; border-radius: 999px; background: rgba(255, 255, 255, .25); color: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; }
+    .themes button[aria-pressed="true"] { background: #fff; color: #2d1f45; }
+    .levels button.pre { width: auto; padding-inline: 10px; }
+
+    /* 부모용: 못 알아들은 말 */
+    .missed { width: min(100%, 520px); margin: 4px auto 0; padding: 10px 16px; border-radius: 16px; background: rgba(255, 255, 255, .92); color: #2d1f45; font-size: 14px; text-align: left; }
+    .missed summary { cursor: pointer; font-weight: 700; }
+    .missed p { margin: 8px 0; }
+    .missed ul { max-height: 200px; overflow: auto; margin: 0 0 10px; padding-left: 20px; }
+    .missed li { margin: 4px 0; overflow-wrap: anywhere; }
+    .missed small { color: #6b5f80; }
+    .missed .row { display: flex; gap: 8px; }
+    .missed button { padding: 7px 14px; border-radius: 999px; background: #2d1f45; color: #fff; font-size: 13px; font-weight: 700; }
+
     /* 스티커 받음 알림 */
     .toast {
       position: absolute; z-index: 3; left: 50%; bottom: 16px;
@@ -331,7 +374,8 @@
       .bubble { padding: 12px 46px 12px 16px; border-radius: 20px; }
       .bubble .en { font-size: 19px; }
       .bubble .ko { font-size: 14px; }
-      .prop svg { height: clamp(40px, 7vh, 60px); }
+      .prop svg { height: clamp(40px, 7vh, 60px); max-width: 44vw; }
+      .prop svg.two-rows { height: clamp(68px, 12vh, 104px); }
       .panel { max-height: 55vh; padding: 12px; gap: 8px; border-radius: 22px; }
       .choices { flex-direction: row; flex-wrap: wrap; }
       .choice { padding: 7px 12px; border-radius: 14px; }
@@ -341,14 +385,21 @@
       .mic { padding: 10px 20px; font-size: 16px; }
       .type input { padding: 9px 14px; font-size: 16px; }
       .hint { font-size: 13px; }
-      .friend { width: 160px; padding: 12px 12px 16px; }
+      .friends { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); gap: 14px; }
+      .themes { flex-wrap: nowrap; justify-content: flex-start; width: 100vw; max-width: 100vw; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+      .themes button { flex: none; }
+      .levels { flex-wrap: nowrap; gap: 5px; font-size: 15px; }
+      .levels > span { display: none; }
+      .levels button { width: 40px; min-width: 0; padding-inline: 0; }
+      .levels button.pre { width: 56px; white-space: nowrap; }
+      .level-note { word-break: keep-all; text-align: center; }
+      .friend { width: auto; padding: 12px 8px 16px; }
       .friend svg { width: 110px; height: 121px; }
       .friend b { font-size: 22px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
-      .mouth { transform: none; }
     }
   </style>
 </head>
@@ -362,17 +413,24 @@
   <section class="pick" id="pick">
     <h2>누구랑 이야기할까요?<small>Who do you want to talk to?</small></h2>
     <div class="settings">
+      <div class="themes" id="themes" role="group" aria-label="이야깃거리 고르기"></div>
       <div class="levels" id="levels" role="group" aria-label="학년 고르기"><span>학년</span></div>
       <p class="level-note" id="levelNote"></p>
       <label class="auto"><input type="checkbox" id="autoOn" checked> 🎤 저절로 듣기 (15초 기다린 뒤 다음 이야기)</label>
     </div>
     <div class="friends" id="friends"></div>
+    <details class="missed" id="missed" hidden>
+      <summary id="missedSum"></summary>
+      <p>친구가 준비된 답을 찾지 못한 말이에요. 이 기기에만 저장되고 밖으로 보내지 않아요.</p>
+      <ul id="missedList"></ul>
+      <div class="row"><button type="button" id="missedCopy">복사하기</button><button type="button" id="missedClear">지우기</button></div>
+    </details>
   </section>
 
   <section class="chat" id="chat" hidden>
     <div class="scene" id="scene">
       <div class="sun"></div>
-      <div class="trunk"></div>
+      <div class="window"></div>
       <div class="bubble" id="bubble" aria-live="polite">
         <p class="en" id="sayEn"></p>
         <p class="ko" id="sayKo"></p>
@@ -411,67 +469,45 @@
     </div>
   </section>
 
+  <script src="topics-facts.js"></script>
+  <script src="topics-scenes.js"></script>
+  <script src="fallback.js"></script>
+  <script src="topics.js"></script>
+  <script src="daily-data.js"></script>
+  <script src="daily.js"></script>
   <script>
     // ───────────────────────── 캐릭터 그림 ─────────────────────────
-    // .eye는 깜빡이고, .mouth는 말할 때 움직이고, .tail은 흔들린다
-    const DOG_SVG = `
-      <svg viewBox="0 0 200 220" class="dog" aria-hidden="true">
-        <path class="tail" d="M146 176 Q178 160 176 124 Q184 128 186 140 Q190 176 150 190Z" fill="#c98b4f"/>
-        <ellipse cx="100" cy="172" rx="56" ry="46" fill="#dba26a"/>
-        <ellipse cx="100" cy="182" rx="32" ry="32" fill="#f7e2c4"/>
-        <ellipse cx="74" cy="212" rx="18" ry="10" fill="#e8b77f"/>
-        <ellipse cx="126" cy="212" rx="18" ry="10" fill="#e8b77f"/>
-        <path d="M58 130 Q100 146 142 130 L140 140 Q100 156 60 140Z" fill="#ff4d6d"/>
-        <circle cx="100" cy="150" r="7" fill="#ffd54a" stroke="#d9a400" stroke-width="2"/>
-        <ellipse cx="44" cy="80" rx="20" ry="40" fill="#8b5a2b" transform="rotate(18 44 80)"/>
-        <ellipse cx="156" cy="80" rx="20" ry="40" fill="#8b5a2b" transform="rotate(-18 156 80)"/>
-        <circle cx="100" cy="86" r="56" fill="#e7b37a"/>
-        <ellipse cx="72" cy="58" rx="16" ry="12" fill="#f3cd9e" opacity=".7"/>
-        <ellipse cx="100" cy="112" rx="30" ry="22" fill="#fff4e3"/>
-        <g class="eye"><circle cx="78" cy="80" r="8" fill="#2d1f45"/><circle cx="81" cy="77" r="2.6" fill="#fff"/></g>
-        <g class="eye"><circle cx="122" cy="80" r="8" fill="#2d1f45"/><circle cx="125" cy="77" r="2.6" fill="#fff"/></g>
-        <circle cx="64" cy="100" r="8" fill="#ff9aa8" opacity=".6"/>
-        <circle cx="136" cy="100" r="8" fill="#ff9aa8" opacity=".6"/>
-        <ellipse cx="100" cy="100" rx="10" ry="7" fill="#3a2a20"/>
-        <path d="M100 107 V113 M88 113 Q100 120 112 113" stroke="#3a2a20" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-        <g class="mouth"><ellipse cx="100" cy="124" rx="10" ry="9" fill="#a3324a"/><ellipse cx="100" cy="129" rx="6" ry="4" fill="#ff8fa3"/></g>
+    // 토끼 인형 토리·토희: 배경을 지운 인형 사진(img/*.webp)을 층층이 겹친다. 그림과 아래 값은 tools/talk-bunny/make_photo.py가 만든다
+    // 말할 때는 입이 조금(mouth1)·크게(mouth2) 벌어진 얼굴 아래쪽을 번갈아 보여 준다
+    const BUNNY = {
+      tori: { size: [1095, 1128], eyes: [[437.7, 178.7], [662.8, 178.8]], pivots: [[421, 189], [711, 189]],
+        box: { head: [377, 2, 364, 353], mouth1: [486, 300, 141, 66], mouth2: [486, 300, 141, 81], earl: [2, 122, 450, 512], earr: [695, 118, 398, 502], body: [153, 7, 841, 1119] } },
+      tohee: { size: [1090, 1315], eyes: [[428.1, 189.2], [649.5, 189.2]], pivots: [[373, 205], [728, 195]],
+        box: { head: [342, 2, 404, 420], mouth1: [470, 337, 141, 98], mouth2: [470, 337, 141, 112], earl: [2, 159, 389, 519], earr: [705, 142, 383, 514], body: [22, 25, 1008, 1288] } }
+    };
+    function bunnySVG(name) {
+      const { size: [W, H], eyes, pivots, box } = BUNNY[name];
+      const layer = (k, cls = '') => { const [x, y, w, h] = box[k]; return `<image class="${cls}" href="img/${name}-${k}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/>`; };
+      const ear = (k, side, [x, y]) => `<g class="ear ${side}" style="transform-origin: ${x}px ${y}px">${layer(k)}</g>`;
+      const eye = ([x, y]) => `<g class="eye"><circle cx="${x}" cy="${y}" r="17.5" fill="#2b2229" opacity=".28"/><circle cx="${x}" cy="${y}" r="14.5" fill="#141016"/><circle cx="${x}" cy="${y + 4}" r="9.5" fill="#3b323c" opacity=".55"/><ellipse cx="${x - 4.5}" cy="${y - 5.5}" rx="4.6" ry="3.8" fill="#fff" opacity=".92"/></g>`;
+      return `
+      <svg viewBox="0 0 ${W} ${H + 12}" preserveAspectRatio="xMidYMax meet" class="bunny" aria-hidden="true">
+        <ellipse cx="${W / 2 - 10}" cy="${H - 14}" rx="${W * .3}" ry="22" fill="#2b2533" opacity=".16"/>
+        ${layer('body')}${ear('earl', 'l', pivots[0])}${ear('earr', 'r', pivots[1])}
+        ${layer('head')}${eyes.map(eye).join('')}
+        ${layer('mouth1', 'm1')}${layer('mouth2', 'm2')}
       </svg>`;
-
-    const SQUIRREL_SVG = `
-      <svg viewBox="0 0 200 220" class="squirrel" aria-hidden="true">
-        <path class="tail" d="M140 210 Q196 200 196 140 Q196 70 150 40 Q120 22 112 48 Q140 60 150 96 Q160 140 132 170Z" fill="#c4692f"/>
-        <path d="M150 190 Q182 176 182 136 Q180 86 150 58 Q136 50 132 58 Q156 76 162 112 Q168 150 146 176Z" fill="#e39556" opacity=".8"/>
-        <ellipse cx="94" cy="172" rx="46" ry="44" fill="#d98443"/>
-        <ellipse cx="94" cy="180" rx="28" ry="32" fill="#f8dcb6"/>
-        <ellipse cx="72" cy="212" rx="16" ry="9" fill="#c4692f"/>
-        <ellipse cx="116" cy="212" rx="16" ry="9" fill="#c4692f"/>
-        <path d="M54 34 L64 4 L80 38Z" fill="#c4692f"/><path d="M62 30 L65 14 L74 34Z" fill="#f8b89a"/>
-        <path d="M134 34 L124 4 L108 38Z" fill="#c4692f"/><path d="M126 30 L123 14 L114 34Z" fill="#f8b89a"/>
-        <circle cx="94" cy="82" r="52" fill="#e08a48"/>
-        <ellipse cx="94" cy="108" rx="34" ry="24" fill="#fbe6cb"/>
-        <g class="eye"><ellipse cx="72" cy="76" rx="9" ry="11" fill="#2d1f45"/><circle cx="75" cy="72" r="3.2" fill="#fff"/></g>
-        <g class="eye"><ellipse cx="116" cy="76" rx="9" ry="11" fill="#2d1f45"/><circle cx="119" cy="72" r="3.2" fill="#fff"/></g>
-        <circle cx="56" cy="98" r="9" fill="#ff8f8f" opacity=".55"/>
-        <circle cx="132" cy="98" r="9" fill="#ff8f8f" opacity=".55"/>
-        <ellipse cx="94" cy="96" rx="6" ry="4.5" fill="#8a3b3b"/>
-        <path d="M94 100 V105 M84 105 Q94 111 104 105" stroke="#8a3b3b" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <g class="mouth"><ellipse cx="94" cy="114" rx="8" ry="7" fill="#9b2f3f"/></g>
-        <rect x="89" y="106" width="5" height="7" rx="1" fill="#fff"/><rect x="95" y="106" width="5" height="7" rx="1" fill="#fff"/>
-        <ellipse cx="94" cy="158" rx="13" ry="15" fill="#a8672e"/>
-        <path d="M80 152 Q94 136 108 152 Q94 146 80 152Z" fill="#6b4220"/>
-        <ellipse cx="78" cy="160" rx="9" ry="7" fill="#e08a48"/>
-        <ellipse cx="110" cy="160" rx="9" ry="7" fill="#e08a48"/>
-      </svg>`;
-
+    }
+    const TORI_SVG = bunnySVG('tori'), TOHEE_SVG = bunnySVG('tohee');
 
     // 문제에 쓰는 소품
-    const ACORN = '<g><ellipse cx="0" cy="8" rx="13" ry="16" fill="#b5713a"/><path d="M-16 -2 Q0 -18 16 -2 Q0 4 -16 -2Z" fill="#6b4220"/><rect x="-1.5" y="-18" width="3" height="8" fill="#6b4220"/></g>';
-    const BONE = '<g><rect x="-16" y="-4" width="32" height="8" rx="3" fill="#fff6e6"/><circle cx="-16" cy="-5" r="6" fill="#fff6e6"/><circle cx="-16" cy="5" r="6" fill="#fff6e6"/><circle cx="16" cy="-5" r="6" fill="#fff6e6"/><circle cx="16" cy="5" r="6" fill="#fff6e6"/></g>';
+    const BLUEBERRY = '<g><circle r="16" fill="#5468c4" stroke="#3b4c9c" stroke-width="2"/><path d="M0 -10 L3 -5 L8 -5 L5 -1 L6 4 L0 1.5 L-6 4 L-5 -1 L-8 -5 L-3 -5Z" fill="#2f3d80"/><circle cx="-8" cy="6" r="3" fill="#fff" opacity=".45"/></g>';
+    const CARROT = '<g transform="rotate(14)"><path d="M0 -8 Q-9 -20 -7 -25 Q-2 -22 0 -14 Q0 -24 4 -28 Q8 -20 2 -8Z" fill="#4fa84a"/><path d="M-9 -7 Q0 -13 9 -7 Q8 10 0 25 Q-8 10 -9 -7Z" fill="#ff8c2e"/><path d="M-7 1 H-1 M7 7 H2" stroke="#d96a10" stroke-width="2" stroke-linecap="round"/></g>';
     const PROPS = {
-      ball: '<svg viewBox="0 0 80 80" aria-label="빨간 공"><circle cx="40" cy="40" r="36" fill="#ff3b3b"/><path d="M8 34 Q40 50 72 34" stroke="#fff" stroke-width="6" fill="none"/><circle cx="28" cy="24" r="8" fill="#fff" opacity=".5"/></svg>',
-      bones: `<svg viewBox="0 0 170 44" aria-label="뼈다귀 네 개" style="filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))">${[24, 64, 106, 146].map(x => `<g transform="translate(${x} 22) rotate(-20)">${BONE}</g>`).join('')}</svg>`,
-      acorns: `<svg viewBox="0 0 120 50" aria-label="도토리 세 개">${[20, 60, 100].map(x => `<g transform="translate(${x} 26)">${ACORN}</g>`).join('')}</svg>`,
-      leaf: '<svg viewBox="0 0 80 80" aria-label="주황색 나뭇잎"><path d="M40 6 L48 26 L68 20 L60 38 L76 46 L56 52 L60 70 L40 60 L20 70 L24 52 L4 46 L20 38 L12 20 L32 26Z" fill="#ff8c1a" stroke="#d96800" stroke-width="2" stroke-linejoin="round"/><path d="M40 60 V78 M40 58 L40 22" stroke="#a35000" stroke-width="3" stroke-linecap="round"/></svg>'
+      moon: '<svg viewBox="0 0 80 80" aria-label="노란 달"><circle cx="40" cy="40" r="35" fill="#ffdc3d" stroke="#efb800" stroke-width="3"/><g fill="#f2bf1d" opacity=".6"><circle cx="28" cy="28" r="7"/><circle cx="52" cy="46" r="9"/><circle cx="30" cy="55" r="5"/></g></svg>',
+      blueberries: `<svg viewBox="0 0 120 80" class="two-rows" aria-label="블루베리 다섯 개">${[[20, 20], [60, 20], [100, 20], [40, 58], [80, 58]].map(([x, y]) => `<g transform="translate(${x} ${y})">${BLUEBERRY}</g>`).join('')}</svg>`,
+      tulip: '<svg viewBox="0 0 60 90" aria-label="분홍색 튤립"><path d="M30 42 V88" stroke="#3f9144" stroke-width="5" stroke-linecap="round"/><path d="M30 80 Q8 74 7 50 Q26 56 30 80 Q34 56 53 50 Q52 74 30 80Z" fill="#58b45a"/><path d="M10 8 L20 17 L30 4 L40 17 L50 8 Q54 44 30 46 Q6 44 10 8Z" fill="#ff7fb0" stroke="#e4558d" stroke-width="2" stroke-linejoin="round"/></svg>',
+      carrots: `<svg viewBox="0 0 128 118" class="two-rows" aria-label="당근 여섯 개">${[0, 1, 2, 3, 4, 5].map(i => `<g transform="translate(${24 + i % 3 * 40} ${31 + (i > 2 ? 58 : 0)})">${CARROT}</g>`).join('')}</svg>`
     };
 
     // ───────────────────────── 말 다듬기 ─────────────────────────
@@ -527,11 +563,11 @@
         fried chicken|치킨, chicken|치킨, hamburger/burger/cheeseburger|햄버거, hot dog/hotdog|핫도그, french fries/fries|감자튀김,
         spaghetti/pasta|스파게티, ramen/ramyeon/ramyun|라면, noodle|국수, sandwich/sandwiches|샌드위치, cupcake|컵케이크, cake|케이크,
         cookie|쿠키, candy/candies|사탕, chocolate|초콜릿, donut/doughnut|도넛, bread|빵, toast|토스트, cereal|시리얼,
-        pancake|팬케이크, waffle|와플, egg|달걀, fried rice|볶음밥, rice|밥, kimchi|김치, bibimbap|비빔밥, bulgogi|불고기,
+        pancake|팬케이크, waffle|와플, egg|달걀, fried rice|볶음밥, rice|밥, rice cake/tteok|떡, kimchi|김치, bibimbap|비빔밥, bulgogi|불고기,
         tteokbokki/ddeokbokki/tokbokki/topokki|떡볶이, gimbap/kimbap|김밥, dumpling/mandu|만두, sushi|초밥, steak|스테이크,
         soup|수프, salad|샐러드, cheese|치즈, milk|우유, juice|주스, carrot|당근, broccoli|브로콜리, corn|옥수수,
         potato/potatoes|감자, sweet potato/sweet potatoes|고구마, tomato/tomatoes|토마토, popcorn|팝콘, yogurt/yoghurt|요거트, meat|고기,
-        fish|생선, bone|뼈다귀, acorn|도토리, nut|견과류, peanut|땅콩, honey|꿀, jelly/gummy/gummies/gummy bear|젤리,
+        shrimp|새우, beef|소고기, pork|돼지고기, cucumber|오이, spinach|시금치, onion|양파, lollipop|막대사탕, hot chocolate|핫초코, fish|생선, bone|뼈다귀, acorn|도토리, nut|견과류, peanut|땅콩, honey|꿀, jelly/gummy/gummies/gummy bear|젤리,
         mac and cheese|맥앤치즈, taco|타코, curry|카레, pork cutlet/tonkatsu/donkatsu|돈가스, jajangmyeon/jjajangmyeon/black bean noodle|짜장면,
         snack|과자, chips|과자, seaweed|김, tofu|두부, macaron|마카롱, pudding|푸딩, pie|파이, sausage|소시지, bacon|베이컨`,
       color: `sky blue/light blue|하늘색, red|빨간색, blue|파란색, yellow|노란색, green|초록색, pink|분홍색, purple/violet|보라색,
@@ -545,7 +581,7 @@
         kangaroo|캥거루, zebra|얼룩말, butterfly/butterflies|나비, bee|벌, ant|개미, octopus/octopuses|문어, crab|게,
         parrot|앵무새, hedgehog|고슴도치, lizard|도마뱀, cheetah|치타, deer|사슴, otter|수달, seal|물개, sloth|나무늘보,
         alpaca/llama|알파카, gorilla|고릴라, hippo/hippopotamus|하마, crocodile/alligator|악어, jellyfish|해파리, ladybug|무당벌레,
-        beetle|딱정벌레, goldfish|금붕어, capybara|카피바라, quokka|쿼카, raccoon|너구리, camel|낙타, eagle|독수리, peacock|공작`,
+        beetle|딱정벌레, goldfish|금붕어, capybara|카피바라, quokka|쿼카, raccoon|너구리, camel|낙타, eagle|독수리, peacock|공작, spider|거미, snail|달팽이, worm|지렁이, pigeon|비둘기, bug|벌레, dragonfly/dragonflies|잠자리, magpie|까치`,
       sport: `soccer/football|축구, basketball|농구, baseball|야구, swimming/swim|수영, table tennis/ping pong|탁구, tennis|테니스,
         badminton|배드민턴, volleyball|배구, taekwondo/tae kwon do|태권도, running/run/race|달리기, ice skating/skating/skate|스케이트,
         skiing/ski|스키, dodgeball|피구, jump rope/jumping rope|줄넘기, bike/biking/cycling/bicycle|자전거 타기, golf|골프,
@@ -659,6 +695,7 @@
       }
       return best && best.e;
     }
+    window.TALK_DAILY.setup(findEntity);
     function findAll(t, cat) { return DICT[cat].filter(e => e.re.test(t)); }
 
     // 숫자
@@ -677,11 +714,13 @@
     const ORD_EN = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
     // ───────────────────────── 자주 쓰는 말 알아듣기 ─────────────────────────
+    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY;
+    KNOW.setup(norm);
     const RE = {
       yes: / (yes|yeah|yea|yep|yup|sure|of course|definitely|absolutely|let us|i do|i can|i have|i did|i am|i love|i like|ok|okay|uh huh|right|correct|totally|always|a lot) /,
       no: / (no|nope|nah|not|never|i do not|i can not|i have not|i did not|none|nobody|nothing) /,
       bye: / (bye|goodbye|good bye|see you|see ya|gotta go|got to go|i have to go|good night|goodnight|talk to you later|stop talking|i am done) /,
-      repeat: /^ (what|huh|pardon|sorry|excuse me|say (it|that) again|again|repeat|(can|could) you (say|repeat) (it|that) again|slowly|i do not understand|what did you say|i did not (hear|understand)( you)?|one more time)( please)? $/,
+      repeat: /^ (what|huh|pardon|sorry|excuse me|say (it|that) again|again|repeat|(can|could) you (say|repeat) (it|that) again|slowly|i do not understand|what did you say|i did not (hear|understand)( you)?|one more time|what does (it|that) mean|what do you mean)( please)? $/,
       dunno: / (i )?(do not|dont) know | not sure | no idea | i forgot | i am thinking | let me think | hmm+ $/,
       back: / (and you|what about you|how about you|you too|and yours|what about yours|how about yours|do you|are you|can you|did you|have you) $/,
       qStart: /^ (what|where|when|who|whose|why|how|which|do|does|did|can|could|will|would|are|is|am|have|has|should|may|tell me) /,
@@ -875,6 +914,8 @@
         pos: [['Good choice! That sounds like a great plan.', '좋은 선택이야! 멋진 계획이다.']],
         sug: [['I would buy a lot of toys.', '장난감을 잔뜩 살 거야.'], ['I would buy a present for my mom.', '엄마 선물을 살 거야.']] }
     };
+    // 대답을 들은 뒤 이어서 물을 일상 대화 질문 (daily-data.js의 after)
+    for (const [k, id] of Object.entries(DAILY.after)) Q[k].after = id;
     // 처음 두 질문 다음에는 남은 질문을 섞어서 묻는다
     const FIRST = ['name', 'feel'];
     // 대답에 이어서 묻는 질문
@@ -885,14 +926,22 @@
       pos: [["Thank you for telling me! That's so interesting.", '이야기해 줘서 고마워! 정말 재밌다.']],
       sug: [['It was really fun!', '정말 재밌었어!'], ["That's all!", '그게 다야!']] };
 
+    // 아이가 묻는 차례. 예시로 물어볼 만한 질문을 보여 준다 (sug는 askQ가 채운다)
+    const ASK_Q = [{ type: 'ask', say: 'What else do you want to know?', ko: '또 뭐가 궁금해?' }, { type: 'ask', say: 'Do you have another question?', ko: '또 물어보고 싶은 거 있어?' }];
+    const ASK_FIRST = { type: 'ask', say: 'Now you ask me! What do you want to know?', ko: '이제 네가 물어봐! 뭐가 궁금해?' };
+    const ASK_SKIP = ['You ask me!', '네가 물어봐 줘!'];
+
     // 짧은 대꾸
     const L = {
+      askDone: [["Okay! I'll ask you!", '알았어! 내가 물어볼게!'], ["Okay! Let's keep talking!", '좋아! 계속 이야기하자!']],
+      tryWord: ["Let's say it together! One more time.", '같이 말해 보자! 한 번 더.'],
       korean: [['Can you say it in English? You can do it!', '영어로 말해 볼까? 할 수 있어!'], ["Let's try it in English! I'll help you.", '영어로 해 보자! 내가 도와줄게.']],
       empty: [["Hmm? I didn't hear anything.", '응? 아무것도 안 들렸어.']],
       again: [['Okay! Let me say it again, slowly.', '알았어! 천천히 다시 말할게.']],
       dunno: [["That's okay! We can talk about something else.", '괜찮아! 다른 이야기 하자.'], ["No problem! Let's try another one.", '괜찮아! 다른 거 해 보자.']],
       yourTurn: ['Now your turn!', '이제 네 차례야!'],
       so: ['Okay!', '자,'],
+      so2: ['Hee hee! Okay!', '히히! 알았어!'],
       timeout: [["That's okay! Let's talk about something else.", '괜찮아! 다른 이야기 하자.'], ["Are you thinking? Let's try another one!", '생각 중이야? 다른 거 해 보자!']],
       away: ["Are you still there? Talk to me when you're ready!", '아직 거기 있어? 준비되면 말해 줘!'],
       hardQ: [["Hmm, that's a tricky question! I'm not sure.", '음, 어려운 질문이다! 잘 모르겠어.'], ["Ooh, good question! I don't know the answer.", '오, 좋은 질문이야! 답은 잘 모르겠어.']],
@@ -916,12 +965,12 @@
     };
     // 아무 질문에서나 알아듣는 짧은 말. then 'same'이면 같은 질문을 다시 한다
     const SMALL = [
-      { re: / (stupid|dumb|idiot|shut up|hate you|you are ugly|bad dog|bad squirrel|go away) /, say: () => ['Oh... that makes me a little sad. Let\'s use kind words, okay?', '아… 조금 슬퍼. 우리 고운 말 쓰자, 알았지?'] },
+      { re: / (stupid|dumb|idiot|shut up|hate you|you are ugly|bad rabbit|bad bunny) |^ go away $/, say: () => ['Oh... that makes me a little sad. Let\'s use kind words, okay?', '아… 조금 슬퍼. 우리 고운 말 쓰자, 알았지?'] },
       { re: / (joke|something funny|make me laugh) /, say: () => pick(L.jokes), hop: true },
       { re: / i love you /, say: () => ['Aww! I love you too, my friend!', '아잉! 나도 너 정말 좋아해, 친구야!'], hop: true },
       { re: / you are (so |really |very )?(cute|nice|funny|cool|smart|the best|awesome|pretty|sweet|kind|my best friend|my friend) /, say: () => ['Thank you! You are so nice!', '고마워! 너 정말 다정하다!'], hop: true },
-      { re: /^ (thank you|thanks|thank you so much|thanks a lot)( buddy| nutty)? $/, say: () => ["You're welcome!", '천만에!'] },
-      { re: /^ (hi|hello|hey|hiya|good morning|good afternoon)( buddy| nutty| there)? $/, say: () => ['Hi again! Hee hee.', '또 안녕! 히히.'] },
+      { re: /^ (thank you|thanks|thank you so much|thanks a lot)( tori| tory| tohee)? $/, say: () => ["You're welcome!", '천만에!'] },
+      { re: /^ (hi|hello|hey|hiya|good morning|good afternoon)( tori| tory| tohee| there)? $/, say: () => ['Hi again! Hee hee.', '또 안녕! 히히.'] },
       { re: /^ (sorry|i am sorry) $/, say: () => ["That's okay!", '괜찮아!'] },
       { re: / (let us play|play a game|play with me|want to play|lets play) /, play: true }
     ];
@@ -931,174 +980,175 @@
     // react: 이 친구만의 특별한 대꾸 (단어 영어 표기 → [영어, 한국어])
     // own: 이 친구만의 질문
     const FRIENDS = {
-      dog: {
-        name: 'Buddy', ko: '강아지 버디', svg: DOG_SVG, scene: 'park', sticker: '🦴',
-        voice: { prefer: /guy|davis|tony|jason|eric|andrew|brian|christopher|roger|steffan|aaron|evan|nathan|tom|alex|male/i, pitch: 1.3, rate: 1 },
-        species: / (dog|dogs|puppy|puppies|doggy|doggie) /, me: ['a puppy', '강아지'],
-        hello: ["Hi! I'm Buddy. I'm a puppy. Woof woof!", '안녕! 나는 버디야. 나는 강아지야. 멍멍!'],
-        welcome: ["Hi, {name}! It's me, Buddy! Woof! I'm so happy to see you again!", '안녕, {name}! 나야, 버디! 멍! 다시 만나서 정말 기뻐!'],
-        bye: ['Bye-bye! That was so much fun. See you next time! Woof woof!', '안녕! 정말 재밌었어. 다음에 또 만나! 멍멍!'],
-        can: ['run', 'jump', 'swim', 'bark', 'dig', 'catch', 'play', 'sit', 'dance', 'roll', 'fetch', 'smell', 'sniff', 'talk', 'sing', 'walk', 'count', 'speak english', 'shake', 'wag'],
-        cant: ["Hmm, no, I can't. I'm just a puppy!", '음, 아니, 못 해. 나는 강아지인걸!'],
+      tori: {
+        name: 'Tori', ko: '회색 토끼 토리', svg: TORI_SVG, scene: 'room', sticker: '⭐',
+        voice: { prefer: /guy|davis|tony|jason|eric|andrew|brian|christopher|roger|steffan|aaron|evan|nathan|tom|alex|male/i, pitch: 1.35, rate: .95 },
+        species: / (rabbit|rabbits|bunny|bunnies) /, me: ['a bunny', '토끼'],
+        hello: ["Hi! I'm Tori. I'm a soft gray bunny. I love hugs!", '안녕! 나는 토리야. 보들보들한 회색 토끼야. 나는 안아 주는 걸 정말 좋아해!'],
+        welcome: ["Hi, {name}! It's me, Tori! I missed you. Big hug!", '안녕, {name}! 나야, 토리! 보고 싶었어. 꼭 안아 줄게!'],
+        bye: ['Bye-bye! Talking with you makes me so happy. Sweet dreams!', '안녕! 너랑 이야기하면 정말 행복해. 좋은 꿈 꿔!'],
+        can: ['hug', 'hop', 'jump', 'sleep', 'read', 'listen', 'cuddle', 'run', 'dance', 'sing', 'count', 'talk', 'play', 'sit', 'walk', 'speak english'],
+        cant: ["Hmm, no, I can't. But I give the best hugs!", '음, 아니, 못 해. 그래도 안아 주기는 내가 최고야!'],
         profile: {
-          name: ['My name is Buddy! B, U, D, D, Y.', '내 이름은 버디야! 비, 유, 디, 디, 와이.'],
-          age: ["I'm two years old. I'm still a puppy!", '나는 두 살이야. 아직 강아지야!'],
-          home: ['I live in a little red doghouse next to the park.', '나는 공원 옆 작은 빨간 개집에 살아.'],
-          feel: ["I'm super happy! My tail is wagging!", '나는 엄청 신나! 꼬리가 살랑살랑해!'],
-          doing: ["I'm talking with you! And I'm looking for my ball.", '너랑 이야기하고 있지! 그리고 내 공을 찾고 있어.'],
-          fun: ['I love to run, play fetch, and dig in the sand!', '나는 달리기, 공 물어 오기, 모래 파기를 좋아해!'],
-          food: ['Bones! Crunchy, yummy bones!', '뼈다귀! 바삭바삭 맛있는 뼈다귀!'],
-          color: ['Red, like my ball!', '빨간색! 내 공처럼!'],
-          animal: ['Dogs, of course! But I like cats too.', '당연히 강아지지! 그래도 고양이도 좋아.'],
-          sport: ["Running! I'm really fast. Zoom!", '달리기! 나 진짜 빨라. 슝!'],
-          game: ['Fetch! You throw the ball, and I bring it back!', '공 물어 오기! 네가 공을 던지면 내가 가져와!'],
-          subject: ['At puppy school, I like P.E. the best!', '강아지 학교에서 나는 체육이 제일 좋아!'],
-          school: ["I go to puppy school. I'm learning to sit!", '나는 강아지 학교에 다녀. 앉는 걸 배우고 있어!'],
-          season: ['Fall! I love jumping in the leaves.', '가을! 낙엽 속으로 뛰어드는 게 좋아.'],
-          holiday: ['My birthday! I get a special bone cake.', '내 생일! 특별한 뼈다귀 케이크를 받거든.'],
-          job: ['I want to be a rescue dog and help people!', '나는 구조견이 되어서 사람들을 돕고 싶어!'],
-          power: ['I want to fly! Then I could catch every ball.', '나는 날고 싶어! 그러면 공을 다 잡을 수 있잖아.'],
-          weather: ["It's sunny here at the park!", '여기 공원은 맑아!'],
-          breakfast: ['I had dog food and a little carrot!', '나는 사료랑 당근 조금 먹었어!'],
-          family: ['I have a mom, a dad, and two little sisters!', '엄마, 아빠, 그리고 여동생 둘이 있어!'],
-          pet: ["I don't have a pet. I am a pet! Hee hee.", '나는 반려동물이 없어. 내가 반려동물이거든! 히히.'],
-          friends: ['You are my best friend! And Nutty the squirrel, too.', '네가 내 단짝이지! 다람쥐 너티도 친구야.'],
-          weekend: ['I went to the beach and dug a big hole!', '바닷가에 가서 큰 구멍을 팠어!'],
-          book: ["I can't read yet, but I love picture books!", '아직 글은 못 읽지만 그림책은 좋아!'],
-          movie: ['I like cartoons about dogs!', '강아지 나오는 만화를 좋아해!'],
-          song: ['I like the song Bingo! B, I, N, G, O!', '빙고 노래를 좋아해! 비, 아이, 엔, 지, 오!'],
-          toy: ['My red ball! I take it everywhere.', '내 빨간 공! 어디든 가지고 다녀.'],
-          fruit: ['Apples! Crunch, crunch!', '사과! 아삭아삭!'],
-          number: ['Four! Because I have four legs.', '4! 다리가 네 개니까.'],
-          place: ['The park! There is so much space to run.', '공원! 뛰어놀 곳이 엄청 많아.'],
-          laugh: ['When my tail tickles my nose! Hee hee!', '내 꼬리가 코를 간지럽힐 때! 히히!'],
-          flyswim: ['I want to swim! I love splashing!', '나는 헤엄치기! 첨벙첨벙 물장구가 좋아!'],
-          sweet: ['Cake! A bone-shaped cake!', '케이크! 뼈다귀 모양 케이크!'],
-          gender: ["I'm a boy puppy!", '나는 남자 강아지야!'],
-          look: ["I'm brown and soft. I have big floppy ears!", '나는 갈색이고 보들보들해. 귀가 크고 축 늘어졌어!'],
-          cando: ['I can run, jump, swim, and catch a ball!', '나는 달리고, 뛰고, 헤엄치고, 공도 잡을 수 있어!'],
-          korean: ['Just a little! Annyeong!', '조금만! 안녕!'],
-          sleep: ['I sleep in my doghouse, on a soft blanket.', '나는 개집에서 폭신한 담요 위에서 자.'],
-          hungry: ['A little! Do you have a snack for me?', '조금! 나한테 줄 간식 있어?'],
-          tired: ['Not yet! I have so much energy!', '아직! 힘이 넘쳐!']
+          name: ['My name is Tori! T, O, R, I.', '내 이름은 토리야! 티, 오, 알, 아이.'],
+          age: ["I'm three years old. How many bunny years is that? Hee hee!", '나는 세 살이야. 토끼 나이로는 몇 살일까? 히히!'],
+          home: ['I live in a cozy bedroom with a big window.', '나는 큰 창문이 있는 아늑한 방에 살아.'],
+          here: ["I'm in my cozy room! I can see the stars.", '나는 아늑한 내 방에 있어! 별이 보여.'],
+          feel: ["I'm warm and happy! I just had a big hug.", '따뜻하고 행복해! 방금 누가 꼭 안아 줬거든.'],
+          doing: ["I'm talking with you and looking at the stars.", '너랑 이야기하면서 별을 보고 있어.'],
+          fun: ['I love reading bedtime stories under my blanket!', '나는 이불 속에서 잠자리 동화 읽는 걸 좋아해!'],
+          food: ['Blueberries! They are small, round, and sweet.', '블루베리! 작고 동글동글하고 달콤해.'],
+          color: ['Blue, like the night sky!', '파란색! 밤하늘처럼!'],
+          animal: ['Owls! They stay up all night.', '부엉이! 밤새 깨어 있거든.'],
+          sport: ['Hopping! Slow and quiet hops are my favorite.', '폴짝폴짝 뛰기! 천천히 조용히 뛰는 게 제일 좋아.'],
+          game: ["Hide and seek! I hide under the blanket.", '숨바꼭질! 나는 이불 속에 숨어.'],
+          subject: ['At bunny school, I like reading the best!', '토끼 학교에서 나는 읽기가 제일 좋아!'],
+          school: ["I go to bunny school. I'm learning about the stars!", '나는 토끼 학교에 다녀. 별에 대해 배우고 있어!'],
+          season: ['Winter! I love snow and warm blankets.', '겨울! 눈이랑 따뜻한 이불이 좋아.'],
+          holiday: ['Christmas! I stay up and wait for Santa.', '크리스마스! 안 자고 산타 할아버지를 기다려.'],
+          job: ['I want to be an astronaut and hop on the moon!', '나는 우주비행사가 되어서 달에서 폴짝폴짝 뛰고 싶어!'],
+          power: ['I want to give everyone sweet dreams!', '나는 모두에게 좋은 꿈을 꾸게 해 주고 싶어!'],
+          weather: ['The sky is clear tonight. I can see the moon!', '오늘 밤은 하늘이 맑아. 달이 보여!'],
+          breakfast: ['I had warm oatmeal with blueberries!', '블루베리 넣은 따뜻한 오트밀을 먹었어!'],
+          family: ['I have a mom, a dad, and a very fluffy grandma!', '엄마, 아빠, 그리고 아주 복슬복슬한 할머니가 있어!'],
+          pet: ['No pets! But I have a star-shaped pillow.', '반려동물은 없어! 그래도 별 모양 베개가 있어.'],
+          friends: ['You! And Tohee. We go everywhere together.', '너지! 그리고 토희. 우리는 어디든 같이 다녀.'],
+          weekend: ['I made a blanket fort and read ten books!', '이불로 집을 만들고 책을 열 권 읽었어!'],
+          book: ['I love bedtime stories about the moon!', '달 이야기가 나오는 잠자리 동화를 정말 좋아해!'],
+          movie: ['I like movies about space!', '우주 영화를 좋아해!'],
+          song: ['Twinkle, Twinkle, Little Star! I sing it every night.', '반짝반짝 작은 별! 매일 밤 불러.'],
+          toy: ['My blue blanket! It is so soft.', '내 파란 담요! 정말 보드라워.'],
+          fruit: ['Blueberries! I can eat a whole bowl.', '블루베리! 한 그릇을 다 먹을 수 있어.'],
+          number: ['Five! Because I have five blueberries.', '5! 블루베리가 다섯 개니까.'],
+          place: ['Under a warm blanket! It is so cozy.', '따뜻한 이불 속! 정말 아늑해.'],
+          laugh: ['When someone tickles my long ears! Hee hee!', '누가 내 긴 귀를 간지럽힐 때! 히히!'],
+          flyswim: ['I want to fly! Then I could touch the stars!', '나는 날기! 그러면 별을 만질 수 있잖아!'],
+          sweet: ['Ice cream! Blueberry ice cream!', '아이스크림! 블루베리 아이스크림!'],
+          gender: ["I'm just Tori! A soft, sleepy bunny.", '나는 그냥 토리야! 보들보들하고 잠이 많은 토끼.'],
+          look: ["I'm gray and fluffy. I have long, long ears and a pink nose!", '나는 회색이고 복슬복슬해. 귀가 아주아주 길고 코는 분홍색이야!'],
+          cando: ['I can give hugs, read stories, and count the stars!', '나는 안아 주기, 동화 읽기, 별 세기를 할 수 있어!'],
+          korean: ['A little! Annyeong! Jal ja!', '조금! 안녕! 잘 자!'],
+          sleep: ['I sleep next to my best friend, all cuddled up.', '나는 제일 친한 친구 옆에서 꼭 붙어서 자.'],
+          hungry: ['A little! Blueberries, please!', '조금! 블루베리 주세요!'],
+          tired: ['A little sleepy. But I want to talk with you more!', '조금 졸려. 그래도 너랑 더 이야기하고 싶어!']
         },
         react: {
-          dog: ['A dog? We can be best friends! Woof!', '강아지? 우리 단짝이 될 수 있겠다! 멍!'],
-          cat: ['A cat? Meow! Sometimes cats chase me, but I still like them!', '고양이? 야옹! 가끔 나를 쫓아오지만 그래도 좋아!'],
-          bone: ['Bones? That is my favorite too!', '뼈다귀? 나도 그게 제일 좋아!'],
-          chocolate: ['Chocolate? Yummy for you! But dogs can\'t eat chocolate.', '초콜릿? 너한텐 맛있지! 그런데 강아지는 초콜릿을 먹으면 안 돼.'],
-          grape: ['Grapes? Yummy for you! But dogs can\'t eat grapes.', '포도? 너한텐 맛있지! 그런데 강아지는 포도를 먹으면 안 돼.'],
-          'color:red': ['Red? Me too! Just like my ball!', '빨간색? 나도! 내 공처럼!'],
-          fall: ['Fall? Me too! I love jumping in the leaves!', '가을? 나도! 낙엽 속으로 뛰어드는 게 좋아!'],
-          squirrel: ['A squirrel? My friend Nutty is a squirrel!', '다람쥐? 내 친구 너티도 다람쥐야!']
+          rabbit: ["Rabbits? That's me! Now I'm so happy!", '토끼? 그거 나잖아! 정말 행복해!'],
+          blueberry: ['Blueberries? Me too! Let\'s share a big bowl!', '블루베리? 나도! 큰 그릇에 담아서 나눠 먹자!'],
+          carrot: ['Carrots? Tohee loves them! I like blueberries more.', '당근? 토희가 정말 좋아해! 나는 블루베리가 더 좋아.'],
+          'color:blue': ['Blue? Me too! Just like the night sky!', '파란색? 나도! 밤하늘처럼!'],
+          'color:gray': ['Gray? Like my fur! Thank you!', '회색? 내 털 색깔이네! 고마워!'],
+          winter: ["Winter? Me too! Let's share a warm blanket!", '겨울? 나도! 따뜻한 이불 같이 덮자!'],
+          astronaut: ["An astronaut? Me too! Let's go to the moon together!", '우주비행사? 나도! 같이 달에 가자!'],
+          owl: ['Owls? Me too! Hoot, hoot!', '부엉이? 나도! 부엉부엉!']
         },
         own: {
-          ball: { type: 'quiz', cat: 'color', answer: 'red', prop: 'ball', say: 'Look! This is my ball. What color is it?', ko: '봐! 이건 내 공이야. 무슨 색이야?',
-            right: ["That's right! It's red! You're so smart!", '맞았어! 빨간색이야! 너 정말 똑똑하다!'],
-            wrong: ['Hmm, look again!', '음, 다시 봐 봐!'], reveal: ["It's red! Red, like an apple!", '빨간색이야! 사과처럼 빨개!'],
-            sug: [["It's blue.", '파란색이야.'], ["It's red.", '빨간색이야.'], ["It's yellow.", '노란색이야.']] },
-          bones: { type: 'quiz', cat: 'number', answer: 4, prop: 'bones', say: 'I have some bones. How many bones do I have?', ko: '나 뼈다귀가 있어. 뼈다귀가 몇 개일까?',
-            right: ['Yes! One, two, three, four! Four bones!', '맞아! 하나, 둘, 셋, 넷! 뼈다귀 네 개!'],
-            wrong: ["Let's count again, slowly!", '천천히 다시 세어 보자!'], reveal: ['One, two, three, four! I have four bones!', '하나, 둘, 셋, 넷! 뼈다귀는 네 개야!'],
-            sug: [['Three.', '세 개.'], ['Four bones!', '네 개!'], ['Five.', '다섯 개.']] },
-          fetch: { type: 'yesno', say: 'Do you want to play fetch with me?', ko: '나랑 공 던지기 놀이 할래?',
-            yes: ['Yay! Throw the ball, and I will bring it back! Woof woof!', '야호! 공을 던져 줘, 내가 가져올게! 멍멍!'], yesHop: true,
-            no: ['Okay! Maybe next time.', '알았어! 다음에 하자.'],
-            sug: [['Yes, let\'s play!', '응, 놀자!'], ['Maybe later.', '나중에.']] },
-          bark: { type: 'yesno', say: 'Can you bark like a dog?', ko: '너 강아지처럼 짖을 수 있어?', yesWords: / (woof|bark|arf|ruff|bow wow) /,
-            yes: ['Woof woof! You sound just like a puppy!', '멍멍! 진짜 강아지 같다!'], yesHop: true,
-            no: ["It's easy! Just say, woof woof!", '쉬워! 그냥 woof woof 하면 돼!'],
-            sug: [['Woof woof!', '멍멍!'], ["No, I can't.", '아니, 못 해.']] },
-          walk: { type: 'yesno', say: 'I love going for walks. Do you like walking?', ko: '나는 산책이 정말 좋아. 너는 걷는 거 좋아해?',
-            yes: ["Great! Let's go for a walk together someday!", '좋아! 언젠가 같이 산책하자!'],
-            no: ['Okay! Then we can sit and talk.', '알았어! 그럼 앉아서 이야기하자.'],
-            sug: [['Yes, I do!', '응, 좋아해!'], ["Not really.", '별로.']] }
+          moon: { type: 'quiz', cat: 'color', answer: 'yellow', prop: 'moon', say: 'Look at the moon! What color is it?', ko: '달 좀 봐! 무슨 색이야?',
+            right: ["Yes! It's yellow! It looks like a big cookie.", '맞아! 노란색이야! 커다란 쿠키 같아.'],
+            wrong: ['Hmm, look at the moon again!', '음, 달을 다시 봐 봐!'], reveal: ["It's yellow! Yellow, like a banana!", '노란색이야! 바나나처럼 노래!'],
+            sug: [["It's yellow.", '노란색이야.'], ["It's green.", '초록색이야.'], ["It's red.", '빨간색이야.']] },
+          blueberries: { type: 'quiz', cat: 'number', answer: 5, prop: 'blueberries', say: 'Look! How many blueberries do I have?', ko: '봐 봐! 내 블루베리가 몇 개일까?',
+            right: ['Yes! One, two, three, four, five! Five blueberries!', '맞아! 하나, 둘, 셋, 넷, 다섯! 블루베리 다섯 개!'],
+            wrong: ["Let's count the blueberries again!", '블루베리를 다시 세어 보자!'], reveal: ['One, two, three, four, five! I have five blueberries!', '하나, 둘, 셋, 넷, 다섯! 블루베리는 다섯 개야!'],
+            sug: [['Four.', '네 개.'], ['Five blueberries!', '다섯 개!'], ['Six.', '여섯 개.']] },
+          hug: { type: 'yesno', say: 'Do you want a big bunny hug?', ko: '토끼가 꼭 안아 줄까?',
+            yes: ['Yay! Squeeze! You are so warm!', '야호! 꼬옥! 너 정말 따뜻하다!'], yesHop: true,
+            no: ['Okay! How about a high five?', '알았어! 그럼 하이파이브 할까?'],
+            sug: [['Yes, please!', '응, 안아 줘!'], ['No, thank you.', '아니, 괜찮아.']] },
+          cuddly: { type: 'yesno', say: 'Do you sleep with a soft toy?', ko: '너는 인형이랑 같이 자?', yesWords: /^(?!.* (no|not|never) ).* (bunny|rabbit|teddy|bear|doll|dolls|toy|blanket) /,
+            yes: ['Aww! Your toy must love you so much!', '아잉! 네 인형은 너를 정말 사랑할 거야!'], yesHop: true,
+            no: ["That's okay! You are very brave.", '괜찮아! 너 정말 씩씩하다.'],
+            sug: [['Yes, I sleep with my bunny.', '응, 토끼 인형이랑 자.'], ["No, I don't.", '아니, 안 그래.']] },
+          bedtime: { type: 'open', key: 'sleep', say: 'What do you do before bed?', ko: '자기 전에 뭐 해?',
+            pos: [['That sounds nice and cozy!', '정말 포근하겠다!'], ["I do that too! Then it's time to dream.", '나도 그래! 그러고 나면 꿈꿀 시간이야.']],
+            sug: [['I read a book.', '책을 읽어.'], ['I brush my teeth.', '이를 닦아.'], ['I hug my mom.', '엄마를 안아 줘.']] }
         }
       },
-      squirrel: {
-        name: 'Nutty', ko: '다람쥐 너티', svg: SQUIRREL_SVG, scene: 'forest', sticker: '🌰',
-        voice: { prefer: /ana|jenny|aria|emma|michelle|ava|samantha|zoe|allison|nicky|joelle|female/i, pitch: 1.4, rate: 1 },
-        species: / (squirrel|squirrels|chipmunk) /, me: ['a squirrel', '다람쥐'],
-        hello: ["Hello! I'm Nutty. I'm a squirrel.", '안녕! 나는 너티야. 나는 다람쥐야.'],
-        welcome: ['Hello, {name}! It\'s me, Nutty! I\'m so happy you came back!', '안녕, {name}! 나야, 너티! 다시 와 줘서 정말 기뻐!'],
-        bye: ['Oh! I have to hide my acorns now. Bye-bye! See you next time!', '앗! 이제 도토리를 숨기러 가야 해. 안녕! 다음에 또 만나!'],
-        can: ['climb', 'jump', 'run', 'dig', 'hide', 'swim', 'eat', 'talk', 'sing', 'dance', 'count', 'speak english', 'crack nuts'],
-        cant: ["No, I can't. But I can jump really far!", '아니, 못 해. 그래도 나 엄청 멀리 뛸 수 있어!'],
+      tohee: {
+        name: 'Tohee', ko: '흰 토끼 토희', svg: TOHEE_SVG, scene: 'meadow', sticker: '🥕',
+        voice: { prefer: /ana|jenny|aria|emma|michelle|ava|samantha|zoe|allison|nicky|joelle|female/i, pitch: 1.45, rate: 1 },
+        species: / (rabbit|rabbits|bunny|bunnies) /, me: ['a bunny', '토끼'],
+        hello: ["Hello! I'm Tohee. I'm a fluffy white bunny. Hop, hop!", '안녕! 나는 토희야. 복슬복슬한 하얀 토끼야. 깡충깡충!'],
+        welcome: ["Hello, {name}! It's me, Tohee! Let's hop and play!", '안녕, {name}! 나야, 토희! 깡충깡충 뛰면서 놀자!'],
+        bye: ['Bye-bye! I have to water my flowers now. Hop back soon!', '안녕! 이제 꽃에 물을 주러 가야 해. 또 깡충 놀러 와!'],
+        can: ['hop', 'jump', 'run', 'dig', 'dance', 'sing', 'plant', 'garden', 'draw', 'paint', 'count', 'talk', 'play', 'eat', 'walk', 'speak english'],
+        cant: ["No, I can't. But I can hop really high!", '아니, 못 해. 그래도 나 엄청 높이 뛸 수 있어!'],
         profile: {
-          name: ['My name is Nutty! Because I love nuts!', '내 이름은 너티야! 견과류(nut)를 정말 좋아하거든!'],
-          age: ["I'm one year old. Squirrels grow up fast!", '나는 한 살이야. 다람쥐는 빨리 자라!'],
-          home: ['I live in a big oak tree in the forest.', '나는 숲속 커다란 참나무에 살아.'],
-          feel: ["I'm great! I just found a big acorn!", '아주 좋아! 방금 큰 도토리를 찾았거든!'],
-          doing: ["I'm talking with you and holding my acorn.", '너랑 이야기하면서 도토리를 들고 있어.'],
-          fun: ['I love to climb trees and hide acorns!', '나무 타기랑 도토리 숨기기를 좋아해!'],
-          food: ['Acorns! And nuts, and seeds!', '도토리! 그리고 견과류랑 씨앗!'],
-          color: ['Orange, like my fluffy tail!', '주황색! 내 복슬복슬한 꼬리처럼!'],
-          animal: ['Birds! They are my tree neighbors.', '새! 나무에 같이 사는 이웃이야.'],
-          sport: ["Climbing! I'm the best climber in the forest.", '나무 타기! 내가 숲에서 제일 잘 타.'],
-          game: ['Hide and seek! I hide acorns everywhere.', '숨바꼭질! 나는 도토리를 여기저기 숨겨.'],
-          subject: ['At forest school, I like science. I learn about trees!', '숲속 학교에서 과학이 좋아. 나무에 대해 배우거든!'],
-          school: ["I go to forest school. I'm learning to jump far!", '나는 숲속 학교에 다녀. 멀리 뛰는 걸 배우고 있어!'],
-          season: ['Fall! There are so many acorns.', '가을! 도토리가 엄청 많거든.'],
-          holiday: ['Halloween! I dress up as a tiny pumpkin.', '핼러윈! 나는 작은 호박으로 변장해.'],
-          job: ['I want to be an acorn chef!', '나는 도토리 요리사가 되고 싶어!'],
-          power: ['Super speed! Even faster than now!', '엄청 빠르게 달리기! 지금보다 더 빨리!'],
-          weather: ["It's a little windy here in the forest.", '여기 숲은 바람이 조금 불어.'],
-          breakfast: ['I ate three acorns and a sunflower seed!', '도토리 세 개랑 해바라기 씨 하나 먹었어!'],
-          family: ['I have a mom and three brothers. We all live in the same tree!', '엄마랑 남자 형제 셋이 있어. 다 같은 나무에 살아!'],
-          pet: ["No pets! But a little bird visits me every day.", '반려동물은 없어! 그래도 작은 새가 매일 놀러 와.'],
-          friends: ['You! And Buddy the puppy.', '너지! 그리고 강아지 버디.'],
-          weekend: ['I found twenty acorns and hid them all!', '도토리 스무 개를 찾아서 다 숨겼어!'],
-          book: ['Yes! I read under my tree on rainy days.', '응! 비 오는 날엔 나무 아래서 책을 읽어.'],
-          movie: ['I like movies about the forest!', '숲 이야기 영화를 좋아해!'],
-          song: ['I like songs with lots of jumping!', '폴짝폴짝 뛰는 노래가 좋아!'],
-          toy: ['A tiny pinecone. I play catch with it!', '작은 솔방울. 그걸로 공놀이를 해!'],
-          fruit: ['Berries! Small and sweet.', '산딸기! 작고 달콤해.'],
-          number: ['Three! Because I have three acorns.', '3! 도토리가 세 개니까.'],
-          place: ['The top of my tree! I can see the whole forest.', '우리 나무 꼭대기! 숲 전체가 보여.'],
-          laugh: ['When I drop my acorn on my own head! Hee hee!', '도토리를 내 머리 위에 떨어뜨릴 때! 히히!'],
-          flyswim: ['Fly like a bird! Then I could reach the top of every tree!', '새처럼 날기! 그러면 모든 나무 꼭대기에 갈 수 있잖아!'],
-          sweet: ['Cake! With nuts on top!', '케이크! 위에 견과류를 올려서!'],
-          gender: ["I'm a girl squirrel!", '나는 여자 다람쥐야!'],
-          look: ["I'm orange and fluffy, with a big bushy tail!", '나는 주황색이고 복슬복슬해. 꼬리가 크고 풍성해!'],
-          cando: ['I can climb, jump, and crack nuts with my teeth!', '나무 타기, 뛰기, 이빨로 견과류 까기를 할 수 있어!'],
-          korean: ['A little bit! Annyeong!', '조금! 안녕!'],
-          sleep: ['I sleep in a cozy nest made of leaves.', '나뭇잎으로 만든 아늑한 둥지에서 자.'],
-          hungry: ['Always! Squirrels are always hungry.', '항상! 다람쥐는 늘 배고파.'],
-          tired: ['No way! I have so much energy!', '전혀! 힘이 넘쳐!']
+          name: ['My name is Tohee! T, O, H, E, E.', '내 이름은 토희야! 티, 오, 에이치, 이, 이.'],
+          age: ["I'm three years old, just like Tori!", '나는 세 살이야. 토리랑 똑같아!'],
+          home: ['I live in a little house in a flower garden.', '나는 꽃밭 속 작은 집에 살아.'],
+          here: ["I'm in my flower garden! It smells so good.", '나는 내 꽃밭에 있어! 향기가 정말 좋아.'],
+          feel: ["I'm so happy! My flowers are growing!", '정말 신나! 내 꽃들이 자라고 있거든!'],
+          doing: ["I'm talking with you and smelling the flowers.", '너랑 이야기하면서 꽃향기를 맡고 있어.'],
+          fun: ['I love to hop around and plant flowers!', '나는 깡충깡충 뛰어다니고 꽃 심는 걸 좋아해!'],
+          food: ['Carrots! Crunch, crunch, crunch!', '당근! 아삭아삭 아삭!'],
+          color: ['Pink, like my tulips!', '분홍색! 내 튤립처럼!'],
+          animal: ['Butterflies! They visit my garden every day.', '나비! 매일 내 꽃밭에 놀러 와.'],
+          sport: ['Jump rope! Bunnies are great at jumping.', '줄넘기! 토끼는 뛰는 걸 정말 잘해.'],
+          game: ['Tag! Try to catch me!', '술래잡기! 나 잡아 봐라!'],
+          subject: ['At bunny school, I like art. I paint flowers!', '토끼 학교에서 나는 미술이 좋아. 꽃을 그려!'],
+          school: ["I go to bunny school with Tori. I'm learning to paint!", '나는 토리랑 토끼 학교에 다녀. 그림을 배우고 있어!'],
+          season: ['Spring! All the flowers wake up.', '봄! 꽃들이 모두 깨어나거든.'],
+          holiday: ['Easter! I paint colorful eggs.', '부활절! 알록달록한 달걀을 칠해.'],
+          job: ['I want to be a baker and make carrot cake!', '나는 제빵사가 되어서 당근 케이크를 만들고 싶어!'],
+          power: ['I want to make flowers grow with one hop!', '나는 한 번 깡충 뛰면 꽃이 피게 하고 싶어!'],
+          weather: ["It's warm and sunny in my garden!", '내 꽃밭은 따뜻하고 맑아!'],
+          breakfast: ['I had a carrot muffin and some milk!', '당근 머핀이랑 우유를 먹었어!'],
+          family: ['I have a mom, a dad, and lots of cousins!', '엄마, 아빠, 그리고 사촌이 아주 많아!'],
+          pet: ['A little snail lives in my garden. He is very slow!', '내 꽃밭에 작은 달팽이가 살아. 아주 느려!'],
+          friends: ['You! And Tori. Tori gives the best hugs.', '너지! 그리고 토리. 토리는 정말 잘 안아 줘.'],
+          weekend: ['I had a picnic with Tori and ate carrot cake!', '토리랑 소풍 가서 당근 케이크를 먹었어!'],
+          book: ['I like books with lots of pictures of flowers!', '꽃 그림이 많은 책을 좋아해!'],
+          movie: ['I like funny movies! I laugh so hard.', '웃긴 영화를 좋아해! 엄청 크게 웃어.'],
+          song: ['I like songs about spring! La la la!', '봄 노래를 좋아해! 랄랄라!'],
+          toy: ['My jump rope! Hop, hop, hop!', '내 줄넘기! 깡충깡충 깡충!'],
+          fruit: ['Strawberries! I grow them in my garden.', '딸기! 내 밭에서 키워.'],
+          number: ['Six! Because I have six carrots.', '6! 당근이 여섯 개니까.'],
+          place: ['My garden! Do you want to come and see it?', '내 꽃밭! 너도 보러 올래?'],
+          laugh: ['When a butterfly sits on my nose! Hee hee!', '나비가 내 코에 앉을 때! 히히!'],
+          flyswim: ['Fly like a butterfly! Then I could visit every flower!', '나비처럼 날기! 그러면 모든 꽃에 갈 수 있잖아!'],
+          sweet: ['Cake! Carrot cake, of course!', '케이크! 당연히 당근 케이크지!'],
+          gender: ["I'm just Tohee! A happy, hoppy bunny.", '나는 그냥 토희야! 신나게 깡충거리는 토끼.'],
+          look: ["I'm white and fluffy. I have long floppy ears and a pink nose!", '나는 하얗고 복슬복슬해. 귀가 길게 늘어졌고 코는 분홍색이야!'],
+          cando: ['I can hop, plant flowers, and paint pictures!', '나는 깡충 뛰기, 꽃 심기, 그림 그리기를 할 수 있어!'],
+          korean: ['A little bit! Annyeong! Kkangchung!', '조금! 안녕! 깡충!'],
+          sleep: ['I sleep in a soft bed with flower pillows.', '나는 꽃무늬 베개가 있는 폭신한 침대에서 자.'],
+          hungry: ['Yes! I can smell carrot cake!', '응! 당근 케이크 냄새가 나!'],
+          tired: ['Not at all! I want to hop some more!', '전혀! 더 깡충깡충 뛰고 싶어!']
         },
         react: {
-          cat: ['A cat? Eek! Cats chase squirrels! But I bet yours is nice.', '고양이? 으악! 고양이는 다람쥐를 쫓아와! 그래도 네 고양이는 착할 거야.'],
-          dog: ['A dog? Like my friend Buddy! Woof!', '강아지? 내 친구 버디처럼! 멍!'],
-          acorn: ['Acorns? Me too! We are the same!', '도토리? 나도! 우리 똑같다!'],
-          nut: ['Nuts? Me too! I love nuts!', '견과류? 나도! 정말 좋아해!'],
-          peanut: ['Peanuts? Crunchy and yummy!', '땅콩? 고소하고 맛있지!'],
-          'color:orange': ['Orange? Me too! Just like my tail!', '주황색? 나도! 내 꼬리처럼!'],
-          squirrel: ['A squirrel? That\'s me! Thank you!', '다람쥐? 그거 나잖아! 고마워!'],
-          fall: ['Fall? Me too! So many acorns!', '가을? 나도! 도토리가 엄청 많거든!'],
-          bird: ['Birds? Me too! They live in my tree!', '새? 나도! 우리 나무에 살아!']
+          rabbit: ['Rabbits? That\'s me! Hop, hop, hooray!', '토끼? 그거 나잖아! 깡충깡충, 만세!'],
+          carrot: ['Carrots? Me too! Crunch, crunch!', '당근? 나도! 아삭아삭!'],
+          strawberry: ['Strawberries? Me too! I grow them in my garden!', '딸기? 나도! 내 밭에서 키워!'],
+          'color:pink': ['Pink? Me too! Just like my tulips!', '분홍색? 나도! 내 튤립처럼!'],
+          'color:white': ['White? Like my fur! Thank you!', '하얀색? 내 털 색깔이네! 고마워!'],
+          spring: ['Spring? Me too! Flowers everywhere!', '봄? 나도! 온통 꽃이잖아!'],
+          butterfly: ['Butterflies? Me too! They dance in my garden!', '나비? 나도! 내 꽃밭에서 춤을 춰!'],
+          'jump rope': ["Jump rope? Me too! Let's jump together!", '줄넘기? 나도! 같이 뛰자!']
         },
         own: {
-          acorns: { type: 'quiz', cat: 'number', answer: 3, prop: 'acorns', say: 'Look at my acorns! How many acorns do I have?', ko: '내 도토리 좀 봐! 도토리가 몇 개일까?',
-            right: ['Yes! One, two, three! Three acorns!', '맞아! 하나, 둘, 셋! 도토리 세 개!'],
-            wrong: ["Let's count again!", '다시 세어 보자!'], reveal: ['One, two, three! I have three acorns!', '하나, 둘, 셋! 도토리는 세 개야!'],
-            sug: [['Two.', '두 개.'], ['Three acorns!', '세 개!'], ['Four.', '네 개.']] },
-          leaf: { type: 'quiz', cat: 'color', answer: 'orange', prop: 'leaf', say: 'This leaf fell from my tree. What color is it?', ko: '이 나뭇잎이 우리 나무에서 떨어졌어. 무슨 색이야?',
-            right: ["Right! It's orange! Fall leaves are so pretty.", '맞아! 주황색이야! 가을 나뭇잎은 정말 예뻐.'],
-            wrong: ['Hmm, look closely!', '음, 자세히 봐 봐!'], reveal: ["It's orange! Like a carrot!", '주황색이야! 당근처럼!'],
-            sug: [["It's green.", '초록색이야.'], ["It's orange.", '주황색이야.'], ["It's purple.", '보라색이야.']] },
-          home: { type: 'fav', cat: 'place', say: 'I live in a tree. Where do you live?', ko: '나는 나무에 살아. 너는 어디에 살아?',
-            tpl: [['{X}! That sounds like a nice place!', '{x}! 좋은 곳 같다!'], ['Wow, {X}! I want to visit someday!', '우와, {x}! 언젠가 가 보고 싶다!']],
-            sug: [['I live in an apartment.', '나는 아파트에 살아.'], ['I live in a house.', '나는 주택에 살아.'], ['I live in Seoul.', '나는 서울에 살아.']] },
-          climb: { type: 'yesno', say: 'Can you climb a tree?', ko: '너는 나무에 올라갈 수 있어?',
-            yes: ['Wow! You are so cool! Let\'s climb together!', '우와! 너 정말 멋지다! 같이 올라가자!'], yesHop: true,
-            no: ["That's okay. I can help you!", '괜찮아. 내가 도와줄게!'],
-            sug: [['Yes, I can!', '응, 할 수 있어!'], ["No, I can't.", '아니, 못 해.']] },
-          nuts: { type: 'yesno', say: 'Do you like nuts? I love them!', ko: '너는 견과류 좋아해? 나는 정말 좋아해!',
-            yes: ['Yay! Let\'s share some! Crunch, crunch!', '야호! 같이 나눠 먹자! 오도독!'], yesHop: true,
-            no: ['More nuts for me then! Hee hee.', '그럼 내가 더 먹어야지! 히히.'],
-            sug: [['Yes, I love peanuts!', '응, 땅콩 좋아해!'], ['No, I like candy.', '아니, 사탕이 좋아.']] }
+          tulip: { type: 'quiz', cat: 'color', answer: 'pink', prop: 'tulip', say: 'Look at my flower! What color is it?', ko: '내 꽃 좀 봐! 무슨 색이야?',
+            right: ["Yes! It's pink! It's a tulip.", '맞아! 분홍색이야! 이건 튤립이야.'],
+            wrong: ['Hmm, look at the flower again!', '음, 꽃을 다시 봐 봐!'], reveal: ["It's pink! Pink, like my nose!", '분홍색이야! 내 코처럼 분홍색!'],
+            sug: [["It's blue.", '파란색이야.'], ["It's yellow.", '노란색이야.'], ["It's pink.", '분홍색이야.']] },
+          carrots: { type: 'quiz', cat: 'number', answer: 6, prop: 'carrots', say: 'I grew some carrots! How many carrots are there?', ko: '내가 당근을 키웠어! 당근이 몇 개일까?',
+            right: ['Yes! One, two, three, four, five, six! Six carrots!', '맞아! 하나, 둘, 셋, 넷, 다섯, 여섯! 당근 여섯 개!'],
+            wrong: ["Let's count the carrots again!", '당근을 다시 세어 보자!'], reveal: ['One, two, three, four, five, six! There are six carrots!', '하나, 둘, 셋, 넷, 다섯, 여섯! 당근은 여섯 개야!'],
+            sug: [['Six carrots!', '여섯 개!'], ['Five.', '다섯 개.'], ['Seven.', '일곱 개.']] },
+          hop: { type: 'yesno', say: 'Can you hop like a bunny?', ko: '너 토끼처럼 깡충 뛸 수 있어?', yesWords: /^(?!.* (no|not|never) ).* (hop|hopping|boing|jump) /,
+            yes: ['Hop, hop, hop! Wow, you hop so high!', '깡충, 깡충, 깡충! 우와, 너 정말 높이 뛴다!'], yesHop: true,
+            no: ["That's okay! Just wiggle your nose like me!", '괜찮아! 나처럼 코만 씰룩씰룩해 봐!'],
+            sug: [['Yes! Hop, hop!', '응! 깡충깡충!'], ["No, I can't.", '아니, 못 해.']] },
+          picnic: { type: 'yesno', say: 'Do you want to have a picnic with me?', ko: '나랑 소풍 갈래?',
+            yes: ["Yay! I'll bring the carrot cake!", '야호! 당근 케이크는 내가 가져갈게!'], yesHop: true,
+            no: ['Okay! Maybe on another sunny day.', '알았어! 다른 맑은 날에 가자.'],
+            sug: [["Yes, let's go!", '응, 가자!'], ['Maybe later.', '나중에.']] },
+          veggie: { type: 'fav', cat: 'food', key: 'food', say: 'What vegetable do you like?', ko: '너는 무슨 채소를 좋아해?',
+            tpl: [["{X}! Yum! That's good for you!", '{x}! 냠! 몸에도 좋지!'], ["{X}! I'll plant some in my garden!", '{x}! 내 밭에도 심어야지!']],
+            neg: ["That's okay! Maybe try a tiny bite someday.", '괜찮아! 언젠가 아주 조금만 먹어 봐.'],
+            sug: [['I like carrots.', '나는 당근이 좋아.'], ['Corn!', '옥수수!'], ["I don't like vegetables.", '나는 채소를 안 좋아해.']] }
         }
-      }
+      },
     };
 
     // ───────────────────────── 대답 알아듣기 ─────────────────────────
@@ -1141,9 +1191,9 @@
         return { say: ['Nice to meet you!', '만나서 반가워!'], strong: false };
       },
       feel(t) {
-        if (/ not (very |so |really |that |feeling )?(good|great|happy|okay|ok|fine|well|so good) /.test(t)) return { say: DICT.feeling.find(e => e.en === 'bad').reply, strong: true };
+        if (/ not (very |so |really |that |feeling )?(good|great|happy|okay|ok|fine|well|so good) /.test(t)) return { say: DICT.feeling.find(e => e.en === 'bad').reply, strong: true, next: 'f_sad', mem: ['feel', 'sad'] };
         const e = findEntity(t, 'feeling');
-        if (e) return { say: e.reply, strong: true, hop: ['excited', 'happy', 'great'].includes(e.en) };
+        if (e) return { say: e.reply, strong: true, hop: ['excited', 'happy', 'great'].includes(e.en), next: DAILY.feelings[e.en], mem: ['feel', e.en] };
         return { say: opener(t, {}), strong: RE.neg.test(t) || RE.pos.test(t) };
       },
       age(t) {
@@ -1169,13 +1219,13 @@
           const v = { x: display(e), raw: e.ko };
           if (notLike) return { say: [`Oh, you don't like it? Okay! Everybody likes different things.`, `아, ${josa(e.ko, '은')} 별로구나? 괜찮아! 좋아하는 건 다 다르니까.`], strong: true };
           const r = reactOf(e) || e.reply || pick(q.tpl || L.raw);
-          const out = { say: [fill(r[0], { x: v.x, raw: v.x }), fill(r[1], { x: e.ko, raw: e.ko })], strong: true };
+          const out = { say: [fill(r[0], { x: v.x, raw: v.x }), fill(r[1], { x: e.ko, raw: e.ko })], strong: true, mem: [e.cat, e], next: e.cat === 'activity' ? DAILY.activities[e.en] : null };
           if (q.why && Math.random() < WHY_P[band()]) out.follow = { ...WHY_Q, ko: `${josa(e.ko, '이')} 왜 좋아?` };
           return out;
         }
         if (RE.no.test(t) || notLike) return { say: q.neg || ['Oh, okay! That\'s fine.', '아, 그렇구나! 괜찮아.'], strong: true };
         const c = core(t);
-        if (!isFiller(c) && c.split(' ').length <= 3) return { say: rawSay(c), strong: true };
+        if (!isFiller(c) && c.split(' ').length <= 3) return { say: rawSay(c), strong: true, loose: true };
         return { say: pick(RE.neg.test(t) ? L.open.neg : L.open.mid), strong: false };
       },
       choice(t, q) {
@@ -1223,7 +1273,7 @@
         if (/^ (nothing|no|nope|none|not really|nobody|no one) $/.test(t)) return { say: ["Oh, okay! That's fine.", '아, 그렇구나! 괜찮아.'], strong: true };
         if (q.named) {
           if (/^ (you|it is you|you are|you are my best friend|my best friend is you) $/.test(t)) return { say: ["Me? Aww! You're my best friend too!", '나? 아잉! 너도 내 단짝이야!'], strong: true, hop: true };
-          const n = findName(t, t);
+          const n = / (friends|have|many|we|play|like) /.test(t) ? null : findName(t, t);
           if (n && !RE.no.test(t)) return { say: say(q.named[0], q.named[1], { raw: n }), strong: true };
         }
         const out = { say: opener(t, q), strong: true };
@@ -1232,6 +1282,26 @@
         return out;
       },
       why(t) { return { say: pick(L.why), strong: true }; },
+      // 일상 대화 (daily-data.js)
+      daily(t, q) {
+        const a = DAILY.reply(q, t), v = a.e && { x: display(a.e) };
+        return { say: v ? [fill(a.say[0], v), fill(a.say[1], { x: a.e.ko })] : a.say, strong: a.known, loose: a.weak, next: a.next, mem: a.e && [a.e.cat, a.e], hop: a.known && Math.random() < .4 };
+      },
+      // 주제 이야기의 퀴즈와 질문 (topics-scenes.js)
+      topic(t, q) {
+        if (q.ok) {
+          if (q.ok.test(t)) return { say: q.right, strong: true, hop: true };
+          return tries >= 1 ? { say: q.reveal, strong: false, quizDone: true } : { say: q.hint, strong: false, retry: true };
+        }
+        const a = q.ans.find(([re]) => re.test(t));
+        return a ? { say: a[1], strong: true, hop: true } : { say: q.etc, strong: false };
+      },
+      sayword(t, q) {
+        if (KNOW.saidWord(t, q.word)) return { say: pick(KNOW.LINES.praise), strong: true, hop: true };
+        if (tries >= 1 || / (no|not|hard|skip) /.test(t)) return { say: pick(KNOW.LINES.close), strong: false, quizDone: true };
+        return { say: L.tryWord, strong: false, retry: true };
+      },
+      ask(t) { return { say: pick(L.askDone), strong: / (no|nope|nothing|you ask|ask me|your turn|that is all|i am done|yes) /.test(t) }; },
       quiz(t, q) {
         if (q.cat === 'color' && findAll(t, 'color').length > 1) return { say: ['Just one color! Which one is it?', '한 가지 색만 골라 줘! 무슨 색이야?'], strong: false, retry: true };
         const got = q.cat === 'number' ? findNumber(t, false) ?? findNumber(t, true) : (findEntity(t, q.cat) || {}).en;
@@ -1255,6 +1325,8 @@
       number: 'number', place: 'place', thing: 'fun', activity: 'fun' };
     const LIKE_CATS = ['food', 'animal', 'color', 'sport', 'game', 'activity', 'subject', 'season', 'holiday'];
     function answerQ(t) {
+      const daily = DAILY.answer(t);
+      if (daily) return daily;
       const P = friend.profile;
       const R = (re, k) => re.test(t) && P[k];
       const v = { x: '', me: friend.me };
@@ -1290,7 +1362,7 @@
         R(/ season /, 'season');
       if (direct) return direct;
       if (/ who made you | are you real | are you a robot /.test(t)) return ["I'm a story friend who lives in your screen!", '나는 화면 속에 사는 이야기 친구야!'];
-      if (/ where are you /.test(t)) return friend.scene === 'forest' ? ["I'm in the forest, next to my tree!", '나는 숲속, 우리 나무 옆에 있어!'] : ["I'm at the park! It's a sunny day.", '나는 공원에 있어! 날씨가 맑아.'];
+      if (/ where are you /.test(t)) return P.here;
       if (/ what is (this|that) /.test(t)) return propEl.innerHTML ? ['This? Look closely and tell me!', '이거? 잘 보고 말해 줘!'] : ['Hmm, which one?', '음, 어떤 거?'];
       if ((m = t.match(/ are you (?:a |an )?([a-z]+(?: [a-z]+)?) /))) {
         const w = ' ' + m[1] + ' ';
@@ -1340,44 +1412,136 @@
     function respond(raw) {
       const t = norm(raw), q = cur;
       const n = t.trim() ? t.trim().split(' ').length : 0;
-      if (/[가-힣]/.test(raw) && !['name', 'petname'].includes(q.type)) return { say: pick(L.korean), then: 'same' };
+      const nameQ = ['name', 'petname'].includes(q.type);
+      const cared = KNOW.care(t);
+      if (cared) return { say: cared, then: 'next', strong: true };
+      const secret = DAILY.secret(t);
+      if (secret) return { say: secret, then: 'next', strong: true };
+      const want = !nameQ && KNOW.wantTopic(t);
+      if (want) return { say: KNOW.intro[want], then: 'next', theme: want, hop: true, strong: true };
+      const wantDaily = !nameQ && DAILY.want(t, used);
+      if (wantDaily) return { say: pick(L.sure), then: 'next', follow: wantDaily, hop: true, strong: true };
+      if (/[가-힣]/.test(raw) && !nameQ) return respondKo(raw, t);
       if (!n) return { say: pick(L.empty), then: 'same' };
       if (RE.bye.test(t)) return { then: 'end', strong: true };
       if (n <= 7 && RE.repeat.test(t)) return { say: pick(L.again), then: 'same', slow: true, strong: true };
-      for (const s of SMALL) if (s.re.test(t) && !(s.play && q.type === 'yesno')) {
+      for (const s of SMALL) if (s.re.test(t) && !(s.play && q.type === 'yesno') && !['fr_new', 'fr_sorry', 'fam_love'].includes(q.id)) {
         if (s.play) return { say: ["Yay! Let's play a game!", '야호! 놀이하자!'], then: 'next', play: true, hop: true, strong: true };
         return { say: s.say(), then: 'same', prefix: L.so, hop: s.hop, strong: true };
       }
+      if (lastFact && KNOW.wantMore(t)) {
+        const f = KNOW.more(lastFact, said);
+        return f ? tellFact(f) : { say: KNOW.LINES.noMore, then: 'next', strong: true };
+      }
       if (RE.dunno.test(t) && n <= 6) {
-        if (q.type === 'quiz') return { say: q.reveal, then: 'next', strong: true };
+        if (q.reveal) return { say: q.reveal, then: 'next', strong: true };
         return { say: pick(L.dunno), then: 'next', strong: true };
       }
       const isQ = looksLikeQuestion(raw, t);
       const h = HANDLE[q.type](t, q, raw);
+      // 아이가 먼저 꺼낸 말이면 그 이야기로 이어 간다 ("I went to the zoo", "My tummy hurts")
+      const begin = !nameQ && !isQ && !RE.qStart.test(t) && q.type !== 'why' ? DAILY.start(t) : null;
+      if (h.strong && !h.follow && !h.retry) {
+        const no = RE.no.test(t) || / hate /.test(t);
+        h.follow = DAILY.follow((begin && q.type === 'feel' && n >= 6 && begin.next) || h.next || (begin && q.type !== 'daily' && begin.next) || (!no && q.after), t, used);
+      }
+      if (begin && (!h.strong || h.loose || ['open', 'ask'].includes(q.type) || ['d_today', 'f_happy'].includes(q.id))) {
+        return { say: begin.say, then: 'next', follow: DAILY.follow(begin.next, t, used), defer: !['daily', 'ask', 'sayword', 'open'].includes(q.type) && !h.strong, strong: true };
+      }
       const mine = friend.profile[q.key];
+      // 세상에 대한 질문이면 아는 것에서 찾는다. 친구 자신에 대한 질문("Do you like pizza?")은 아래에서 따로 대답한다
+      const asking = KNOW.isAsk(raw, t);
+      const toFriend = / (are|do|did|can|have|would|will|could) you (?!know|make|build|tell|think|call|get)| your | yours |^ is it (?:sunny|raining|rainy|cold|hot|snowing|windy)(?: \w+)? $/.test(t);
+      const known = KNOW.find(t, { last: lastFact });
+      const quizHit = h.strong && ['quiz', 'topic', 'sayword'].includes(q.type) && !/^ (why|how|what|who|when|where) /.test(t);
+      const chat = !nameQ && !h.strong && q.type !== 'feel' && DAILY.chat(t);
+      if (chat) return { say: chat, then: 'same', prefix: L.so, strong: true };
+      const mineSay = (isQ || asking || / (sing|story|hug) /.test(t)) && !quizHit && !nameQ && DAILY.answer(t);
+      if (mineSay) {
+        const more = mineSay.next && DAILY.follow(mineSay.next, t, used);
+        return more ? { say: mineSay, then: 'next', follow: more, strong: true, hop: true } : { say: mineSay, then: 'same', prefix: L.yourTurn, strong: true };
+      }
+      if (asking && !toFriend && !quizHit) {
+        const sum = KNOW.math(raw, t);
+        if (sum) return { say: sum, then: 'same', prefix: L.yourTurn, strong: true };
+        if (known.hit) return tellFact(known.hit);
+      }
+      // "Why do you have long ears?" → 토끼 이야기에서 찾는다
+      if (toFriend && !quizHit && /^ (why|how) /.test(t) && !/^ how (are|is|was|old|do you feel) /.test(t)) {
+        const k = KNOW.find(t.replace(/ (you|your) /g, ` ${friend.me[0].split(' ').pop()} `));
+        if (k.hit) return tellFact(k.hit);
+      }
+      // 되묻기에 못 답할 때: 아는 척하지 않고, 비슷한 이야기가 있으면 그것을 들려준다 (fallback.js)
+      const unknown = isQuestion => {
+        const f = known.ents.length && known.near && !said.has(known.near) ? known.near : null;
+        return { say: null, miss: { text: raw, asked: q.say, isQuestion, toFriend: toFriend || / do you know (?!why|how|what|who|when|where|that|if)/.test(t), related: f && KNOW.lineOf(f, band() > 0) }, fact: f, then: 'same', prefix: L.yourTurn, ai: true };
+      };
+      if (asking && !toFriend && !quizHit && known.ents.length) return unknown(true);
       // 질문으로 시작하는 말: 먼저 친구가 대답하고, 같은 질문을 다시 한다 ("Is it red?" 같은 답은 그대로 받는다)
       if (RE.qStart.test(t)) {
         const asked = answerQ(t);
         if (asked) return { say: asked, then: 'same', prefix: L.yourTurn, hop: asked.hop, strong: true };
         // "What did you do?", "What's yours?"처럼 같은 질문을 되묻는 짧은 말
-        if (mine && n <= 6 && / (you|your|yours) /.test(t)) return { say: mine, then: 'same', prefix: L.yourTurn, strong: true };
-        if (h.strong && !['open', 'why'].includes(q.type)) return { ...h, then: h.retry ? 'same' : 'next' };
-        return { say: pick(L.hardQ), then: 'same', prefix: L.yourTurn, ai: true };
+        if (mine && n <= 6 && / (you|your|yours) /.test(t) && echoes(t, q)) return { say: mine, then: 'same', prefix: L.yourTurn, strong: true };
+        if (h.strong && !['open', 'why'].includes(q.type) && !(q.type === 'daily' && toFriend)) return { ...h, then: h.retry ? 'same' : 'next' };
+        return unknown(true);
       }
       // 대답 + 되묻기 ("I like pizza. And you?", "I'm happy. How old are you?")
       const back = RE.back.test(t);
       const asked = isQ ? answerQ(t) : null;
+      if (known.hit && known.ents.length && (q.type === 'ask' || (!h.strong && !h.retry && !nameQ && q.type !== 'daily'))) return tellFact(known.hit);
       if (h.strong) {
         let s = h.say;
         if (back && mine) s = join(s, mine);
         else if (asked) s = join(s, asked);
         return { ...h, say: s, then: h.retry ? 'same' : 'next', hop: h.hop || asked?.hop };
       }
+      // 묻지 않은 이야기를 해도 받아 준다 ("I'm fine", "I am seven", "I like red")
+      if (!nameQ && !isQ && !['feel', 'quiz', 'sayword'].includes(q.type)) {
+        const o = other(t, q);
+        if (o) return { ...o, say: back && o.back ? join(o.say, o.back) : o.say, then: 'next', follow: DAILY.follow(o.next, t, used), defer: q.type === 'topic', strong: true };
+      }
+      if (q.type === 'daily' && !back && !isQ) {
+        const plain = /^ (yes|yeah|yep|okay|ok|good|no|nope|nah)( thank you| thanks)? $/.test(t) && !q.ans.some(a => a.on && (a.on.yes || a.on.no));
+        const small = !plain && DAILY.small(t);
+        return { ...h, say: plain ? L.so2 : small || h.say, strong: !!small, then: 'next', follow: DAILY.follow(h.next, t, used), note: n >= 4 && !small };
+      }
+      const small = !nameQ && !isQ && !h.retry && !['feel', 'topic', 'quiz', 'sayword'].includes(q.type) && DAILY.small(t);
+      if (small) return { say: small, then: 'next', strong: true };
       if (back) return { say: mine || pick(L.hardQ), then: 'same', prefix: L.yourTurn, strong: true };
       if (asked) return { say: asked, then: 'same', prefix: L.yourTurn, hop: asked.hop, strong: true };
-      if (isQ) return { say: pick(L.hardQ), then: 'same', prefix: L.yourTurn, ai: true };
+      if (isQ || (asking && q.type === 'ask')) return unknown(true);
       if (h.retry) return { ...h, then: 'same' };
-      return { ...h, then: 'next', ai: n >= 3 };
+      if (h.quizDone) return { ...h, then: 'next' };
+      return { ...h, then: 'next', ai: n >= 3, note: n >= 2 };
+    }
+    // 친구의 질문을 그대로 되묻는 말인지 ("What did you eat?"). 뜻이 있는 낱말이 모두 질문에 있어야 한다
+    const echoes = (t, q) => { const s = norm(q.say); return t.trim().split(' ').every(w => /^(what|how|who|where|when|is|are|do|does|did|you|your|yours|the|a|to|and|about)$/.test(w) || s.includes(` ${w} `)); };
+    // 하던 질문과 다른 이야기: 나이, 기분, 좋아하는 것
+    function other(t, q) {
+      if (/^ i am (\d+|[a-z]+)( years old)? $/.test(t)) { const a = HANDLE.age(t, q); if (a.strong) return a; }
+      if (/^ (oh |yes |no )?i (am|feel) /.test(t)) { const f = HANDLE.feel(t); if (f.mem || (f.strong && f.next)) return { ...f, back: friend.profile.feel }; }
+      const e = findEntity(t, ['food', 'color', 'animal', 'sport', 'game']);
+      if (!e || !(/ (i|my|we|it is) /.test(t) || (q.type !== 'daily' && t.trim().split(' ').length <= 2))) return null;
+      const k = e.cat, h = HANDLE.fav(t, { cat: k, tpl: k === 'food' && !/ (like|love) /.test(t) ? [["{X}! Yum! That sounds delicious!", '{x}! 냠! 정말 맛있겠다!']] : Q[k].tpl });
+      return h.strong ? { ...h, next: RE.no.test(t) || / hate /.test(t) ? null : Q[k].after } : null;
+    }
+    // 아는 이야기를 들려준다. 다음에는 아이가 또 물어볼 차례
+    const tellFact = (f, lead) => { const l = KNOW.lineOf(f, band() > 0); return { say: lead ? join(lead, l) : l, then: 'same', fact: f, hop: true, strong: true }; };
+    // 한국어로 말했을 때: 알아듣고, 영어로는 어떻게 말하는지 들려준다
+    function respondKo(raw, t) {
+      if (KNOW.isAsk(raw, t) || cur.type === 'ask') {
+        const sum = KNOW.math(raw, t);
+        if (sum) return { say: sum, then: 'same', prefix: L.yourTurn, strong: true };
+        const k = KNOW.find(t, { last: lastFact });
+        if (k.hit) return tellFact(k.hit, join(KNOW.LINES.english, [k.hit.q, k.hit.qko]));
+        if (KNOW.isAsk(raw, t)) return { say: pick(L.korean), then: 'same', miss: { text: raw, asked: cur.say, isQuestion: true, related: null, keep: true } };
+      }
+      const w = raw.replace(/[^가-힣]/g, '');
+      let e = null;
+      for (const x of Object.values(DICT).flat()) if (x.ko.length > 1 ? w.includes(x.ko.replace(/ /g, '')) : w === x.ko) if (!e || x.ko.length > e.ko.length) e = x;
+      if (e) return { say: join(KNOW.LINES.word, [cap(display(e)) + '!', e.ko + '!']), then: 'same', prefix: L.yourTurn };
+      return { say: pick(L.korean), then: 'same' };
     }
 
     // ───────────────────────── 화면 요소 ─────────────────────────
@@ -1406,28 +1570,72 @@
     koToggle.addEventListener('click', () => setKo(document.body.classList.contains('no-ko')));
     setKo(load(KO_KEY, '1') === '1');
 
-    // 학년 (1~6). 수준은 세 단계: 0 = 1~2학년, 1 = 3~4학년, 2 = 5~6학년
-    let level = Math.min(6, Math.max(1, parseInt(load(LEVEL_KEY, '2'), 10) || 2));
+    // 학년 (0 = 예비 1학년, 1~6). 수준은 세 단계: 0 = 예비~2학년, 1 = 3~4학년, 2 = 5~6학년
+    const lv = parseInt(load(LEVEL_KEY, '2'), 10);
+    let level = Number.isNaN(lv) ? 2 : Math.min(6, Math.max(0, lv));
     const band = () => level <= 2 ? 0 : level <= 4 ? 1 : 2;
     const LEVEL_NOTE = ['짧고 쉬운 질문을 천천히 말해요', '보통 빠르기로 말하고, 가끔 왜 좋은지 물어봐요', '긴 질문, 이유와 이야기를 더 물어봐요'];
-    const RATE = [.88, 1, 1.05];     // 말 빠르기
+    const RATES = [.88, 1, 1.05];    // 말 빠르기
+    const rate = () => level === 0 ? .8 : RATES[band()];
     const WHY_P = [0, .45, .8];      // "Why do you like it?"을 물을 확률
     const forBand = q => { const o = q[['A', null, 'C'][band()]]; return o ? { ...q, ...o } : q; };
+    // 예비 1학년에게는 쉬운 질문만 한다
+    const PRE = new Set(['name', 'feel', 'color', 'food', 'animal', 'fun', 'sweet', 'fruit', 'count', 'toy', 'flyswim', 'weather']);
+    const sceneLv = () => level === 0 ? 0 : band() + 1;     // 주제 이야기의 어려움 (topics-scenes.js의 lv)
     const inBand = q => !q.band || (band() >= q.band[0] && band() <= q.band[1]);
     function renderLevels() {
       const box = $('levels');
       box.querySelectorAll('button').forEach(b => b.remove());
-      for (let g = 1; g <= 6; g++) {
+      for (let g = 0; g <= 6; g++) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = g;
-        b.setAttribute('aria-label', `${g}학년`);
+        b.textContent = g || '예비';
+        b.classList.toggle('pre', !g);
+        b.setAttribute('aria-label', g ? `${g}학년` : '예비 1학년');
         b.setAttribute('aria-pressed', String(g === level));
         b.addEventListener('click', () => { level = g; save(LEVEL_KEY, String(g)); renderLevels(); });
         box.append(b);
       }
-      $('levelNote').textContent = `${level}학년: ${LEVEL_NOTE[band()]}`;
+      $('levelNote').textContent = level ? `${level}학년: ${LEVEL_NOTE[band()]}` : '예비 1학년: 아주 쉬운 질문을 천천히 말하고, 낱말을 따라 해 봐요';
     }
+
+    // 이야깃거리. mix는 자유 대화에 여러 주제를 섞는다
+    const THEME_KEY = 'talk-theme';
+    let theme = load(THEME_KEY, 'mix');
+    if (!KNOW.topics[theme]) theme = 'mix';
+    function renderThemes() {
+      const box = $('themes');
+      box.innerHTML = '';
+      for (const [k, [icon, name]] of Object.entries(KNOW.topics)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = `${icon} ${name}`;
+        b.setAttribute('aria-pressed', String(k === theme));
+        b.addEventListener('click', () => { theme = k; save(THEME_KEY, k); renderThemes(); });
+        box.append(b);
+        if (k === theme) requestAnimationFrame(() => { box.scrollLeft = b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2; });
+      }
+    }
+
+    // 부모용: 못 알아들은 말 (fallback.js가 이 기기에만 적어 둔다)
+    function renderMissed() {
+      const l = FALLBACK.list();
+      $('missed').hidden = !l.length;
+      $('missedSum').textContent = `부모님께: 못 알아들은 말 ${l.length}개`;
+      $('missedList').replaceChildren(...l.slice().reverse().map(x => {
+        const li = document.createElement('li'), sm = document.createElement('small');
+        li.textContent = x.t + (x.n > 1 ? ` (${x.n}번) ` : ' ');
+        sm.textContent = x.q ? `← ${x.q}` : '';
+        li.append(sm);
+        return li;
+      }));
+    }
+    $('missedClear').addEventListener('click', () => { FALLBACK.clear(); renderMissed(); });
+    $('missedCopy').addEventListener('click', async () => {
+      const text = FALLBACK.list().map(x => `${x.t}\t(${x.q})`).join('\n');
+      try { await navigator.clipboard.writeText(text); $('missedCopy').textContent = '복사했어요'; } catch (e) { $('missedCopy').textContent = '복사할 수 없어요'; }
+      setTimeout(() => { $('missedCopy').textContent = '복사하기'; }, 2000);
+    });
 
     // 자동 듣기 (기본: 켜짐)
     let autoOn = load(AUTO_KEY, '1') === '1';
@@ -1563,7 +1771,7 @@
       });
     }
     function stopSpeaking() { speakId++; if (synth) synth.cancel(); player.pause(); charEl.classList.remove('talking'); }
-    const friendVoice = slow => ({ who: friendKey, voice: voices[friendKey], pitch: friend.voice.pitch, rate: RATE[band()] * (slow ? .8 : 1), talker: charEl });
+    const friendVoice = slow => ({ who: friendKey, voice: voices[friendKey], pitch: friend.voice.pitch, rate: rate() * (slow ? .8 : 1), talker: charEl });
 
     // ───────────────────────── 크롬 내장 AI (있을 때만) ─────────────────────────
     // 크롬에 Gemini Nano가 내려받아져 있으면, 규칙으로 못 알아들은 말에 AI가 대답한다. 기기 안에서만 돌아간다
@@ -1575,7 +1783,7 @@
     function persona(f) {
       return `You are ${f.name}, ${f.me[0]}, a friendly cartoon animal in an English speaking game for young Korean children (age 5 to 9).
 About you: ${['name', 'age', 'home', 'food', 'fun', 'family', 'friends'].map(k => f.profile[k][0]).join(' ')}
-Rules: Reply to what the child just said in one or two very short, simple sentences (under 20 words in total), using easy American English that a US grade ${level} student knows.
+Rules: Reply to what the child just said in one or two very short, simple sentences (under 20 words in total), using easy American English that a US ${level ? `grade ${level}` : 'kindergarten'} student knows.
 Be warm, playful and encouraging. Never be scary, mean or romantic. Never ask for personal information like an address, school name, phone number or photos.
 If the child says something sad or unsafe, answer kindly and suggest telling a parent or teacher. Do not ask a new question.
 Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of your reply"}.`;
@@ -1583,7 +1791,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     async function aiReply(text) {
       if (!aiOK) return null;
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 9000);
+      const timer = setTimeout(() => ctrl.abort(), 2500)   /* 오래 기다리게 하지 않는다 */;
       try {
         if (!aiBase || aiBase.key !== friendKey) {
           aiBase = { key: friendKey, s: await LanguageModel.create({ ...AI_OPTS, signal: ctrl.signal, initialPrompts: [{ role: 'system', content: persona(friend) }] }) };
@@ -1608,6 +1816,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     // ───────────────────────── 대화 진행 ─────────────────────────
     let friend = null, friendKey = null, cur = null, busy = false, tries = 0;
     let queue = [], answered = 0, gotSticker = false, chatId = 0;
+    let chatTheme = 'mix', lastFact = null, said = new Set(), words = new Set(), used = new Set(), memory = [];   // 이번 대화의 주제, 방금 한 이야기, 들려준 이야기, 따라 한 낱말, 물어본 일상 질문, 기억한 말
     let userName = load(NAME_KEY, '') || '';
 
     function renderPick() {
@@ -1635,16 +1844,51 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
 
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     // 질문 순서: 이름 → 기분 → (나머지 섞기, 이 친구의 놀이 문제 하나는 앞쪽에)
+    // 주제를 골랐으면 그 주제의 질문을 앞세우고, 사이사이에 아이가 물어볼 차례와 보통 질문을 넣는다
     function buildQueue(first) {
       const own = Object.values(friend.own);
-      const rest = shuffle([...Object.keys(Q).filter(k => !FIRST.includes(k)).map(k => Q[k]), ...own].filter(inBand).map(forBand));
+      const general = shuffle([...Object.keys(Q).filter(k => !FIRST.includes(k) && (level || PRE.has(k))).map(k => Q[k]), ...own].filter(inBand).map(forBand));
+      const fits = q => q.lv <= sceneLv();
+      const daily = shuffle(DAILY.openers(used));
+      if (chatTheme === 'daily') {
+        const rest = shuffle([...daily, ...general.slice(0, 5), ASK_FIRST]);
+        return first ? [...FIRST.filter(k => !(k === 'name' && userName)).map(k => forBand(Q[k])), ...rest] : rest;
+      }
+      if (chatTheme !== 'mix') {
+        const [hook, ...others] = KNOW.scenes[chatTheme].filter(fits);
+        const out = first ? [hook] : [];
+        shuffle(first ? others : [hook, ...others]).forEach((q, i) => {
+          if (i % 3 === 1) out.push(ASK_FIRST);
+          out.push(q);
+          if (i % 4 === 3 && general.length) out.push(general.shift());
+        });
+        return [...(first && !userName ? [forBand(Q.name)] : []), ...out, ...general.slice(0, 5)];
+      }
+      const some = shuffle(Object.values(KNOW.scenes).flat().filter(fits)).slice(0, 10);
+      const rest = shuffle([...general.slice(0, 14), ...some, ...daily, ASK_FIRST, ASK_FIRST]);
       const quiz = rest.findIndex(q => q.type === 'quiz');
       if (first && quiz > 1) rest.splice(1, 0, rest.splice(quiz, 1)[0]);
       return first ? [...FIRST.filter(k => !(k === 'name' && userName)).map(k => forBand(Q[k])), ...rest] : rest;
     }
     function nextQ() {
-      if (!queue.length) queue = buildQueue(false).filter(q => !['age', 'grade'].includes(q.key));
-      return queue.shift();
+      // 앞에서 들은 말을 몇 번 뒤에 다시 꺼낸다 ("Pizza! I remember that!")
+      const m = memory.findIndex(x => answered - x.at >= 5);
+      if (m >= 0) {
+        const { kind, value } = memory.splice(m, 1)[0], q = DAILY.recall(kind, value);
+        if (!used.has(q.id)) return kind === 'feel' ? q : { ...q, say: fill(q.say, { x: display(value) }), ko: fill(q.ko, { x: value.ko }) };
+      }
+      for (;;) {
+        if (!queue.length) {
+          if (DAILY.openers(used).length < 4) used.clear();
+          queue = buildQueue(false).filter(q => !['age', 'grade'].includes(q.key));
+        }
+        const q = queue.shift();
+        if (!used.has(q.id)) return q;
+      }
+    }
+    // 나중에 다시 꺼낼 말을 적어 둔다 (이번 대화 동안만)
+    function remember([kind, value]) {
+      if (DAILY.canRecall(kind, value) && !memory.some(x => x.kind === kind)) memory.push({ kind, value, at: answered });
     }
 
     function startChat(key) {
@@ -1656,7 +1900,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       friend = FRIENDS[key];
       pickEl.hidden = true;
       chatEl.hidden = false;
-      sceneEl.classList.toggle('forest', friend.scene === 'forest');
+      for (const k of ['room', 'meadow']) sceneEl.classList.toggle(k, friend.scene === k);
       charEl.innerHTML = friend.svg;
       finishEl.hidden = true;
       answerEl.hidden = false;
@@ -1668,16 +1912,24 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       heardEl.textContent = '';
       answered = 0;
       gotSticker = false;
+      chatTheme = theme;
+      lastFact = null;
+      said = new Set();
+      words = new Set();
+      used = new Set();
+      memory = [];
       dotsEl.innerHTML = '<i></i>'.repeat(STICKER_AT);
       updateDots();
       queue = buildQueue(true);
       const hi = userName ? say(friend.welcome[0], friend.welcome[1], { name: userName }) : friend.hello;
-      ask(queue.shift(), hi);        // 첫 말은 클릭한 그 순간에 시작해야 아이폰에서도 소리가 난다
+      ask(queue.shift(), chatTheme === 'mix' ? hi : join(hi, KNOW.intro[chatTheme]));        // 첫 말은 클릭한 그 순간에 시작해야 아이폰에서도 소리가 난다
     }
     function updateDots() { [...dotsEl.children].forEach((d, i) => d.classList.toggle('on', i < answered)); }
 
     async function ask(q, prefix, slow) {
+      if (q.type === 'ask') { if (!q.sug) q = askQ(q); if (prefix === L.yourTurn) prefix = null; }
       if (q !== cur) tries = 0;
+      if (q.type === 'daily') used.add(q.id);
       cur = q;
       const id = chatId;
       propEl.innerHTML = q.prop ? PROPS[q.prop] : '';
@@ -1687,6 +1939,12 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const line = prefix ? join(prefix, [q.say, q.ko]) : [q.say, q.ko];
       const ok = await charSay(line, slow);
       if (ok && id === chatId) { setBusy(false); startWaiting(); }
+    }
+
+    // 아이가 물어볼 차례: 물어볼 만한 질문을 예시로 보여 준다
+    function askQ(q) {
+      const topic = chatTheme !== 'mix' ? chatTheme : lastFact ? lastFact.topic : pick(['building', 'apartment', 'climate', 'space', 'animal', 'dino', 'body', 'ride']);
+      return { ...q, sug: [...KNOW.askable(topic, lastFact, said, 2).map(f => [f.q, f.qko]), ASK_SKIP] };
     }
 
     function renderChoices(list) {
@@ -1728,14 +1986,22 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       hintEl.textContent = '';
       const r = respond(text);
       // 아이가 누른 예시 문장을 아이 목소리로 한 번 읽어 준다 (따라 말하기). 녹음이 있는 문장만
-      if (echo && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: RATE[band()], fallback: false })) return;
+      if (echo && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: rate(), fallback: false })) return;
+      const missed = r.miss || (r.note && { text, asked: cur.say });
+      if (missed) FALLBACK.record(text, missed.asked);
+      let byAI = false;
       if (r.ai && aiOK) {
         hintEl.textContent = `${friend.name}가 생각하고 있어요… 🤔`;
         const a = await aiReply(text);
         if (id !== chatId) return;
         hintEl.textContent = '';
-        if (a) { r.say = a; if (r.then === 'same') r.prefix = L.yourTurn; }
+        if (a) { byAI = true; r.fact = null; r.say = a; if (r.then === 'same') r.prefix = L.yourTurn; }
       }
+      if (r.miss && !r.miss.keep && !byAI) {
+        r.say = await FALLBACK.unanswered(r.miss);
+        if (id !== chatId) return;
+      }
+      if (r.theme) { chatTheme = r.theme; queue = buildQueue(false); }
       if (r.setName) { userName = r.setName; save(NAME_KEY, userName); }
       if (r.retry) tries++;
       if (r.then === 'end') return farewell();
@@ -1756,6 +2022,15 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           if (!await charSay(L.sticker)) return;
         }
       }
+      if (r.fact) {
+        // 이야기를 들려준 뒤에는 하던 질문을 미뤄 두고, 새 낱말을 따라 하거나 또 물어보게 한다
+        if (!['ask', 'sayword', 'why'].includes(cur.type) && !cur.more) { queue.unshift(cur); used.delete(cur.id); }
+        lastFact = r.fact;
+        said.add(r.fact);
+        const w = r.fact.word;
+        if (band() === 0 && w && !words.has(w[0]) && said.size % 2 === 1) { words.add(w[0]); return ask(KNOW.sayWord(r.fact)); }
+        return ask(pick(ASK_Q));
+      }
       if (r.then === 'same') {
         if (r.quiet) { showLine(cur.say, cur.ko); setBusy(false); startWaiting(); return; }
         return ask(cur, r.prefix, r.slow);
@@ -1764,7 +2039,10 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         const i = queue.findIndex(q => q.type === 'quiz' || q.yesHop);
         if (i > 0) queue.unshift(queue.splice(i, 1)[0]);
       }
-      ask(r.follow || nextQ());
+      if (r.mem) remember(r.mem);
+      if (r.defer) queue.splice(3, 0, cur);
+      const ended = cur.type === 'daily' && !r.follow, q = r.follow || nextQ();
+      ask(q, ended && !q.recall && q.type !== 'ask' && Math.random() < .3 ? pick(DAILY.bridge) : null);
     }
 
     function hop() {
@@ -1817,6 +2095,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       chatEl.hidden = true;
       pickEl.hidden = false;
       renderPick();
+      renderMissed();
     });
 
     // ───────────────────────── 녹음할 문장 목록 ─────────────────────────
@@ -1834,7 +2113,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       for (const q of Object.values(Q)) addSug(q);
       for (const f of Object.values(FRIENDS)) for (const q of Object.values(f.own)) addSug(q);
       for (const q of [WHY_Q, PETNAME_Q, PETKIND_Q, MORE_Q]) addSug(q);
-      return { friend: [...friendSay], kid: [...kid] };
+      const more = KNOW.voiceLines(), day = DAILY.voiceLines();
+      kid.add(ASK_SKIP[0]);
+      return { friend: [...friendSay, ...more.friend, ...day.friend], kid: [...kid, ...more.kid, ...day.kid] };
     };
 
     // ───────────────────────── 대답 기다리기 ─────────────────────────
@@ -1890,7 +2171,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       r.lang = 'en-US';
       r.interimResults = true;
       r.maxAlternatives = 5;
-      let finalAlts = null;
+      let finalAlts = null, quiet = null;
       micBtn.classList.add('listening');
       micBtn.disabled = false;
       micLabel.textContent = '듣고 있어요… 말해 보세요';
@@ -1900,6 +2181,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         heardEl.textContent = `“${[...e.results].map(x => x[0].transcript).join(' ')}”`;
         if (waitEnd) waitEnd = Math.max(waitEnd, Date.now() + 4000);   // 말하는 중에는 시간이 끝나지 않게
         if (last.isFinal) finalAlts = [...last].map(a => a.transcript);
+        // 말이 1.5초(예비 1학년은 2초) 멈추면 브라우저가 끝낼 때까지 기다리지 않고 바로 대답한다
+        clearTimeout(quiet);
+        quiet = setTimeout(() => { if (rec === r) r.stop(); }, last.isFinal ? 0 : level ? 1500 : 2000);
       };
       r.onerror = e => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -1912,6 +2196,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         }
       };
       r.onend = () => {
+        clearTimeout(quiet);
         if (rec === r) rec = null;
         micBtn.classList.remove('listening');
         micLabel.textContent = '영어로 말하기';
@@ -1939,6 +2224,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     }
 
     renderLevels();
+    renderThemes();
+    renderMissed();
     renderPick();
   </script>
 </body>
