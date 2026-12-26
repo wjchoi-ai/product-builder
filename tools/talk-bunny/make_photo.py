@@ -1,9 +1,9 @@
-"""토리·토희 사진 그림을 만드는 도구 → <OUT>/<이름>-<층>.webp
+"""토리·토희·강이 사진 그림을 만드는 도구 → <OUT>/<이름>-<층>.webp
 
 전신 사진(몸·귀)과 얼굴을 가까이 찍은 사진(정면 얼굴)을 합친다. 얼굴 아래쪽은 입이 벌어진 모습을
 미리 만들어 두고(mouth1, mouth2) 게임에서 말할 때 번갈아 보여 준다.
 사진 원본은 저장소에 넣지 않는다. 필요한 파일(SRC 폴더): body-<이름>.png(배경을 지운 전신, 1200폭 기준),
-face-<이름>.png(얼굴 사진, 1500폭)
+face-<이름>.png(얼굴 사진, 1500폭). 강이는 정면에 가까운 전신 사진 한 장(body-gangi.png)만 쓴다(build_one)
 실행: SRC=<폴더> OUT=games/talk/img python3 tools/talk-bunny/make_photo.py   (opencv, numpy, pillow)
 끝나면 그림 크기와 눈·귀 위치를 보여 준다 → index.html의 BUNNY에 넣는다
 """
@@ -31,6 +31,17 @@ CFG = {
         earl=[(400, 400), (430, 520), (380, 640), (260, 850), (130, 920), (40, 860), (110, 660), (270, 460)],
         earr=[(770, 380), (775, 560), (840, 700), (1010, 860), (1130, 880), (1150, 780), (1060, 570), (900, 430)],
         pivots=((420, 440), (775, 430)), patch=None),
+}
+# 사진 한 장으로 만드는 친구
+ONE = {
+    'gangi': dict(
+        head=[(147, 250), (134, 300), (140, 350), (155, 400), (165, 450), (173, 492), (205, 540), (225, 600), (245, 640), (262, 680), (285, 715), (320, 750), (355, 782), (400, 797), (440, 804), (480, 814), (520, 815), (560, 803), (600, 783), (640, 750), (665, 700), (685, 650), (695, 580), (698, 500), (694, 420), (694, 360), (694, 310), (692, 260), (692, 215), (665, 180), (625, 155), (605, 125), (560, 78), (500, 42), (430, 30), (370, 32), (310, 55), (255, 98), (210, 148), (178, 200)],
+        earl=[(150, 230), (100, 300), (40, 400), (40, 560), (70, 680), (150, 740), (225, 740), (226, 660), (212, 590), (190, 535), (176, 495), (230, 420), (230, 300)],
+        earr=[(680, 240), (620, 330), (620, 480), (630, 600), (685, 668), (730, 725), (800, 710), (830, 560), (820, 420), (770, 310), (730, 260)],
+        pivots=((165, 300), (705, 300)),
+        eyes=((212, 345, 40, 62), (650, 343, 26, 48)), fur=((330, 250), (585, 300)),   # 사진 속 눈(중심, 반지름)과 그 자리를 덮을 털
+        eyes_to=((224, 345), (634, 345)),       # 새로 그릴 눈
+        nose=(480, 585), nose_to=430, nose_bottom=686, scale=.72),
 }
 rng = np.random.default_rng(3)
 
@@ -100,6 +111,73 @@ def mouth(rgb, a, c, width, bend, opening):
     out = np.where(side, rgb, out)
     al = np.where(side[..., 0], a, np.maximum(np.where(yy < bot, np.maximum(a, (yy > line - 3) * (d > 3)), low_a), a * (yy < line)))
     return out, al
+
+
+def split_ear(img, rest, poly, shape):
+    """귀를 몸에서 나눈다 → (귀, 귀를 뺀 나머지)"""
+    m = soft_mask(poly, shape, 3, 5)
+    return (img, rest * m), rest * (1 - m)
+
+
+def save(name, layers):
+    """층마다 필요한 만큼만 잘라 저장한다 → (왼쪽 위, 크기, 층 자리)"""
+    tot = np.max([v[1] for v in layers.values()], 0)
+    ys, xs = np.where(tot > .05)
+    x0, y0, x1, y1 = xs.min() - 2, ys.min() - 2, xs.max() + 3, ys.max() + 3
+    boxes = {}
+    for k, (r, al) in layers.items():
+        ys, xs = np.where(al > .02)
+        bx = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+        im = np.dstack([np.clip(r, 0, 255)[..., ::-1], np.clip(al, 0, 1) * 255]).astype('uint8')
+        Image.fromarray(im, 'RGBA').crop(bx).save(f'{OUT}/{name}-{k}.webp', quality=84, method=5)
+        boxes[k] = [int(bx[0] - x0), int(bx[1] - y0), int(bx[2] - bx[0]), int(bx[3] - bx[1])]
+    return (x0, y0), [int(x1 - x0), int(y1 - y0)], boxes
+
+
+def build_one(name):
+    """정면에 가까운 전신 사진 한 장으로 만든다: 코를 가운데로 옮기고, 가려진 눈은 털로 덮어 새로 그린다"""
+    c = ONE[name]
+    b = cv2.imread(f'{SRC}/body-{name}.png', cv2.IMREAD_UNCHANGED).astype('float32')
+    b = cv2.copyMakeBorder(b, 0, 60, 20, 40, cv2.BORDER_CONSTANT)
+    b = np.roll(b, -20, 1)                      # 좌표는 그대로 두고 오른쪽·아래만 넓힌다
+    a = b[..., 3] / 255
+    shape = a.shape
+    rgb = even(b[..., :3], a, .8, .6, 90)
+    for (x, y, rx, ry), (sx, sy) in zip(c['eyes'], c['fur']):
+        m = soft_mask([(x + rx * np.cos(t), y + ry * np.sin(t)) for t in np.linspace(0, 6.28, 12, endpoint=False)], shape, 4, 12)[..., None]
+        rgb = rgb * (1 - m) + np.roll(rgb, (y - sy, x - sx), (0, 1)) * m
+
+    # 얼굴 가운데만 옆으로 부드럽게 밀어 코를 가운데로 옮긴다
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype('float32')
+    nx, ny = c['nose']
+    to = c['nose_to']
+    push = (nx - to) * np.exp(-((xx - to) / 145) ** 2 / 2 - ((yy - ny) / 170) ** 2 / 2)
+    head = cv2.remap(rgb.astype('float32'), xx + push.astype('float32'), yy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    ha = a * soft_mask(c['head'], shape, 3, 4)
+
+    layers = {}
+    (layers['earl'], rest), low = split_ear(rgb, a, c['earl'], shape), yy > 690
+    layers['earr'], rest = split_ear(rgb, rest, c['earr'], shape)
+    layers['body'] = (rgb, rest * low)
+    s = c['scale']
+    width = 125
+    for i, op in enumerate((7, 36, 68)):
+        r, al = mouth(head, ha.astype('float32'), (to, c['nose_bottom'] + 34), width, 30, op)
+        if i:                                   # 입 둘레만 남긴다
+            box = np.zeros(shape, 'float32')
+            cv2.rectangle(box, (to - width - 6, c['nose_bottom'] - 4), (to + width + 6, 930), 1, -1)
+            al = al * cv2.GaussianBlur(box, (0, 0), 1.6)
+        layers[f'mouth{i}' if i else 'head'] = (r, al)
+    # 머리 그림자를 몸과 귀에 드리운다
+    sh = cv2.GaussianBlur(np.roll(layers['head'][1], 22, 0).astype('float32'), (0, 0), 18) * .34
+    for k in ('body', 'earl', 'earr'):
+        layers[k] = (layers[k][0] * (1 - sh[..., None]), layers[k][1])
+    size = (round(shape[1] * s), round(shape[0] * s))
+    fit = lambda im: cv2.resize(im.astype('float32'), size, interpolation=cv2.INTER_AREA)
+    layers = {k: (fit(r) * 1.12, fit(al)) for k, (r, al) in layers.items()}
+    (x0, y0), wh, boxes = save(name, layers)
+    pos = lambda p: [round(p[0] * s - float(x0), 1), round(p[1] * s - float(y0), 1)]
+    return dict(size=wh, eyes=[pos(p) for p in c['eyes_to']], pivots=[pos(p) for p in c['pivots']], box=boxes)
 
 
 def build(name):
@@ -176,22 +254,13 @@ def build(name):
     for k in ('body', 'earl', 'earr'):
         layers[k] = (layers[k][0] * (1 - sh[..., None]), layers[k][1])
 
-    tot = np.max([v[1] for v in layers.values()], 0)
-    ys, xs = np.where(tot > .05)
-    x0, y0, x1, y1 = xs.min() - 2, ys.min() - 2, xs.max() + 3, ys.max() + 3
-    boxes = {}
-    for k, (r, al) in layers.items():
-        ys, xs = np.where(al > .02)
-        bx = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
-        im = np.dstack([np.clip(r, 0, 255)[..., ::-1], np.clip(al, 0, 1) * 255]).astype('uint8')
-        Image.fromarray(im, 'RGBA').crop(bx).save(f'{OUT}/{name}-{k}.webp', quality=84, method=5)
-        boxes[k] = [int(bx[0] - x0), int(bx[1] - y0), int(bx[2] - bx[0]), int(bx[3] - bx[1])]
+    (x0, y0), wh, boxes = save(name, layers)
     pos = lambda p: [round(float(v), 1) for v in (A @ np.array([p[0], p[1], 1])) - (x0, y0)]
-    return dict(size=[int(x1 - x0), int(y1 - y0)], eyes=[pos(e1), pos(e2)],
+    return dict(size=wh, eyes=[pos(e1), pos(e2)],
                 pivots=[[int(p[0] - x0), int(p[1] - y0)] for p in c['pivots']], box=boxes)
 
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for n in sys.argv[1:] or CFG:
-        print(n, json.dumps(build(n)))
+    for n in sys.argv[1:] or [*CFG, *ONE]:
+        print(n, json.dumps((build_one if n in ONE else build)(n)))

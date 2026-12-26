@@ -62,6 +62,10 @@ for (const line of fs.readFileSync(path.join(__dirname, 'daily.txt'), 'utf8').sp
   if (id && !r.known) fail('못 알아들음:', line);
   if ((r.next || '-') !== want) fail(line, '→', r.next || '-');
 }
+// 5) 강이가 바꿔 말하는 대사(swap): 원래 대사가 자료에 그대로 있어야 한다
+const all = html + fs.readFileSync(DIR + 'daily-data.js', 'utf8');
+const rows = (0, eval)(html.match(/swap: (\[[\s\S]*?\n        \])/)[1]);
+for (const [en, ko] of rows) { n++; if (all.split(en).length < 3 || all.split(ko).length < 3) fail('바꿀 대사를 찾을 수 없음:', en); }
 console.log(`낱말만으로 자기 답을 못 찾은 예시 질문: ${loose}개`);
 console.log(`${n}개 중 ${n - bad}개 통과`);
 process.exit(bad ? 1 : 0);

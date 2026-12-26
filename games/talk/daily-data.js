@@ -40,7 +40,7 @@ play|played|game ~ Playing all day! Lucky you! ~ 하루 종일 놀기! 좋겠다
 eat|ate|lunch|cook ~ Yum! I like to eat, too. ~ 냠! 나도 먹는 거 좋아해. > m_what
 * ~ Wow! Thanks for telling me about your day. ~ 우와! 하루 이야기를 해 줘서 고마워. > d_best
 ? d_best ~ What was the best part of your day? ~ 오늘 제일 좋았던 건 뭐야? ~ Playing outside!|밖에서 논 거! ~ Lunch!|점심! ~ Now!|지금!
-now|you|this|talking|tori|tohee ~ Aww! You make me so happy! ~ 아잉! 정말 기뻐! > d_next
+now|you|this|talking|tori|tohee|gangi ~ Aww! You make me so happy! ~ 아잉! 정말 기뻐! > d_next
 play|played|playing|outside|playground|game|friend ~ Play time is my favorite time, too! ~ 나도 노는 시간이 제일 좋아! > d_next
 lunch|dinner|snack|eat|eating|food|ice cream ~ Yummy things make a good day! ~ 맛있는 게 있으면 좋은 하루지! > d_next
 * ~ That sounds really nice! ~ 정말 좋았겠다! > d_next
@@ -85,7 +85,7 @@ play|friend|toy|game|music|song|book|draw ~ Great idea! Let's do that today. ~ �
 ? f_hug ~ Who gives you the best hugs? ~ 누가 제일 잘 안아 줘? ~ My mom!|엄마! ~ My dad!|아빠! ~ My teddy bear!|내 곰 인형!
 mom|mommy|dad|daddy|grandma|grandpa|family ~ Aww! Hug them again tonight. ~ 아잉! 오늘 밤에도 안아 드려. 
 bear|teddy|doll|toy|bunny|rabbit ~ Soft and fluffy! Just like me! ~ 보들보들 폭신폭신! 꼭 나처럼! 
-you|tori|tohee ~ Me? Come here! Big hug! ~ 나? 이리 와! 꼭! 
+you|tori|tohee|gangi ~ Me? Come here! Big hug! ~ 나? 이리 와! 꼭! 
 * ~ That sounds so warm and nice. ~ 정말 따뜻하고 좋겠다. 
 ? f_tired ~ Did you play a lot, or did you sleep late? ~ 많이 놀았어, 아니면 늦게 잤어? ~ I played a lot.|많이 놀았어. ~ I slept late.|늦게 잤어.
 sleep|slept|late|night|bed ~ Go to bed early tonight, okay? ~ 오늘은 일찍 자자, 알았지? > n_sleep
@@ -365,7 +365,7 @@ fly|flying|flew|sky ~ You flew! How was the sky? Whoosh! ~ 날았구나! 하늘�
 NO|forgot|remember ~ That's okay! Dreams are good at hiding. ~ 괜찮아! 꿈은 숨기를 잘해. > n_good
 * ~ Wow! Dreams are like movies. ~ 우와! 꿈은 영화 같아. > n_good
 ? n_good ~ What do you want to dream about tonight? ~ 오늘 밤엔 무슨 꿈을 꾸고 싶어? ~ Flying!|하늘 날기! ~ A candy house!|사탕 집! ~ You!|너!
-you|tori|tohee|bunny|rabbit ~ Me? I'll see you in the dream! ~ 나? 꿈에서 만나자! 
+you|tori|tohee|gangi|bunny|rabbit ~ Me? I'll see you in the dream! ~ 나? 꿈에서 만나자! 
 candy|cake|chocolate|ice cream|food|cookie ~ Yum! Save some for me! ~ 냠! 내 것도 남겨 줘! 
 fly|sky|space|star|moon ~ Let's fly to the moon together! ~ 같이 달까지 날아가자! 
 * ~ What a sweet dream! ~ 정말 달콤한 꿈이다! 
@@ -468,7 +468,7 @@ no|nothing|none ~ Look up! Maybe there's a bird. ~ 위를 봐! 새가 있을지�
 @food ~ {X}! Happy birthday to you! ~ {x}! 생일 축하합니다! > bd_who
 * ~ Blow out the candles! Whoo! ~ 촛불을 끄자! 후! > bd_who
 ? bd_who ~ Who do you want to invite? ~ 누구를 초대하고 싶어? ~ My friends!|친구들! ~ My family.|가족. ~ You!|너!
-you|tori|tohee ~ Me? Yay! I'll wear a party hat! ~ 나? 야호! 파티 모자 쓰고 갈게! > bd_gift
+you|tori|tohee|gangi ~ Me? Yay! I'll wear a party hat! ~ 나? 야호! 파티 모자 쓰고 갈게! > bd_gift
 everyone|everybody|all ~ What a big party! ~ 정말 큰 파티다! > bd_gift
 * ~ Let's sing for you together! ~ 다 같이 노래해 줄게! > bd_gift
 ? bd_gift ~ What present do you like? ~ 어떤 선물이 좋아? ~ A robot!|로봇! ~ A book.|책. ~ A big teddy bear!|커다란 곰 인형!
@@ -533,7 +533,7 @@ animal|dinosaur|science|nature|car|train ~ You can learn a lot from that! ~ 그�
 youtube|video|game ~ Fun! Let's rest our eyes, too. ~ 재밌겠다! 눈도 쉬게 해 주자. > k_char
 * ~ Ooh! Let's watch it together someday! ~ 오! 언젠가 같이 보자! > k_char
 ? k_char ~ Who is your favorite character? ~ 제일 좋아하는 캐릭터가 누구야? ~ Pororo!|뽀로로! ~ A robot!|로봇! ~ A princess!|공주!
-you|tori|tohee ~ Me? Aww! You make me blush! ~ 나? 아잉! 부끄러워! > k_song
+you|tori|tohee|gangi ~ Me? Aww! You make me blush! ~ 나? 아잉! 부끄러워! > k_song
 robot|hero|superman|spiderman|batman|iron man|transformer ~ Super strong! Beep, boom! ~ 정말 힘세! 삐빅, 쾅! > k_song
 princess|prince|queen|elsa|anna|fairy ~ So pretty and brave! ~ 예쁘고 용감해! > k_song
 * ~ Cool! I want to meet them! ~ 멋지다! 나도 만나 보고 싶어! > k_song
@@ -573,7 +573,7 @@ family|mom|dad|friend|me|brother|sister ~ I bet everyone is smiling in it! ~ 그
 house|building|apartment|tower|city|car|train ~ You see so many small things! ~ 작은 것까지 잘 보는구나! > t_show
 * ~ I can see it in my head! So pretty! ~ 머릿속에 그려져! 정말 예쁘다! > t_show
 ? t_show ~ Who do you show it to? ~ 누구한테 보여 줘? ~ My mom!|엄마! ~ My teacher.|선생님. ~ You!|너!
-you|tori|tohee ~ Me? Wow, I love it! ~ 나? 우와, 정말 마음에 들어! 
+you|tori|tohee|gangi ~ Me? Wow, I love it! ~ 나? 우와, 정말 마음에 들어! 
 nobody|no one|no|secret ~ A secret work of art! Shh! ~ 비밀 작품이구나! 쉿! 
 * ~ I bet they say wow! ~ 분명히 우와 하실 거야! 
 ? t_share ~ Do you play with it every day? ~ 매일 갖고 놀아? ~ Yes, every day!|응, 매일! ~ No, sometimes.|아니, 가끔.
@@ -668,7 +668,7 @@ i can (?!not)\\w+ ~ Wow! You can do so many things! ~ 우와! 할 수 있는 게
 i do not (?:like|eat) (?:vegetables?|carrots?|broccoli|kimchi|onions?) ~ Hee hee! One tiny bite is okay. ~ 히히! 아주 조금만 먹어도 괜찮아. > m_cook
 `,
 
-  // 아이가 친구에게 묻는 말 (정규식 ~ 대답 ~ 뜻). 어느 토끼가 말해도 맞는 대답만 둔다
+  // 아이가 친구에게 묻는 말 (정규식 ~ 대답 ~ 뜻). 어느 토끼가 말해도 맞는 대답만 둔다. 강이에게 맞지 않는 말은 index.html의 FRIENDS.gangi.swap에서 바꾼다
   asks: `
 what do you want to (?:eat|drink|have) ~ Carrots, please! Crunch, crunch! ~ 당근 주세요! 아삭아삭!
 what do you want to (?:do|play) ~ Let's keep talking! It's so fun! ~ 계속 이야기하자! 정말 재밌어!
@@ -751,7 +751,7 @@ my (?:phone number|address|password) is|i live at \\d ~ Shh! That's private. Kee
 ^(?:nice to meet you|good to see you|nice to see you)(?: too)?$ ~ Nice to see you, too! ~ 나도 만나서 반가워!
 ^(?:i missed you|i miss you) ~ I missed you, too! Big hug! ~ 나도 보고 싶었어! 꼭!
 ^(?:happy birthday|merry christmas|happy new year)$ ~ Thank you! The same to you! ~ 고마워! 너도!
-^(?:i (?:really )?like you|i like talking (?:with|to) you|i like (?:tori|tohee))(?: too| so much| very much| a lot)?$ ~ Aww! I like you, too! ~ 아잉! 나도 너 좋아해!
+^(?:i (?:really )?like you|i like talking (?:with|to) you|i like (?:tori|tohee|gangi))(?: too| so much| very much| a lot)?$ ~ Aww! I like you, too! ~ 아잉! 나도 너 좋아해!
 ^i (?:do not want to|want to stop)(?: talk| talking| speak| play| do it)?(?: anymore| now)?$ ~ That's okay! Press Bye when you want to rest. ~ 괜찮아! 쉬고 싶으면 Bye를 눌러.
 ^(?:me too|same|same here|i think so)$ ~ Yay! We are the same! ~ 야호! 우리 똑같네!
 ^(?:i know|i know that|i see)$ ~ You know so much! ~ 정말 많이 아는구나!
@@ -767,7 +767,7 @@ my (?:phone number|address|password) is|i live at \\d ~ Shh! That's private. Kee
 ^(?:i am back|i am here)$ ~ Welcome back! I was waiting for you! ~ 어서 와! 기다리고 있었어!
 ^(?:i can not (?:speak|say|do)|english is (?:hard|difficult)|it is (?:too )?(?:hard|difficult)|too (?:hard|difficult)|this is (?:hard|difficult)) ~ You are doing great! One word is okay, too. ~ 정말 잘하고 있어! 한 낱말만 말해도 괜찮아.
 ^(?:you are my (?:best )?friend|let us be friends|be my friend) ~ Yes! We are best friends! ~ 응! 우리는 단짝이야!
-^(?:good morning|good evening|good afternoon) (?:tori|tohee)$ ~ Hello, hello! It's a good day to talk! ~ 안녕, 안녕! 이야기하기 좋은 날이야!
+^(?:good morning|good evening|good afternoon) (?:tori|tohee|gangi)$ ~ Hello, hello! It's a good day to talk! ~ 안녕, 안녕! 이야기하기 좋은 날이야!
 `,
 
   // 질문과 상관없는 흔한 말. 위의 어느 것에도 맞지 않을 때만 쓴다. 다음 질문은 하던 이야기에서 고른다
