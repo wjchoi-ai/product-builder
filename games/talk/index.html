@@ -293,6 +293,7 @@
       box-shadow: 0 10px 24px rgba(255, 60, 172, .45);
     }
     .mic:disabled { opacity: .5; cursor: default; }
+    .mic { --lv: 0; outline: calc(var(--lv) * 14px) solid rgba(255, 255, 255, .45); }   /* 목소리 크기만큼 테두리가 커진다 */
     .mic.listening { background: linear-gradient(135deg, #ff4d4d, #ff9a3c); animation: listen 1s ease-in-out infinite; }
     @keyframes listen { 50% { box-shadow: 0 0 0 14px rgba(255, 77, 77, 0); transform: scale(1.05); } }
     /* 기다리는 시간 막대 (15초) */
@@ -425,6 +426,12 @@
       <ul id="missedList"></ul>
       <div class="row"><button type="button" id="missedCopy">복사하기</button><button type="button" id="missedClear">지우기</button></div>
     </details>
+    <details class="missed" id="earLog" hidden>
+      <summary id="earSum"></summary>
+      <p>아이폰에서 게임이 직접 들은 기록이에요. 잘 안 들릴 때 복사해서 보내 주세요. 소리는 저장하지 않고, 글자도 이 기기에만 있어요.</p>
+      <ul id="earList"></ul>
+      <div class="row"><button type="button" id="earCopy">복사하기</button><button type="button" id="earClear">지우기</button></div>
+    </details>
   </section>
 
   <section class="chat" id="chat" hidden>
@@ -475,6 +482,7 @@
   <script src="topics.js"></script>
   <script src="daily-data.js"></script>
   <script src="daily.js"></script>
+  <script src="ear/ear.js"></script>
   <script>
     // ───────────────────────── 캐릭터 그림 ─────────────────────────
     // 토끼 인형 토리·토희: 배경을 지운 인형 사진(img/*.webp)을 층층이 겹친다. 그림과 아래 값은 tools/talk-bunny/make_photo.py가 만든다
@@ -1630,6 +1638,22 @@
         return li;
       }));
     }
+    // 부모용: 듣기 기록 (ear/ear.js가 이 기기에만 적어 둔다)
+    const earLine = x => x.sec === undefined ? `⚠️ ${x.why}` : `${x.text || '(말로 안 들림)'} · 말 ${x.sec}초 · 알아듣기 ${(x.ms / 1000).toFixed(1)}초${x.why ? ' · ' + x.why : ''}`;
+    function renderEar() {
+      const l = EAR.list(), heard = l.filter(x => x.sec !== undefined);
+      $('earLog').hidden = !l.length;
+      const avg = heard.reduce((n, x) => n + x.ms, 0) / (heard.length || 1) / 1000;
+      $('earSum').textContent = `부모님께: 듣기 기록 ${heard.length}번 (알아듣는 데 평균 ${avg.toFixed(1)}초)`;
+      $('earList').replaceChildren(...l.slice().reverse().map(x => { const li = document.createElement('li'); li.textContent = earLine(x); return li; }));
+    }
+    $('earClear').addEventListener('click', () => { EAR.clear(); renderEar(); });
+    $('earCopy').addEventListener('click', async () => {
+      const text = [navigator.userAgent, `audioSession ${navigator.audioSession ? 'O' : 'X'}`,
+        ...EAR.list().map(x => `${new Date(x.at).toLocaleTimeString('ko-KR')} ${earLine(x)}${x.sec === undefined ? '' : ` · 켜기 ${x.openMs}ms · 크기 ${x.peak}`}`)].join('\n');
+      try { await navigator.clipboard.writeText(text); $('earCopy').textContent = '복사했어요'; } catch (e) { $('earCopy').textContent = '복사할 수 없어요'; }
+      setTimeout(() => { $('earCopy').textContent = '복사하기'; }, 2000);
+    });
     $('missedClear').addEventListener('click', () => { FALLBACK.clear(); renderMissed(); });
     $('missedCopy').addEventListener('click', async () => {
       const text = FALLBACK.list().map(x => `${x.t}\t(${x.q})`).join('\n');
@@ -1907,7 +1931,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
 
     function startChat(key) {
       stopSpeaking();
-      if (IOS && synth && !heardOnce) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); }   // 아이폰은 누른 순간에 한 번 써 둬야 나중에 기기 음성이 나온다
+      if (EAR_ON) EAR.load().catch(() => {});   // 친구가 인사하는 동안 듣기를 준비한다
       stopWaiting();
       silent = 0;
       chatId++;
@@ -1921,10 +1945,10 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       answerEl.hidden = false;
       typeForm.hidden = false;
       byeBtn.hidden = false;
-      micBtn.hidden = !SpeechRec;
+      micBtn.hidden = !Rec;
       toastEl.hidden = true;
       meEl.textContent = '';
-      heardEl.textContent = SpeechRec ? '' : '이 브라우저는 말을 들을 수 없어요. 사파리나 크롬에서 열거나, 글자로 써 보세요.';
+      heardEl.textContent = Rec ? '' : '이 브라우저는 말을 들을 수 없어요. 사파리나 크롬에서 열거나, 글자로 써 보세요.';
       answered = 0;
       gotSticker = false;
       chatTheme = theme;
@@ -1985,7 +2009,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       $('sayAgain').disabled = on;
       if (!on) {
         hintEl.textContent = choicesEl.children.length ? '영어로 아무 말이나 해 보세요! 예를 들면:' : '영어로 아무 말이나 해 보세요!';
-        if (!SpeechRec && matchMedia('(hover: hover)').matches) typeIn.focus({ preventScroll: true });
+        if (!Rec && matchMedia('(hover: hover)').matches) typeIn.focus({ preventScroll: true });
       }
     }
 
@@ -2113,6 +2137,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       pickEl.hidden = false;
       renderPick();
       renderMissed();
+      renderEar();
     });
 
     // ───────────────────────── 녹음할 문장 목록 ─────────────────────────
@@ -2141,19 +2166,24 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     // 글자를 쓰기 시작하면 기다리기를 멈춘다
     const WAIT_MS = 15000;
     const waitEl = $('wait'), waitBar = $('waitBar');
-    let waitEnd = 0, waitTimer = null, silent = 0, micBlocked = false;
+    let waitEnd = 0, lastTick = 0, waitTimer = null, silent = 0, micBlocked = false;
     function startWaiting() {
       stopWaiting();
       if (!cur || busy || !autoOn) return;
-      if (silent >= 2) { hintEl.textContent = SpeechRec ? '준비되면 🎤를 누르거나 글자로 써 보세요' : '준비되면 글자로 써 보세요'; return; }
-      waitEnd = Date.now() + WAIT_MS;
+      if (silent >= 2) { hintEl.textContent = Rec ? '준비되면 🎤를 누르거나 글자로 써 보세요' : '준비되면 글자로 써 보세요'; return; }
+      lastTick = Date.now();
+      waitEnd = lastTick + WAIT_MS;
       waitEl.hidden = false;
       waitTimer = setInterval(tickWait, 100);
       tickWait();
-      if (SpeechRec && !micBlocked) listen();
+      if (EAR_ON && earFails && earFails < 3) micBlocked = false;
+      if (Rec && !micBlocked) listen();
     }
     function tickWait() {
-      const left = waitEnd - Date.now();
+      const now = Date.now();
+      if (rec && rec.holding) waitEnd += now - lastTick;   // 듣기를 준비하거나 아이가 말하는 동안은 시간을 재지 않는다
+      lastTick = now;
+      const left = waitEnd - now;
       waitBar.style.transform = `scaleX(${Math.max(0, Math.min(1, left / WAIT_MS))})`;
       if (left <= 0) { stopWaiting(); onSilence(); }
     }
@@ -2162,7 +2192,6 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       waitTimer = null;
       waitEnd = 0;
       waitEl.hidden = true;
-      if (waking) { waking = null; synth.cancel(); micLabel.textContent = '영어로 말하기'; }
       if (rec) {
         const r = rec;
         r.aborted = true;
@@ -2187,10 +2216,12 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     // ───────────────────────── 마이크로 말하기 (음성 인식) ─────────────────────────
     // 크롬·엣지·사파리에서만 동작한다. 지원하지 않는 브라우저에서는 마이크 버튼을 숨긴다
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    // 아이폰·아이패드: 소리를 낸 뒤나 두 번째부터는 음성 인식이 켜져도 아무 말도 못 듣는 오류가 있다 (WebKit 321436)
-    // 듣기 직전에 기기 음성으로 짧게 말하고 바로 이어서 시작하면 들린다는 보고가 있어 그대로 따른다. 듣는 중에는 되도록 끊지 않는다
+    // 아이폰·아이패드의 음성 인식은 두 번째부터 켜져도 아무 말도 못 듣는 오류가 있어(WebKit 321436) 게임이 직접 듣는다(ear/)
+    // 음성 인식이 아예 없는 브라우저도 마찬가지다. 주소 끝에 ?ear=1을 붙이면 다른 기기에서도 시험할 수 있다
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    let rec = null, heardOnce = false, waking = null;
+    const EAR_ON = EAR.ok && (IOS || !SpeechRec || /[?&]ear=1/.test(location.search));
+    const Rec = EAR_ON ? EAR.Rec : IOS ? null : SpeechRec;
+    let rec = null;
     function dropRec() {
       if (!rec) return;
       rec.dropped = true;
@@ -2199,32 +2230,12 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       micBtn.classList.remove('listening');
       micLabel.textContent = '영어로 말하기';
     }
-    function wakeMic() {
-      const id = waking = {}, t0 = Date.now();
-      micLabel.textContent = '잠깐만요…';
-      let went = false;
-      const go = () => {
-        if (went) return;
-        went = true;
-        if (waking !== id) return;
-        waking = null;
-        micLabel.textContent = '영어로 말하기';
-        if (waitEnd) waitEnd += Date.now() - t0;   // 준비하는 동안은 기다리는 시간에서 뺀다
-        if (cur && !busy && !rec) listen(true);
-      };
-      const u = new SpeechSynthesisUtterance('Your turn!');
-      u.lang = 'en-US';
-      u.onend = u.onerror = () => setTimeout(go, 60);
-      keep.push(u);
-      synth.cancel();
-      synth.speak(u);
-      setTimeout(go, 4000);
-    }
-    function listen(awake) {
-      if (rec || waking || !SpeechRec || !cur) return;
-      if (IOS && synth && heardOnce && !awake) return wakeMic();
-      heardOnce = true;
-      const r = rec = new SpeechRec();
+    const EAR_LABEL = { open: '마이크 켜는 중…', listen: '듣고 있어요… 말해 보세요', hear: '알아듣는 중…' };
+    const LOAD_NOTE = '처음 한 번만 준비해요 (약 75MB). 그동안 글자로 쓰거나 예시를 눌러도 돼요.';
+    let earFails = 0;
+    function listen() {
+      if (rec || !Rec || !cur) return;
+      const r = rec = new Rec();
       r.lang = 'en-US';
       r.interimResults = true;
       r.maxAlternatives = 5;
@@ -2234,25 +2245,48 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       micLabel.textContent = '듣고 있어요… 말해 보세요';
       heardEl.textContent = '';
       // 켜졌는데 아무 말도 안 들어오면 가만히 있지 않고 방법을 알려 준다
-      const deaf = setTimeout(() => { if (rec === r && !lastAlts) heardEl.textContent = '말했는데 안 들리나요? 🎤를 한 번 누르고 다시 말하거나, 글자로 써 보세요.'; }, 7000);
+      let deaf = null;
+      const watchDeaf = () => {
+        clearTimeout(deaf);
+        deaf = setTimeout(() => { if (rec === r && !lastAlts && !r.holding) heardEl.textContent = '말했는데 안 들리나요? 🎤를 한 번 누르고 더 크게 말하거나, 글자로 써 보세요.'; }, 7000);
+      };
+      if (EAR_ON) {
+        r.quietMs = level ? 900 : 1200;
+        r.onstate = (state, pct) => {
+          if (rec !== r) return;
+          micLabel.textContent = state === 'load' ? `듣기 준비 중… ${pct}%` : EAR_LABEL[state];
+          if (state === 'load') heardEl.textContent = LOAD_NOTE;
+          else if (heardEl.textContent === LOAD_NOTE || state === 'hear') heardEl.textContent = '';
+          micBtn.classList.toggle('listening', state === 'listen');
+          if (state === 'listen') watchDeaf(); else clearTimeout(deaf);
+        };
+        r.onmiss = () => { heardEl.textContent = '잘 안 들렸어요. 한 번 더 말해 볼까요?'; };
+        r.onlevel = v => micBtn.style.setProperty('--lv', v.toFixed(2));
+      } else watchDeaf();
       r.onresult = e => {
         clearTimeout(deaf);
         const last = e.results[e.results.length - 1];
         heardEl.textContent = `“${[...e.results].map(x => x[0].transcript).join(' ')}”`;
         if (waitEnd) waitEnd = Math.max(waitEnd, Date.now() + 4000);   // 말하는 중에는 시간이 끝나지 않게
+        earFails = 0;
         lastAlts = [...last].map(a => a.transcript);
         if (last.isFinal) finalAlts = lastAlts;
         // 말이 1.5초(예비 1학년은 2초) 멈추면 브라우저가 끝낼 때까지 기다리지 않고 바로 대답한다
         clearTimeout(quiet);
-        // 아이폰은 끊으면 다음 듣기가 막힐 수 있어 스스로 끝낼 시간을 조금 더 준다
-        quiet = setTimeout(() => { if (rec === r) r.stop(); }, IOS ? 3000 : last.isFinal ? 0 : level ? 1500 : 2000);
+        if (!EAR_ON) quiet = setTimeout(() => { if (rec === r) r.stop(); }, last.isFinal ? 0 : level ? 1500 : 2000);
       };
       r.onerror = e => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           micBlocked = true;
+          earFails = 0;
           heardEl.textContent = !IOS ? '마이크를 쓸 수 있게 허락해 주세요 (주소창 옆 🔒 또는 🎤 아이콘).'
-            : e.error === 'not-allowed' ? '마이크가 막혀 있어요. 사파리 주소창 왼쪽 버튼 → 웹 사이트 설정 → 마이크를 "허용"으로 바꿔 주세요.'
-            : '음성 인식을 쓸 수 없어요. 사파리에서 열었는지, 아이폰 설정의 Siri와 받아쓰기가 켜져 있는지 봐 주세요.';
+            : '마이크가 막혀 있어요. 사파리 주소창 왼쪽 버튼 → 웹 사이트 설정 → 마이크를 "허용"으로 바꿔 주세요.';
+        } else if (EAR_ON) {
+          micBlocked = true;   // 바로 되풀이하지 않고, 🎤를 누르거나 다음 질문 때 다시 해 본다 (세 번까지)
+          earFails++;
+          heardEl.textContent = e.error === 'model' ? '듣기 준비 파일을 받지 못했어요. 인터넷을 확인하고 🎤를 눌러 주세요.'
+            : e.error === 'needs-tap' ? '🎤를 한 번 눌러 주세요. 그러면 들을 수 있어요.'
+            : '마이크에서 소리가 들어오지 않아요. 🎤를 눌러 다시 켜 보세요.';
         } else if (e.error === 'no-speech' || e.error === 'aborted') {
           if (!waitTimer && e.error === 'no-speech') heardEl.textContent = '소리가 안 들렸어요. 다시 해 볼까요?';
         } else {
@@ -2280,20 +2314,30 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       };
       try { r.start(); } catch (e) { rec = null; micBtn.classList.remove('listening'); micLabel.textContent = '영어로 말하기'; }
     }
-    if (SpeechRec) {
+    if (Rec) {
       micBtn.addEventListener('click', () => {
-        if (rec && !(IOS && !heardEl.textContent.startsWith('“'))) { rec.userStopped = true; rec.stop(); return; }   // 다 말했으면 눌러서 바로 끝내기
-        dropRec();   // 아이폰에서 아무것도 못 듣고 있었으면 새로 켠다
+        if (rec && EAR_ON && rec.state !== 'listen') return;   // 준비하거나 알아듣는 중
+        if (rec && !(EAR_ON && !rec.speaking)) { rec.userStopped = true; rec.stop(); return; }   // 다 말했으면 눌러서 바로 끝내기
+        dropRec();   // 아무것도 못 듣고 있었으면 새로 켠다
         if (busy || !cur) return;
         silent = 0;
+        earFails = 0;
         micBlocked = false;
         if (autoOn) startWaiting(); else listen();
       });
     }
 
+    // 화면을 떠나면 마이크를 끈다. 돌아오면 🎤를 눌러 이어 간다
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !EAR_ON || !rec) return;
+      stopWaiting();
+      hintEl.textContent = '준비되면 🎤를 누르거나 글자로 써 보세요';
+    });
+
     renderLevels();
     renderThemes();
     renderMissed();
+    renderEar();
     renderPick();
   </script>
 </body>
