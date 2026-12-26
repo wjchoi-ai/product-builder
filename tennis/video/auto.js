@@ -6,7 +6,7 @@
    - 영역(z)·다각형(g)은 바닥 색칠, 설명 상자(n)는 자막 아래 말풍선, 그림 설명(c)은 자막이 됩니다. */
 const NET = 11.885;
 // 라켓 머리 위치(몸 기준: x 왼쪽, h 높이, z 앞). player.js 자세에서 잰 값
-export const RK = { volley: [-.77, 1.42, .67], bh: [.51, 1.38, .78], block: [.2, 1.5, .75], fhg: [-.86, .99, .52], bhg: [.62, 1, .57], serve: [-.24, 2.41, .12], smash: [-.24, 2.41, .12] };
+export const RK = { volley: [-.72, 1.44, .66], bh: [.52, 1.4, .73], block: [.22, 1.53, .71], fhg: [-.8, 1.03, .5], bhg: [.63, 1.04, .53], serve: [-.2, 2.4, .11], smash: [-.2, 2.4, .11] };
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

@@ -25,7 +25,7 @@ CONFIGS = {
   'male': dict(targets=[('universal-male-young-averagemuscle-averageweight', .6), ('universal-male-young-maxmuscle-averageweight', .4), ('asian-male-young', .7), ('caucasian-male-young', .3)],
                skin='young_asian_male', parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('short02', 'hair'), ('eyebrow001', 'brow'), ('low-poly', 'eye')]),
   'female': dict(targets=[('universal-female-young-averagemuscle-averageweight', .6), ('universal-female-young-maxmuscle-averageweight', .4), ('asian-female-young', .7), ('caucasian-female-young', .3)],
-               skin='young_asian_female', parts=[('joepal_crude_t-shirt_female', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('ponytail01', 'hair'), ('eyebrow010', 'brow'), ('low-poly', 'eye')]),
+               skin='young_asian_female', parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('ponytail01', 'hair'), ('eyebrow010', 'brow'), ('low-poly', 'eye')]),
 }
 
 # ---------- MakeHuman 읽기 ----------
@@ -76,6 +76,65 @@ def read_mhmat(path):
         if len(k) >= 2: M[k[0]] = ' '.join(k[1:])
     return M
 
+
+# ---------- 옷 다듬기 ----------
+def subdivide(P, F, UV, W):
+    """Catmull-Clark 한 번(옷 밑단·주름을 매끈하게). 가중치는 선형으로 나눔"""
+    N = len(P); edges = {}
+    for fi, (fv, _) in enumerate(F):
+        for i in range(len(fv)):
+            k = tuple(sorted((fv[i], fv[(i + 1) % len(fv)]))); edges.setdefault(k, []).append(fi)
+    ek = list(edges); eid = {k: i for i, k in enumerate(ek)}
+    fp = np.array([P[fv].mean(0) for fv, _ in F]); fw = np.array([W[fv].mean(0) for fv, _ in F])
+    ep = np.zeros((len(ek), 3)); ew = np.zeros((len(ek), W.shape[1]), np.float32); bnd = np.zeros(len(ek), bool)
+    for i, (a, b) in enumerate(ek):
+        fs = edges[(a, b)]; ew[i] = (W[a] + W[b]) / 2
+        if len(fs) == 2: ep[i] = (P[a] + P[b] + fp[fs[0]] + fp[fs[1]]) / 4
+        else: ep[i] = (P[a] + P[b]) / 2; bnd[i] = True
+    # 꼭짓점 옮기기
+    vf = [[] for _ in range(N)]; ve = [[] for _ in range(N)]
+    for fi, (fv, _) in enumerate(F):
+        for v in fv: vf[v].append(fi)
+    for i, (a, b) in enumerate(ek): ve[a].append(i); ve[b].append(i)
+    NP = P.copy()
+    for v in range(N):
+        if not vf[v]: continue
+        be = [e for e in ve[v] if bnd[e]]
+        if be:
+            nb = [ek[e][0] if ek[e][1] == v else ek[e][1] for e in be]
+            if len(nb) == 2: NP[v] = (6 * P[v] + P[nb[0]] + P[nb[1]]) / 8
+        else:
+            n = len(vf[v]); Q = fp[vf[v]].mean(0); R = np.mean([(P[ek[e][0]] + P[ek[e][1]]) / 2 for e in ve[v]], 0)
+            NP[v] = (Q + 2 * R + (n - 3) * P[v]) / n
+    P2 = np.vstack([NP, ep, fp]); W2 = np.vstack([W, ew, fw])
+    UV2 = []; F2 = []
+    uvk = {}
+    def uvi(u):
+        k = (round(float(u[0]), 5), round(float(u[1]), 5))
+        if k not in uvk: uvk[k] = len(UV2); UV2.append(u)
+        return uvk[k]
+    for fi, (fv, ft) in enumerate(F):
+        k = len(fv); cu = [UV[t] if t >= 0 else np.zeros(2) for t in ft]
+        cuv = uvi(np.mean(cu, 0)); cidx = N + len(ek) + fi
+        euv = [uvi((cu[i] + cu[(i + 1) % k]) / 2) for i in range(k)]; cnr = [uvi(cu[i]) for i in range(k)]
+        eidx = [N + eid[tuple(sorted((fv[i], fv[(i + 1) % k])))] for i in range(k)]
+        for i in range(k):
+            F2.append(([fv[i], eidx[i], cidx, eidx[i - 1]], [cnr[i], euv[i], cuv, euv[i - 1]]))
+    return P2, F2, np.array(UV2), W2
+
+def vnormals(P, F):
+    n = np.zeros_like(P)
+    for fv, _ in F:
+        for i in range(1, len(fv) - 1):
+            c = np.cross(P[fv[i]] - P[fv[0]], P[fv[i + 1]] - P[fv[0]]); n[fv[0]] += c; n[fv[i]] += c; n[fv[i + 1]] += c
+    return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
+
+def boundary_verts(F):
+    cnt = {}
+    for fv, _ in F:
+        for i in range(len(fv)): k = tuple(sorted((fv[i], fv[(i + 1) % len(fv)]))); cnt[k] = cnt.get(k, 0) + 1
+    return set(v for k, c in cnt.items() if c == 1 for v in k)
+
 # ---------- 만들기 ----------
 def build(cfg):
     V0, VT0, F0, G0 = read_obj(os.path.join(MH, '3dobjs', 'base.obj'))
@@ -111,20 +170,68 @@ def build(cfg):
         tex = mat.get('diffuseTexture'); tex = os.path.join(d, os.path.basename(tex)) if tex else None
         if kind == 'eye':
             em = os.path.join(AS, 'makehuman_system_assets', 'eyes', 'materials', 'brown_eye.png'); tex = em
+        if kind in ('shirt', 'shorts'):
+            used = sorted(set(v for fv, _ in Fc for v in fv)); m = {v: i for i, v in enumerate(used)}
+            P, Wc = P[used], Wc[used]; Fc = [([m[v] for v in fv], ft) for fv, ft in Fc]
+            # 같은 자리에 겹친 꼭짓점(이음새)을 하나로 합쳐야 나눌 때 틈이 안 생김
+            _, first, inv = np.unique(np.round(P, 4), axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
+            P, Wc = P[first], Wc[first]; Fc = [([int(inv[v]) for v in fv], ft) for fv, ft in Fc]
+            Fc = [(fv, ft) for fv, ft in Fc if len(set(fv)) == len(fv)]
+            # 따로 붙은 조각(밑단 띠·깃·단추)은 본판보다 4mm 바깥에 두고 가중치를 본판과 맞춤(겹친 곳이 깜빡이거나 뚫려 보이지 않게)
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import connected_components
+            from scipy.spatial import cKDTree
+            rr = [a for fv, _ in Fc for a in fv]; cc = [fv[(i + 1) % len(fv)] for fv, _ in Fc for i in range(len(fv))]
+            ncomp, lab = connected_components(coo_matrix((np.ones(len(rr)), (rr, cc)), shape=(len(P), len(P))), directed=False)
+            if ncomp > 1:
+                main = np.bincount(lab).argmax(); Nn = vnormals(P, Fc); ctr_ = np.array([0, np.median(P[:, 1]), np.median(P[:, 2])])
+                mi = np.where(lab == main)[0]; mt = cKDTree(P[mi])
+                for cidx in range(ncomp):
+                    if cidx == main: continue
+                    vs = np.where(lab == cidx)[0]; nn = Nn[vs]
+                    if np.mean(np.sum((P[vs] - ctr_) * [1, 0, 1] * nn, 1)) < 0: nn = -nn
+                    _, kk = mt.query(P[vs], k=3)
+                    P[vs] += nn * .04; Wc[vs] = Wc[mi[kk]].mean(1)
+            P, Fc, VTc, Wc = subdivide(P, Fc, VTc, Wc)
         parts.append(dict(kind=kind, P=P, UV=VTc, F=Fc, W=Wc, tex=tex))
-    # 셔츠 밑단 안쪽으로 들어가는 바지 허리는 지움(셔츠를 뚫고 나오지 않게)
+    # 겹치는 곳 정리(셔츠를 바지 위로 내어 입음):
+    #  (1) 셔츠 밑단에 덮인 바지 허리는 셔츠 안쪽 1.5cm로 당기고, 그 부분의 뼈 가중치를 셔츠와 똑같이 맞춤
+    #      → 어떤 자세에서도 둘이 함께 움직여 바지가 셔츠를 뚫고 나오지 않음
+    #  (2) 셔츠·바지가 덮는 몸은 지움(가장자리 근처는 남김)
+    from scipy.spatial import cKDTree
     sh = [p for p in parts if p['kind'] == 'shirt']; pa = [p for p in parts if p['kind'] == 'shorts']
+    hidden = set()
+    ang = lambda Q, c: np.arctan2(Q[:, 0] - c[0], Q[:, 2] - c[2])
+    def outward(P, F):
+        N = vnormals(P, F); c = np.array([0, 0, np.median(P[:, 2])])
+        if np.mean(np.sum((P - c) * [1, 0, 1] * N, 1)) < 0: N = -N
+        return N, c
     if sh and pa:
-        hem = np.percentile(sh[0]['P'][:, 1], 3) + .9
-        pa[0]['F'] = [(fv, ft) for fv, ft in pa[0]['F'] if max(pa[0]['P'][v][1] for v in fv) < hem]
-        # 셔츠 밑에 들어가는 허리 부분은 몸 쪽으로 살짝 줄임
-        Pq = pa[0]['P']; up = Pq[:, 1] > hem - 1.1
-        if up.any():
-            zc = np.median(Pq[up, 2]); k = np.clip((Pq[up, 1] - (hem - 1.1)) / 1.1, 0, 1)[:, None]
-            c = np.c_[np.zeros(up.sum()), Pq[up, 1], np.full(up.sum(), zc)]
-            Pq[up] = c + (Pq[up] - c) * (1 - .1 * k)
+        S, A = sh[0], pa[0]; SP, AP = S['P'], A['P']
+        SN, ctr = outward(SP, S['F']); sb = np.array(sorted(boundary_verts(S['F'])))
+        hem = np.percentile(SP[:, 1], 2); ring = sb[SP[sb, 1] < hem + 1.6]
+        dif = np.abs((ang(AP, ctr)[:, None] - ang(SP[ring], ctr)[None, :] + np.pi) % (2 * np.pi) - np.pi)
+        yh = SP[ring, 1][np.argmin(dif, 1)]
+        stree = cKDTree(SP); d, k = stree.query(AP, k=6)
+        for i in range(len(AP)):
+            u = np.clip((AP[i, 1] - (yh[i] + .03)) / .15, 0, 1)
+            if u <= 0: continue
+            q = SP[k[i]]; n = SN[k[i]].mean(0); n /= np.linalg.norm(n) + 1e-9
+            depth = (AP[i] - q.mean(0)) @ n; lim = -.13 * u
+            if depth > lim: AP[i] -= n * (depth - lim)
+            A['W'][i] = (1 - u) * A['W'][i] + u * S['W'][k[i]].mean(0)
+        # 셔츠에 완전히 덮인 바지 윗부분은 지움(보이지 않고, 남겨 두면 셔츠를 뚫고 나올 수 있음)
+        A['F'] = [(fv, ft) for fv, ft in A['F'] if not all(AP[v, 1] > yh[v] + .35 for v in fv)]
+    allc = [p for p in parts if p['kind'] in ('shirt', 'shorts')]
+    if allc:
+        inside = np.zeros(13380, bool)
+        for C in allc:
+            CP = C['P']; CN, _ = outward(CP, C['F']); cb = np.array(sorted(boundary_verts(C['F'])))
+            t = cKDTree(CP); d, k = t.query(V[:13380]); db, _ = cKDTree(CP[cb]).query(V[:13380])
+            inside |= (np.sum((V[:13380] - CP[k]) * CN[k], 1) < 0) & (d < .4) & (db > (.5 if C['kind'] == 'shirt' else .7))
+        hidden = set(np.where(inside)[0])
     # 몸: body 그룹만, 옷 밑 꼭짓점 지움
-    keep_f = [(fv, ft) for (fv, ft), g in zip(F0, G0) if g == 'body' and not any(v in deleted for v in fv)]
+    keep_f = [(fv, ft) for (fv, ft), g in zip(F0, G0) if g == 'body' and not any(v in deleted for v in fv) and not all(v in hidden for v in fv)]
     sk = os.path.join(AS, 'makehuman_system_assets', 'skins', cfg['skin'])
     stex = [os.path.join(sk, f) for f in os.listdir(sk) if f.endswith('_diffuse.png') or (f.endswith('.png') and 'diffuse' in f)]
     parts.insert(0, dict(kind='skin', P=V, UV=VT0, F=keep_f, W=Wm, tex=stex[0] if stex else None))
@@ -273,9 +380,18 @@ def rebind(parts, head, tail, g):
         p['P'] = out
     return Pp, jn, joints, par, world
 
-def tex_bytes(path, size, kind):
+def tex_bytes(path, size, kind, uvtri=None):
     im = Image.open(path); alpha = im.mode in ('RGBA', 'LA', 'P') and kind in ('hair', 'brow')
     im = im.convert('RGBA' if alpha else 'RGB'); im.thumbnail((size, size))
+    if uvtri is not None:
+        # 옷 UV가 쓰는 곳 밖(빈 곳)을 가장 가까운 옷 색으로 채움: 밑단·이음새에 검은 띠가 비치지 않게
+        from PIL import ImageDraw
+        from scipy.ndimage import distance_transform_edt, binary_dilation
+        w, h = im.size; m = Image.new('L', (w, h), 0); d = ImageDraw.Draw(m)
+        for t in uvtri: d.polygon([(u * w, (1 - v) * h) for u, v in t], fill=255)
+        mask = binary_dilation(np.asarray(m) > 0, iterations=1)
+        a = np.asarray(im).copy(); _, (iy, ix) = distance_transform_edt(~mask, return_indices=True)
+        a = a[iy, ix]; im = Image.fromarray(a)
     if kind in ('shirt', 'shorts'):
         # 팀 색을 곱해서 쓰도록 밝은 회색조로(주름·끝단 무늬는 남김)
         gray = np.asarray(im.convert('L'), np.float32); gray = 255 * np.clip(.55 + .45 * gray / max(1, np.percentile(gray, 95)), 0, 1)
@@ -326,7 +442,7 @@ def write_glb(parts, Pp, jn, joints, par, world, g, out, style):
         mat = G.Material(name=p['kind'], doubleSided=p['kind'] in ('hair', 'brow', 'shirt', 'shorts'))
         pbr = G.PbrMetallicRoughness(metallicFactor=0, roughnessFactor=.75 if p['kind'] != 'eye' else .3)
         if p['tex'] and style == 'real':
-            data, mime, alpha = tex_bytes(p['tex'], size[p['kind']], p['kind'])
+            data, mime, alpha = tex_bytes(p['tex'], size[p['kind']], p['kind'], UV[idx.reshape(-1, 3)] if p['kind'] in ('shirt', 'shorts', 'shoe') else None)
             while len(blob) % 4: blob.append(0)
             off = len(blob); blob.extend(data); views.append(G.BufferView(buffer=0, byteOffset=off, byteLength=len(data)))
             images.append(G.Image(bufferView=len(views) - 1, mimeType=mime)); textures.append(G.Texture(source=len(images) - 1, sampler=0))
@@ -343,7 +459,7 @@ def write_glb(parts, Pp, jn, joints, par, world, g, out, style):
         attrs = G.Attributes(POSITION=add(P.astype(np.float32), 34962, F, 'VEC3', True), NORMAL=add(N, 34962, F, 'VEC3'),
                              TEXCOORD_0=add(np.c_[UV[:, 0], 1 - UV[:, 1]].astype(np.float32), 34962, F, 'VEC2'),
                              JOINTS_0=add(top.astype(np.uint16), 34962, U16, 'VEC4'), WEIGHTS_0=add(tw.astype(np.float32), 34962, F, 'VEC4'))
-        prims.append(G.Primitive(attributes=attrs, indices=add(idx, 34963, U32, 'SCALAR'), material=len(mats) - 1))
+        prims.append(G.Primitive(attributes=attrs, indices=add(idx.astype(np.uint16), 34963, U16, 'SCALAR') if len(P) < 65536 else add(idx, 34963, U32, 'SCALAR'), material=len(mats) - 1))
     skin_ibm = add(ibm, None, F, 'MAT4')
     # 동작: 엉덩이 말고는 위치·크기 트랙을 뺌(뼈 길이가 바뀌었으므로)
     hips = [j for j in joints if g.nodes[j].name == 'DEF-hips'][0]
