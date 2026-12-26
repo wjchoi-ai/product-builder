@@ -123,11 +123,12 @@
 
   // 고를 수 있는 주제. mix는 원래의 자유 대화에 모든 주제를 조금씩 섞는다
   const topics = {
-    mix: ['🎲', '아무거나'], building: ['🏙️', '건물'], apartment: ['🏢', '아파트'], climate: ['🌍', '지구온난화'], site: ['🏗️', '공사장'],
+    mix: ['🎲', '아무거나'], daily: ['☀️', '일상'], building: ['🏙️', '건물'], apartment: ['🏢', '아파트'], climate: ['🌍', '지구온난화'], site: ['🏗️', '공사장'],
     earth: ['🌈', '날씨와 지구'], space: ['🚀', '우주'], animal: ['🐘', '동물'], dino: ['🦖', '공룡'], body: ['🦷', '우리 몸'], food: ['🍕', '음식'], ride: ['🚆', '탈것']
   };
   // 주제를 시작하는 말
   const intro = {
+    daily: "Let's talk about your day!|오늘 하루 이야기 하자!",
     building: "Let's talk about buildings!|건물 이야기 하자!", apartment: "Let's talk about apartments!|아파트 이야기 하자!", climate: "Let's talk about our Earth!|우리 지구 이야기 하자!",
     site: "Let's talk about big machines!|큰 기계 이야기 하자!", earth: "Let's talk about the sky and the Earth!|하늘과 땅 이야기 하자!", space: "Let's talk about space!|우주 이야기 하자!",
     animal: "Let's talk about animals!|동물 이야기 하자!", dino: "Let's talk about dinosaurs!|공룡 이야기 하자!", body: "Let's talk about your body!|우리 몸 이야기 하자!",
