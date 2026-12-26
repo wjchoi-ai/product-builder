@@ -33,7 +33,7 @@ export function fromLesson(L, no) {
 function frameScene(L, f, k, no, cast) {
   const s = f.s, P = {};
   // 같은 id라도 대형에 따라 팀이 다를 수 있어서(SERVE의 R은 상대, RETURN의 R은 우리) 팀:id로 구분
-  for (const q of s.p || []) { const key = q[1] + ':' + q[0]; P[key] = { id: key, team: q[1], x: q[2], y: q[3], me: q[5] === 'me' }; }
+  for (const q of s.p || []) { const key = q[1] + ':' + q[0]; P[key] = { id: key, team: q[1], x: q[2], y: q[3], me: q[5] === 'me', server: /서버/.test(q[4] || '') }; }
   const sc = { set: {}, moves: [], swings: [], balls: [], zones: [], arrows: [], rings: [], labels: [], hide: Object.keys(cast).filter(id => !P[id]) };
   // 1) 이동: 화살표 끝 근처의 선수는 시작점에서 출발
   let moveEnd = 0;
@@ -68,7 +68,7 @@ function frameScene(L, f, k, no, cast) {
       let start, h0;
       if (cur) { start = cur; }
       else if (hitter) {
-        const serve = first && (hitter.y > 22.6 || hitter.y < 1.2) && !sh.lob && Math.abs(sh.b[1] - NET) < 7.2;
+        const serve = first && hitter.server && (hitter.y > 22.6 || hitter.y < 1.2) && !sh.lob && Math.abs(sh.b[1] - NET) < 7.2;
         const kind = serve ? 'serve' : 'volley';
         start = racketAt(hitter, kind);
         sc.swings.push([hitter.id, tt - (kind === 'serve' ? .3 : .05), kind]);
@@ -128,9 +128,9 @@ function frameScene(L, f, k, no, cast) {
   if (overview) for (const pl of Object.values(P)) pts.push([pl.x, pl.y]);
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const cx = (x0 + x1) / 2, cy = (y0 * .38 + y1 * .62), w = x1 - x0 + 2.4, dp = y1 - y0 + 2;
-  const D = clamp(Math.max(2.0 * w, dp * .95 + 3), 11, overview ? 24 : 20), e = (D > 15 ? 38 : 31) * Math.PI / 180;
-  const cam = (dd, dx = 0) => [[cx * .85 + 5.485 * .15 + dx, cy + dd * Math.cos(e), dd * Math.sin(e)], [cx, cy - .2, 0]];
+  const cx = (x0 + x1) / 2, cy = (y0 * .38 + y1 * .62), w = x1 - x0 + 3.4, dp = y1 - y0 + 2;
+  const D = clamp(Math.max(2.0 * w, dp * 1.2 + 3), 11, overview ? 26 : 23), e = (D > 15 ? 38 : 31) * Math.PI / 180;
+  const cam = (dd, dx = 0) => [[cx + dx, cy + dd * Math.cos(e), dd * Math.sin(e)], [cx, cy + .6, 0]];
   const a0 = cam(D * 1.12, .5), a1 = cam(D), a2 = cam(D * .9, -.2);
   sc.cam = [[0, ...a0], [Math.min(2, dur * .3), ...a1], [dur, ...a2]];
   Object.assign(sc, { dur, kicker: `레슨 ${no} · 장면 ${k + 1}/${L.frames.length}`, big });
