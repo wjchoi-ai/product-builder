@@ -23,9 +23,9 @@ def find(name, ext):
 
 CONFIGS = {
   'male': dict(targets=[('universal-male-young-averagemuscle-averageweight', .85), ('universal-male-young-maxmuscle-averageweight', .15), ('asian-male-young', .7), ('caucasian-male-young', .3)],
-               skin='young_asian_male', drape=True, flatchest=True, parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('short02', 'hair'), ('eyebrow001', 'brow'), ('low-poly', 'eye')]),
+               skin='young_asian_male', drape=True, flatchest=True, fit=(.2, 1), parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('short02', 'hair'), ('eyebrow001', 'brow'), ('low-poly', 'eye')]),
   'female': dict(targets=[('universal-female-young-averagemuscle-averageweight', .6), ('universal-female-young-maxmuscle-averageweight', .4), ('asian-female-young', .7), ('caucasian-female-young', .3)],
-               skin='young_asian_female', drape=True, parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('ponytail01', 'hair'), ('eyebrow010', 'brow'), ('low-poly', 'eye')]),
+               skin='young_asian_female', drape=True, taper=.15, fit=(.12, .8), parts=[('namuhekam_male_polo_shirt', 'shirt'), ('cortu_cargo_pants', 'shorts', 'knee'), ('shoes05', 'shoe'), ('ponytail01', 'hair'), ('eyebrow010', 'brow'), ('low-poly', 'eye')]),
 }
 
 # ---------- MakeHuman 읽기 ----------
@@ -122,7 +122,7 @@ def subdivide(P, F, UV, W):
             F2.append(([fv[i], eidx[i], cidx, eidx[i - 1]], [cnr[i], euv[i], cuv, euv[i - 1]]))
     return P2, F2, np.array(UV2), W2
 
-def drape(P, F, top, body=None):
+def drape(P, F, top, body=None, taper=.05):
     """셔츠 앞·옆판을 몸 굴곡에서 떼어 천처럼 떨어지게 함.
        (1) 가슴에서 아래로: 몸통 둘레 방향마다 가슴 높이의 반지름을 재서, 그 아래는 그보다 거의 줄지 않게(조금만 좁아지게) 밖으로 폄
            → 가슴이 튀어나오고 배가 들어가 보이던 몸에 달라붙은 모양 대신 가슴에서 배로 곧게 떨어짐
@@ -157,10 +157,10 @@ def drape(P, F, top, body=None):
     for _ in range(3): rmax = np.maximum(rmax, (np.roll(rmax, 1) + np.roll(rmax, -1)) / 2 * (rmax > 0))
     rmax = (np.roll(rmax, 1) + 2 * rmax + np.roll(rmax, -1)) / 4
     below = np.clip((yc - P[:, 1]) / .3, 0, 1)                       # 가슴 높이에서 아래로 서서히
-    side = np.clip((np.radians(115) - np.abs(th)) / np.radians(25), 0, 1)   # 앞·옆만(등은 그대로)
+    side = np.clip((np.radians(70) - np.abs(th)) / np.radians(30), 0, 1)   # 앞판만(옆구리·등은 몸 따라 허리가 들어가게, 통처럼 보이지 않게)
     torso = np.clip((1.95 - np.abs(P[:, 0])) / .25, 0, 1) * (P[:, 1] < top)  # 소매 제외
     w = below * side * torso
-    want = rmax[bi] - .05 * np.clip(yc - P[:, 1], 0, None)         # 아래로 갈수록 아주 조금 좁아짐(1dm에 0.5cm)
+    want = rmax[bi] - taper * np.clip(yc - P[:, 1], 0, None)       # 아래로 갈수록 조금 좁아짐(남 1dm에 0.5cm, 여자는 더)
     grow = np.clip(want - r, 0, None) * w
     P = P.copy(); u = np.stack([np.sin(th), np.zeros_like(th), np.cos(th)], 1)
     P += u * grow[:, None]
@@ -178,6 +178,31 @@ def drape(P, F, top, body=None):
         avg = np.array([z[n].mean() if len(n) else z[i] for i, n in enumerate(nb)])
         z = np.where(avg > z, z + wf * (avg - z), z)
     P[:, 2] = z
+    return P
+
+def fit_waist(P, F, body, top, cap, short):
+    """등·옆구리에서 셔츠가 몸에서 cap보다 멀리 뜨지 않게 당김(허리 굴곡이 보이게, 네모난 통처럼 보이지 않게).
+       short<1이면 허리 아래 셔츠 길이를 그 비율로 줄임(몸통이 길어 보이지 않게)"""
+    from scipy.spatial import cKDTree
+    P = P.copy(); zc = np.median(P[:, 2]); bnd = np.array(sorted(boundary_verts(F)))
+    ywaist = top - 2.6
+    if short < 1:
+        lo = P[:, 1] < ywaist; P[lo, 1] = ywaist - (ywaist - P[lo, 1]) * short
+    th = np.arctan2(P[:, 0], P[:, 2] - zc); hem = P[:, 1].min()
+    # 밑단 근처는 당기지 않음(밑단이 바지에 겹쳐 들쭉날쭉해 보이지 않게): 허리선에서 가장 세고 밑단 쪽으로 줄어듦
+    w = np.clip((np.abs(th) - np.radians(45)) / np.radians(30), 0, 1) * np.clip((top - .9 - P[:, 1]) / .5, 0, 1) * (np.abs(P[:, 0]) < 2.0) * np.clip((P[:, 1] - hem - .35) / .6, 0, 1)
+    t = cKDTree(body)
+    for _ in range(2):
+        d, k = t.query(P); g = P - body[k]
+        over = np.clip(d - cap, 0, None) * w
+        P -= g / (d[:, None] + 1e-9) * over[:, None]
+    nb = [set() for _ in range(len(P))]
+    for fv, _ in F:
+        for i in range(len(fv)): a, b = fv[i], fv[(i + 1) % len(fv)]; nb[a].add(b); nb[b].add(a)
+    nb = [np.array(sorted(x)) if x else np.array([i]) for i, x in enumerate(nb)]
+    ws = w.copy(); ws[bnd] = 0
+    for _ in range(6):
+        avg = np.array([P[n].mean(0) for n in nb]); P += (avg - P) * (.5 * ws)[:, None]
     return P
 
 def smooth_chest_weights(P, F, W, bones, top):
@@ -283,11 +308,29 @@ def build(cfg):
                     vs = np.where(lab == cidx)[0]; nn = Nn[vs]
                     if np.mean(np.sum((P[vs] - ctr_) * [1, 0, 1] * nn, 1)) < 0: nn = -nn
                     _, kk = mt.query(P[vs], k=3)
-                    P[vs] += nn * .04; Wc[vs] = Wc[mi[kk]].mean(1)
+                    # 조각 안의 이음매(띠의 두 끝)가 살짝 벌어져 있으면 붙임(등 가운데에 마름모 구멍처럼 보였음)
+                    rm = {}
+                    for a_, b_ in cKDTree(P[vs]).query_pairs(.012):
+                        A_, B_ = vs[a_], vs[b_]
+                        while A_ in rm: A_ = rm[A_]
+                        while B_ in rm: B_ = rm[B_]
+                        if A_ != B_: rm[max(A_, B_)] = min(A_, B_)
+                    if rm:
+                        def _r(v):
+                            while v in rm: v = rm[v]
+                            return v
+                        Fc = [([_r(v) for v in fv], ft) for fv, ft in Fc]; Fc = [(fv, ft) for fv, ft in Fc if len(set(fv)) == len(fv)]
+                    P[vs] += nn * .025; Wc[vs] = Wc[mi[kk]].mean(1)
+                    # 밑단 띠: 위 가장자리를 조금 올려 본판 끝과 넉넉히 겹치게
+                    if kind == 'shirt' and P[vs, 1].mean() < np.percentile(P[:, 1], 10):
+                        yv = P[vs, 1]; med = np.median(yv); top_ = yv.max()
+                        P[vs, 1] += .1 * np.clip((yv - med) / (top_ - med + 1e-9), 0, 1)
             P, Fc, VTc, Wc = subdivide(P, Fc, VTc, Wc)
             if kind == 'shirt' and cfg.get('drape'):
                 top = J[skel['bones']['clavicle.L']['head']][1] - .4
-                P = drape(P, Fc, top, V[:13380]); Wc = smooth_chest_weights(P, Fc, Wc, bones, top)
+                P = drape(P, Fc, top, V[:13380], cfg.get('taper', .05))
+                if cfg.get('fit'): P = fit_waist(P, Fc, V[:13380], top, *cfg['fit'])
+                Wc = smooth_chest_weights(P, Fc, Wc, bones, top)
         parts.append(dict(kind=kind, P=P, UV=VTc, F=Fc, W=Wc, tex=tex))
     # 겹치는 곳 정리(셔츠를 바지 위로 내어 입음):
     #  (1) 셔츠 밑단에 덮인 바지 허리는 셔츠 안쪽 1.5cm로 당기고, 그 부분의 뼈 가중치를 셔츠와 똑같이 맞춤
@@ -312,28 +355,55 @@ def build(cfg):
             u = np.clip((AP[i, 1] - (yh[i] + .03)) / .15, 0, 1)
             if u <= 0: continue
             q = SP[k[i]]; n = SN[k[i]].mean(0); n /= np.linalg.norm(n) + 1e-9
-            depth = (AP[i] - q.mean(0)) @ n; lim = -.13 * u
+            depth = (AP[i] - q.mean(0)) @ n; lim = -.18 * u
             if depth > lim: AP[i] -= n * (depth - lim)
             A['W'][i] = (1 - u) * A['W'][i] + u * S['W'][k[i]].mean(0)
         # 셔츠에 완전히 덮인 바지 윗부분은 지움(보이지 않고, 남겨 두면 셔츠를 뚫고 나올 수 있음)
         A['F'] = [(fv, ft) for fv, ft in A['F'] if not all(AP[v, 1] > yh[v] + .35 for v in fv)]
+        # 마지막 확인: 셔츠 밑단보다 위에서 셔츠 겉면에 3cm보다 가까운 바지 꼭짓점은 안으로 넣음
+        d1, k1 = cKDTree(SP).query(AP); sd1 = np.sum((AP - SP[k1]) * SN[k1], 1)
+        fx = np.where((sd1 > -.03) & (AP[:, 1] > yh + .05) & (d1 < .3))[0]
+        AP[fx] -= SN[k1[fx]] * (sd1[fx] + .03)[:, None]
+        # 허리 고리·단추 같은 작은 조각은 셔츠 밑단 근처까지 올라오면 지움(셔츠 등 가운데에 검은 점처럼 비쳤음)
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        rr = [a for fv, _ in A['F'] for a in fv]; cc = [fv[(i + 1) % len(fv)] for fv, _ in A['F'] for i in range(len(fv))]
+        _, lab = connected_components(coo_matrix((np.ones(len(rr)), (rr, cc)), shape=(len(AP), len(AP))), directed=False)
+        used_ = np.array(sorted(set(rr))); main_ = np.bincount(lab[used_]).argmax()
+        A['F'] = [(fv, ft) for fv, ft in A['F'] if lab[fv[0]] == main_ or not any(AP[v, 1] > yh[v] - .3 for v in fv)]
+        # 등 가운데 허리(벨트 고리·솔기가 몰린 곳)는 셔츠 밑단 위로는 지움
+        A['F'] = [(fv, ft) for fv, ft in A['F'] if not any(AP[v, 1] > yh[v] + .2 and abs(AP[v, 0]) < .35 and AP[v, 2] < ctr[2] for v in fv)]
+    top_ = J[skel['bones']['clavicle.L']['head']][1] - .4
     allc = [p for p in parts if p['kind'] in ('shirt', 'shorts')]
     if allc:
         inside = np.zeros(13380, bool)
         for C in allc:
             CP = C['P']; CN, _ = outward(CP, C['F']); cb = np.array(sorted(boundary_verts(C['F'])))
+            # 조각끼리 맞붙은 이음매(소매·깃·밑단 띠 가장자리)는 '열린 가장자리'가 아님: 거기 밑의 몸은 지워도 됨(어깨에서 피부가 비쳤음)
+            from scipy.sparse import coo_matrix as _coo
+            from scipy.sparse.csgraph import connected_components as _cc
+            rr = [a for fv, _ in C['F'] for a in fv]; cc_ = [fv[(i + 1) % len(fv)] for fv, _ in C['F'] for i in range(len(fv))]
+            _, clab = _cc(_coo((np.ones(len(rr)), (rr, cc_)), shape=(len(CP), len(CP))), directed=False)
+            dd, kk = cKDTree(CP).query(CP[cb], k=24)
+            seam = np.array([any(clab[j] != clab[v] and d_ < .07 for d_, j in zip(dd[i], kk[i])) for i, v in enumerate(cb)])
+            sv = cb[seam]; cb = cb[~seam]
             t = cKDTree(CP); d, k = t.query(V[:13380]); db, _ = cKDTree(CP[cb]).query(V[:13380])
             if C['kind'] == 'shirt' and cfg.get('drape'):
-                # 셔츠를 판판하게 편 곳에서 몸(유두 끝 등)이 셔츠 밖으로 나오면 셔츠 3mm 안쪽으로 넣음(보이지 않는 곳)
+                # 셔츠 밑의 몸이 셔츠 밖으로 나오거나 3mm보다 가까우면 안쪽으로 넣음(보이지 않는 곳, 어깨·등 포함)
                 zc_ = np.median(CP[:, 2]); sd = np.sum((V[:13380] - CP[k]) * CN[k], 1)
-                fix = np.where((sd > -.03) & (d < .3) & (db > .25) & (V[:13380, 2] > zc_) & (np.abs(V[:13380, 0]) < 1.6))[0]
+                neck_ = (V[:13380, 1] > top_ - .2) & (np.abs(V[:13380, 0]) < 1.2)   # 목둘레는 건드리지 않음(깃 밑 피부가 비치거나 구멍이 났음)
+                fix = np.where((sd > -.03) & (d < .3) & (db > .15) & ~neck_)[0]   # 앞뿐 아니라 어깨·등도(자세를 잡으면 어깨에서 피부가 비쳤음)
                 V[fix] -= CN[k[fix]] * (sd[fix] + .03)[:, None]
                 d, k = t.query(V[:13380])
             ins = (np.sum((V[:13380] - CP[k]) * CN[k], 1) < 0) & (d < .4)
-            inside |= ins & (db > (.5 if C['kind'] == 'shirt' else .7))
+            inside |= ins & (db > (.42 if C['kind'] == 'shirt' else .7))
+            sv = sv[np.abs(CP[sv, 0]) > 1.1]   # 소매 이음매만(깃 이음매 밑은 목이라 지우면 구멍이 남)
+            if len(sv):
+                # 이음매 바로 밑의 몸도 지움(자세를 잡으면 이음매가 살짝 벌어져 그 사이로 피부가 보였음)
+                dsv, _ = cKDTree(CP[sv]).query(V[:13380]); inside |= (dsv < .22) & (d < .4)
             if C['kind'] == 'shirt' and cfg.get('drape'):
                 # 셔츠 가중치를 고쳤으니 그 밑의 몸도 셔츠와 같이 움직이게(가슴 앞쪽, 가장자리에서 떨어진 곳) → 자세를 잡아도 몸이 셔츠를 뚫지 않음
-                zc_ = np.median(CP[:, 2]); sel = np.where(ins & (V[:13380, 2] > zc_ - .2) & (db > .25) & (np.abs(V[:13380, 0]) < 1.6))[0]
+                zc_ = np.median(CP[:, 2]); sel = np.where(ins & (db > .15) & ~neck_)[0]
                 _, kk = t.query(V[sel], k=4); Wm[sel] = C['W'][kk].mean(1)
         hidden = set(np.where(inside)[0])
     # 몸: body 그룹만, 옷 밑 꼭짓점 지움
