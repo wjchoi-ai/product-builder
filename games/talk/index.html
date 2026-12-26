@@ -1705,6 +1705,21 @@
 
     let speakId = 0;
     const keep = [];   // 크롬에서 참조가 없으면 끝 신호가 오지 않는 문제를 막는다
+    // 곧 할 말의 녹음을 미리 받아 두면 문장 사이, 대꾸와 다음 질문 사이가 끊기지 않는다
+    const ready = new Map();   // 녹음 주소 → 받아 둔 파일(blob URL), 받는 중이면 ''
+    function warm(who, text) {
+      for (const s of sentences(text)) {
+        const src = who && clipOf(who, s);
+        if (!src || ready.has(src)) continue;
+        ready.set(src, '');
+        fetch(src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => ready.set(src, URL.createObjectURL(b))).catch(() => ready.delete(src));
+      }
+      // 오래된 것부터 버린다 (받는 중이거나 지금 나오는 것은 둔다)
+      for (const [src, url] of ready) {
+        if (ready.size <= 60) break;
+        if (url && url !== player.src) { URL.revokeObjectURL(url); ready.delete(src); }
+      }
+    }
     // 말이 끝나면 풀리는 Promise. 문장마다 녹음 파일이 있으면 그것을, 없으면 브라우저 음성을 쓴다
     // 끝 신호가 오지 않아도 글자 수에 맞춘 시간이 지나면 넘어간다
     // who: 녹음 폴더(tori, tohee, 아이가 누른 예시 답은 kid: 아직 녹음이 없어 소리 내지 않음), fallback: 녹음이 없을 때 브라우저 음성으로 읽을지
@@ -1727,8 +1742,7 @@
         player.pause();
         if (!parts.length) { setTimeout(finish, 300); return; }
         if (talker) talker.classList.add('talking');
-        // 다음 문장 녹음을 미리 받아 둔다
-        for (const s of parts.slice(1)) { const src = who && clipOf(who, s); if (src) fetch(src).catch(() => {}); }
+        warm(who, text);   // 뒤 문장의 녹음을 미리 받아 둔다
         const tts = s => {
           if (!synth) return setTimeout(next, Math.max(700, s.length * 80 / rate));
           try {
@@ -1754,9 +1768,9 @@
           if (!/[a-z]/i.test(s)) return next();
           const src = who && clipOf(who, s);
           if (src) {
-            player.onended = next;
+            player.onended = () => setTimeout(next, 120);   // 문장 사이 숨 쉬는 틈
             player.onerror = () => { player.onerror = null; tts(s); };
-            player.src = src;
+            player.src = ready.get(src) || src;
             player.playbackRate = rate;
             player.preservesPitch = player.webkitPreservesPitch = true;
             const p = player.play();
@@ -2006,6 +2020,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (r.retry) tries++;
       if (r.then === 'end') return farewell();
       if (r.hop) hop();
+      // 대꾸하는 동안 다음에 할 만한 질문의 녹음을 받아 둔다
+      for (const q of r.follow ? [r.follow] : r.then === 'same' ? [cur] : queue.slice(0, 3)) if (q.say) warm(friendKey, q.say);
       if (r.say && !await charSay(r.say)) return;
       if (r.then === 'next') {
         answered++;
