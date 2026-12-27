@@ -80,13 +80,13 @@ function drawTop() {
 }
 function openSit(n) {
   const ALL = SITS(), T = ALL[n - 1], [pl, pf] = T.pic, PL = LESSONS.find(l => l.id === pl), rv = n > TOP.length;
-  $('s-no').textContent = rv ? `상대가 이럴 때 ${String.fromCharCode(64 + n - TOP.length)} / ${RIVALS.length}` : `곤란한 순간 ${n} / ${TOP.length}`;
+  $('s-no').textContent = rv ? `상대가 이럴 때 ${String.fromCharCode(64 + n - TOP.length)} / ${RIVALS.length}` : `우리가 곤란할 때 ${n} / ${TOP.length}`;
   $('s-note').innerHTML = [T.note ? esc(T.note) : '', (T.src || []).length ? '근거: ' + T.src.map(k => `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a>`).join(', ') : ''].filter(Boolean).join('<br>');
   $('s-title').textContent = T.t;
   $('s-ans').textContent = T.a;
   $('s-cw').innerHTML = courtSVG(T.t);
   $('s-do').innerHTML = T.do.map(d => `<li>${esc(d)}</li>`).join('');
-  const vid = T.les.find(hasVideo);
+  const vid = hasVideo(T.les[0]) ? T.les[0] : null;   // 첫 관련 레슨의 영상만(다른 주제 영상은 띄우지 않음)
   $('s-btns').innerHTML = (vid ? `<button class="pri" data-vid="${vid}">▶ 3D 영상으로 보기</button>` : '') + `<a class="btn" href="#l-${lessonNo(T.les[0])}">레슨으로 배우기 →</a>`;
   $('s-les').innerHTML = T.les.map(id => { const L = LESSONS.find(l => l.id === id), st = S.lessons[id] || {};
     return `<li><a href="#l-${lessonNo(id)}"><b>레슨 ${lessonNo(id)} · ${esc(L.title)}${st.done ? ' ✓' : ''}</b><small>${esc(L.when)}</small></a></li>`; }).join('');

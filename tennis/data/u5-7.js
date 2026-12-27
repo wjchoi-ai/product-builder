@@ -233,6 +233,11 @@ LESSONS.push(
 Object.assign(SRC, {
   USTA: ['USTA, Improve your tennis game: Australian formation doubles', 'https://www.usta.com/en/home/improve/tips-and-instruction/national/improve-your-tennis-game--australian-formation-doubles.html'],
   TCLOW: ['TENNIS.com, Tip: keep it low in doubles', 'https://tennis.com/news/articles/tip-keep-it-low-in-doubles'],
+  TCPICK: ['TENNIS.com, What to do when you are getting picked on in doubles', 'https://prod.tennis.com/news/articles/what-to-do-when-you-re-getting-picked-on-in-doubles'],
+  TCBACK: ['TENNIS.com, Keeping both players back', 'https://www.tennis.com/news/articles/keeping-both-players-back'],
+  TASMASH: ['Tennis Australia, Four steps to the perfect smash', 'https://tennis.com.au/news/2013/05/31/four-steps-to-the-perfect-smash'],
+  ITFRULE: ['ITF, Rules of Tennis 2026 (부록: 노애드)', 'https://www.world.tennis/media/7221/2026-rules-of-tennis-english.pdf'],
+  USTANOAD: ['USTA, No-ad points (혼합복식)', 'https://www.usta.com/en/home/improve/what---the-call/national/no-ad-points.html'],
   USHSTA: ['USHSTA, Handling a two-back doubles formation', 'https://ushsta.org/handling-a-two-back-doubles-formation/'],
   TC2B: ['TENNIS.com, Winning doubles formation: two back', 'https://tennis.com/baseline/articles/winning-doubles-formation-two-back'],
   TCMOON: ['TENNIS.com, Tip: dealing with moonballers', 'https://www.tennis.com/news/articles/tip-dealing-with-moonballers'],
