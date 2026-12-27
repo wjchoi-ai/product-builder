@@ -2091,13 +2091,27 @@
           if (!/[a-z]/i.test(s)) return next();
           const src = who && clipOf(who, s);
           if (src) {
-            player.onended = () => setTimeout(next, 120);   // 문장 사이 숨 쉬는 틈
-            player.onerror = () => { player.onerror = null; tts(s); };
-            player.src = ready.get(src) || src;
-            player.playbackRate = rate;
-            player.preservesPitch = player.webkitPreservesPitch = true;
-            const p = player.play();
-            if (p) p.catch(() => { player.onended = player.onerror = null; tts(s); });
+            // 불러오지 못하면 한 번 더 해 보고, 그래도 안 될 때만 기기 음성으로 읽는다 (갑자기 다른 목소리가 나오지 않게)
+            // 다음 말이나 듣기가 끼어들어 멈춘 것은 실패가 아니다
+            const start = (url, again) => {
+              let failed = false;
+              const fail = () => {
+                if (failed) return;   // onerror와 play()의 거절이 함께 온다
+                failed = true;
+                if (done || id !== speakId) return finish();
+                player.onended = player.onerror = null;
+                if (again) setTimeout(() => done || id !== speakId ? finish() : start(src, false), 250);
+                else tts(s);
+              };
+              player.onended = () => setTimeout(next, 120);   // 문장 사이 숨 쉬는 틈
+              player.onerror = fail;
+              player.src = url;
+              player.playbackRate = rate;
+              player.preservesPitch = player.webkitPreservesPitch = true;
+              const p = player.play();
+              if (p) p.catch(fail);
+            };
+            start(ready.get(src) || src, true);
           } else if (!fallback || (clips && clips[who] && s.split(' ').length <= 3)) {
             next();
           } else {

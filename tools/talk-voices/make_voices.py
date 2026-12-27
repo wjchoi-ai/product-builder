@@ -4,10 +4,12 @@
   (실제 사람의 녹음이나 복제가 아님, 2026-12-26 사용자가 샘플을 듣고 고름)
 - 이미 있는 파일은 건너뛰고, 목록에서 빠진 문장의 파일은 지운다 (문장을 조금 고친 뒤 다시 돌리면 바뀐 것만 만든다)
 - 녹음한 뒤 Whisper로 받아써서 문장과 다르면 다시 녹음한다. 세 번 해도 다르면 가장 비슷한 것을 두고 이름을 알려 준다
+- 목소리 높이도 재서(pitch_off) 기준 음성보다 너무 낮거나 높은 녹음, 문장 안에서 높이가 확 바뀌는 녹음은 다시 만든다.
+  글은 맞게 읽어도 다른 사람처럼 들릴 수 있다 (2026-12-27 사용자가 강이 목소리에서 발견). --pitch를 붙이면 이미 있는 녹음도 재서 벗어난 것만 다시 녹음한다
 - 끝나면 games/talk/voice/list.json에 목소리별 해시 목록을 쓴다. 게임은 이 목록에 있는 문장만 녹음으로 읽는다
 
 준비 (한 번만):
-  uv venv -p 3.12 ~/qwen && VIRTUAL_ENV=~/qwen uv pip install qwen-tts faster-whisper phonemizer-fork espeakng-loader   (ffmpeg도 필요)
+  uv venv -p 3.12 ~/qwen && VIRTUAL_ENV=~/qwen uv pip install qwen-tts faster-whisper praat-parselmouth phonemizer-fork espeakng-loader   (ffmpeg도 필요)
   HF_HUB_DISABLE_XET=1 ~/qwen/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir ~/qmodels/Base
 실행: ~/qwen/bin/python tools/talk-voices/make_voices.py [목소리 ...] [--minutes 분]   (4코어에서 문장 하나에 약 1초)
 """
@@ -19,9 +21,11 @@ import pathlib
 import re
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import librosa
 import numpy as np
+import parselmouth
 import soundfile as sf
 import torch
 
@@ -33,7 +37,8 @@ VOICES = ['tori', 'tohee', 'gangi']
 REF_TEXT = "I'm great! What's the best thing about your school? I love tall buildings. How many floors does your apartment have?"
 SR = 24000
 BATCH = 48
-TRIES = 3
+TRIES = 5
+TEMP = .6       # 모델 기본값(.9)은 문장마다 높이가 많이 달라진다
 
 # 글자 그대로 두면 잘못 읽는 말 → 소리 나는 대로
 SAY = [
@@ -72,6 +77,30 @@ def tidy(a):
     return (np.tanh(a / .95) * .95).astype(np.float32)
 
 
+def pitches(a):
+    """(말 전체 높이의 중앙값, 0.5초마다 잰 1초 구간들의 높이) Hz"""
+    f = parselmouth.Sound(a.astype(np.float64), SR).to_pitch_ac(time_step=.01, pitch_floor=90, pitch_ceiling=700).selected_array['frequency']
+    parts = [f[i:i + 100] for i in range(0, len(f), 50)]
+    return (float(np.median(f[f > 0])) if (f > 0).any() else 0), [float(np.median(p[p > 0])) for p in parts if (p > 0).sum() >= 20]
+
+
+def pitch_off(a, ref):
+    """0이면 괜찮음. 기준 음성의 높이(ref)에서 허용 범위를 얼마나 벗어났는지. 묻는 말은 끝이 올라가므로 구간은 넉넉하게 본다"""
+    mid, parts = pitches(a)
+    if not mid:
+        return 0        # "Shh!"처럼 울림이 없는 소리
+    over = lambda x, lo, hi: max(0, lo - x / ref, x / ref - hi)
+    if len(a) <= SR * 1.5:
+        return over(mid, .66, 1.44)
+    parts = parts or [mid]
+    return over(mid, .71, 1.3) + over(min(parts), .545, 9) + over(max(parts), 0, 1.51) + max(0, max(parts) / min(parts) - 1.95)
+
+
+def load(path):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32)
+
+
 class Recorder:
     def __init__(self):
         from qwen_tts import Qwen3TTSModel
@@ -95,7 +124,7 @@ class Recorder:
         torch.manual_seed(seed)
         longest = max(len(said(t)) for t in texts)
         wavs, sr = self.m.generate_voice_clone(text=[said(t) for t in texts], language=['English'] * len(texts),
-                                               voice_clone_prompt=p, max_new_tokens=30 + longest * 2)
+                                               voice_clone_prompt=p, max_new_tokens=30 + longest * 2, temperature=TEMP, subtalker_temperature=TEMP)
         assert sr == SR
         return wavs
 
@@ -184,6 +213,7 @@ def main():
     ap.add_argument('who', nargs='*', default=[])
     ap.add_argument('--minutes', type=float, default=1e9, help='이만큼 지나면 멈춘다. 다시 돌리면 이어서 한다')
     ap.add_argument('--only', help='이 파일(json 배열)에 있는 문장만')
+    ap.add_argument('--pitch', action='store_true', help='이미 있는 녹음 가운데 높이가 튀는 것도 다시 녹음한다')
     a = ap.parse_args()
     t0 = time.time()
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -197,9 +227,17 @@ def main():
             if old.stem not in want:
                 old.unlink()
         only = set(json.loads(pathlib.Path(a.only).read_text())) if a.only else None
-        todo = sorted((t for h, t in want.items() if not (d / f'{h}.mp3').exists() and (not only or t in only)), key=len)
-        print(f'[{who}] {len(want)}개 중 {len(todo)}개 새로 녹음', flush=True)
         log = CACHE / f'{who}.jsonl'
+        ref = pitches(sf.read(HERE / f'ref/{who}.wav')[0])[0]
+        old_off = {}
+        if a.pitch:
+            # 이미 다시 녹음해 본 문장은 또 하지 않는다
+            tried = {x['text'] for x in map(json.loads, log.read_text().splitlines()) if 'off' in x} if log.exists() else set()
+            have = [t for h, t in want.items() if (d / f'{h}.mp3').exists() and t not in tried]
+            with ThreadPoolExecutor(4) as ex:
+                old_off = dict(zip(have, ex.map(lambda t: pitch_off(load(d / f'{fnv(t)}.mp3'), ref), have)))
+        todo = sorted((t for h, t in want.items() if (not (d / f'{h}.mp3').exists() or old_off.get(t)) and (not only or t in only)), key=len)
+        print(f'[{who}] {len(want)}개 중 {len(todo)}개 새로 녹음', flush=True)
         for i in range(0, len(todo), BATCH):
             if time.time() - t0 > a.minutes * 60:
                 write_list()
@@ -209,15 +247,20 @@ def main():
             for k in range(TRIES):
                 wavs = [tidy(np.asarray(w, np.float32)) for w in rec.record(who, left, 1 + k)]
                 for t, w, (s, heard) in zip(left, wavs, chk.scores(list(zip(left, wavs)))):
-                    if t not in best or s > best[t][0]:
-                        best[t] = (s, heard, w)
-                left = [t for t in left if best[t][0] < .85]
+                    off = pitch_off(w, ref)
+                    rank = (s >= .85, -off, s)      # 글이 맞는 것 중에서 높이가 고른 것
+                    if t not in best or rank > best[t][3]:
+                        best[t] = (s, heard, w, rank)
+                left = [t for t in left if best[t][0] < .85 or best[t][3][1] < 0]
                 if not left:
                     break
             with log.open('a') as f:
-                for t, (s, heard, w) in best.items():
-                    save(w, d / f'{fnv(t)}.mp3')
-                    f.write(json.dumps({'text': t, 'score': round(s, 2), 'heard': heard, 'sec': round(len(w) / SR, 2)}) + '\n')
+                for t, (s, heard, w, rank) in best.items():
+                    if t in old_off and (s < .85 or -rank[1] >= old_off[t]):
+                        s, heard, rank = s, '(예전 녹음을 그대로 둠)', (0, -old_off[t])
+                    else:
+                        save(w, d / f'{fnv(t)}.mp3')
+                    f.write(json.dumps({'text': t, 'score': round(s, 2), 'heard': heard, 'sec': round(len(w) / SR, 2), 'off': round(-rank[1], 2)}) + '\n')
             print(f'[{who}] {min(i + BATCH, len(todo))}/{len(todo)}  {time.time() - t0:.0f}초  다시 들어 볼 것 {left}', flush=True)
     write_list()
     print('끝', flush=True)
