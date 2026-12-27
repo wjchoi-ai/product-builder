@@ -41,7 +41,9 @@ ONE = {
         pivots=((165, 300), (705, 300)),
         eyes=((212, 345, 40, 62), (650, 343, 26, 48)), fur=((330, 250), (585, 300)),   # 사진 속 눈(중심, 반지름)과 그 자리를 덮을 털
         eyes_to=((224, 345), (634, 345)),       # 새로 그릴 눈
-        nose=(480, 585), nose_to=430, nose_bottom=686, scale=.72),
+        nose=(480, 585), nose_to=430, nose_bottom=686, scale=.72,
+        fat=dict(top=690, tall=.8, x=436, at=[(690, 478, 1.25), (850, 505, 1.38), (1100, 555, 1.45), (1400, 580, 1.4), (1800, 583, 1.3)],
+                 round=[(300, 640), (268, 700), (222, 755), (180, 815), (130, 880), (-60, 950), (-60, 1880), (1000, 1880), (1000, 900), (800, 850), (715, 790), (655, 745), (612, 700), (580, 640)])),   # 어깨선
 }
 rng = np.random.default_rng(3)
 
@@ -138,8 +140,7 @@ def build_one(name):
     """정면에 가까운 전신 사진 한 장으로 만든다: 코를 가운데로 옮기고, 가려진 눈은 털로 덮어 새로 그린다"""
     c = ONE[name]
     b = cv2.imread(f'{SRC}/body-{name}.png', cv2.IMREAD_UNCHANGED).astype('float32')
-    b = cv2.copyMakeBorder(b, 0, 60, 20, 40, cv2.BORDER_CONSTANT)
-    b = np.roll(b, -20, 1)                      # 좌표는 그대로 두고 오른쪽·아래만 넓힌다
+    b = cv2.copyMakeBorder(b, 0, 60, 0, 60, cv2.BORDER_CONSTANT)   # 좌표는 그대로 두고 오른쪽·아래만 넓힌다
     a = b[..., 3] / 255
     shape = a.shape
     rgb = even(b[..., :3], a, .8, .6, 90)
@@ -158,7 +159,14 @@ def build_one(name):
     layers = {}
     (layers['earl'], rest), low = split_ear(rgb, a, c['earl'], shape), yy > 690
     layers['earr'], rest = split_ear(rgb, rest, c['earr'], shape)
-    layers['body'] = (rgb, rest * low)
+    # 몸: 사진에서는 길고 말라 보여서, 목 아래를 옆으로 넓히고 키를 줄인다 (at: [사진 y, 몸 가운데 x, 넓히는 배율])
+    f = c['fat']
+    at = np.array(f['at'], 'float32')
+    src_y = f['top'] + (yy - f['top']) / f['tall']
+    mid, wide = (np.interp(src_y[:, 0], at[:, 0], at[:, i]).astype('float32')[:, None] for i in (1, 2))
+    mid, wide = (cv2.GaussianBlur(v, (1, 241), 40, borderType=cv2.BORDER_REPLICATE).reshape(-1, 1) for v in (mid, wide))
+    fat = lambda im: cv2.remap(im.astype('float32'), mid + (xx - f['x']) / wide, src_y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
+    layers['body'] = (fat(rgb), np.clip(fat(rest * low), 0, 1) * soft_mask(f['round'], shape, 4, 5))
     s = c['scale']
     width = 125
     for i, op in enumerate((7, 36, 68)):
