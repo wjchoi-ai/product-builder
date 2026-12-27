@@ -280,13 +280,73 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 details.more{margin:6px 0 14px;border:1px solid var(--line);border-radius:14px;padding:4px 12px}
 details.more>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
 details.more .frames .fh h2{display:none}
+
+/* 첫 화면: 곤란한 순간 Top 10 */
+.tband{background:var(--deep);color:#fff;padding-bottom:22px}
+.tband h1{margin:0;font-size:clamp(28px,6vw,44px);line-height:1.2}
+.tlead{font-size:16.5px;color:#dce7f5;margin:12px 0 14px;max-width:60ch}
+.tband .beta{font-size:13.5px;color:#c4d4ea;border-left:3px solid var(--ball);padding-left:10px;margin:0}
+.tlist-band{padding-top:18px}
+.tlist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.tlist a{display:grid;grid-template-columns:40px minmax(0,1fr) 14px;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);text-decoration:none}
+.tlist a:hover{border-color:var(--us)}
+.tlist .tn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--us);color:#fff;font-weight:900;font-size:18px}
+.tlist b{display:block;font-size:17px;line-height:1.35}
+.tlist small{display:block;color:var(--mute);font-size:14px;line-height:1.45;margin-top:3px}
+.tlist i{color:var(--mute);font-style:normal}
+.learn{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:18px;border-radius:16px;background:var(--court);color:#fff;text-decoration:none}
+.learn b{display:block;font-size:18px}.learn small{display:block;color:#dce7f5;font-size:14px;margin-top:2px}
+.learn i{font-style:normal;font-size:22px}
+.toplink{display:table;color:#c4d4ea;margin-bottom:10px;font-size:15px}
+.sitw h1{margin:2px 0 10px;font-size:clamp(24px,5.4vw,36px);line-height:1.25}
+.sitw>a{display:inline-block;margin-bottom:6px}
+.sans{background:#fff3ec;border:2px solid var(--us);border-radius:14px;padding:12px 14px;font-size:17px;line-height:1.5;font-weight:600;color:#3b1d0e}
+.sans b{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:6px;background:var(--us);color:#fff;font-size:13px;vertical-align:2px}
+.sgrid{margin-top:14px}
+.sdo{margin:0 0 12px;padding-left:22px;display:grid;gap:8px;font-size:16px;line-height:1.55}
+.sbtns{display:flex;flex-wrap:wrap;gap:8px}
+.sh2{margin:22px 0 8px;font-size:19px}
+.slinks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.slinks a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
+.slinks a b{display:block}.slinks a small{color:var(--mute)}
+@media(max-width:760px){.sitw .split .cw .court{height:min(64svh,120vw,540px)}}
 </style>
 </head>
 <body>
 
-<main id="home">
+<main id="top" class="hide">
+  <section class="band tband"><div class="wrap">
+    <span class="pill">복식 전술 가이드</span>
+    <h1>복식에서 곤란한 순간 Top 10</h1>
+    <p class="tlead">경기 중에 자주 막히는 상황과, 그럴 때 어떻게 하면 되는지 먼저 봅니다. 하나를 누르면 코트 그림과 3D 영상으로 자세히 보고, 더 배우고 싶으면 레슨으로 이어집니다.</p>
+    <p class="beta">순서는 경기 통계가 아니라 공식 코칭 자료를 바탕으로 고른 것입니다. 코치 검토는 아직 거치지 않았습니다.</p>
+  </div></section>
+  <section class="band tlist-band"><div class="wrap">
+    <ol class="tlist" id="tlist"></ol>
+    <a class="learn" href="#learn"><span><b>체계적으로 배우기</b><small id="learn-sub">7단원 34개 레슨 · 3D 영상 · 그림 퀴즈 · 실전 연습</small></span><i aria-hidden="true">→</i></a>
+  </div></section>
+</main>
+
+<main id="sit" class="hide">
+  <div class="band"><div class="wrap sitw">
+    <a href="#">← 곤란한 순간 Top 10</a>
+    <p class="mute" id="s-no"></p>
+    <h1 id="s-title"></h1>
+    <div class="sans"><b>이렇게 하세요</b><span id="s-ans"></span></div>
+    <div class="split sgrid"><div class="cw" id="s-cw"></div><div>
+      <ol class="sdo" id="s-do"></ol>
+      <div class="sbtns" id="s-btns"></div>
+    </div></div>
+    <h2 class="sh2">자세히 배우기</h2>
+    <ul class="slinks" id="s-les"></ul>
+    <div class="pnav" id="s-nav"></div>
+  </div></div>
+</main>
+
+<main id="home" class="hide">
   <section class="band" id="hero-band"><div class="wrap hero">
     <div>
+      <a class="toplink" href="#">← 곤란한 순간 Top 10</a>
       <span class="pill">레슨 34개 · 3D 영상</span>
       <h1>복식 전술 가이드</h1>
       <p>테니스 복식의 자리와 움직임을 3D 영상과 목소리 설명으로 배웁니다. 하루 한 레슨, 영상을 보고 그림 퀴즈를 풀고, 바로 실전 연습으로 해 봅니다. 틀린 문제는 간격을 두고 다시 복습합니다.</p>
@@ -329,7 +389,7 @@ details.more .frames .fh h2{display:none}
 
 <main id="lesson" class="hide">
   <section class="band lhead"><div class="wrap">
-    <a href="#">← 목록</a>
+    <a href="#learn">← 레슨 목록</a>
     <div style="margin-top:14px"><small id="l-no"></small></div>
     <h1 id="l-title"></h1>
     <p class="lwhen" id="l-when"></p>
@@ -340,7 +400,7 @@ details.more .frames .fh h2{display:none}
 
 <main id="review" class="hide">
   <section class="band lhead"><div class="wrap">
-    <a href="#">← 목록</a>
+    <a href="#learn">← 레슨 목록</a>
     <h1>오늘의 복습</h1>
   </div></section>
   <section class="band"><div class="wrap" id="r-body"></div></section>
@@ -348,7 +408,7 @@ details.more .frames .fh h2{display:none}
 
 <main id="game" class="hide">
   <section class="band lhead"><div class="wrap">
-    <a href="#">← 목록</a>
+    <a href="#learn">← 레슨 목록</a>
     <h1>실전 연습 모음</h1>
     <p style="color:#dce7f5;max-width:60ch">레슨마다 두 역할로 연습할 수 있습니다. 내 선수를 직접 움직여 자리를 잡고, 서브·리턴·발리 방향을 고릅니다.</p>
   </div></section>
@@ -360,6 +420,7 @@ details.more .frames .fh h2{display:none}
 <script src="data/u2-4.js"></script>
 <script src="data/u5-7.js"></script>
 <script src="data/terms.js"></script>
+<script src="data/top10.js"></script>
 <script src="drill.js"></script>
 <script src="app.js"></script>
 </body>

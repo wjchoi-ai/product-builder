@@ -51,7 +51,7 @@ function hydrate(root) {
 let QUIZ = {};
 
 /* ───────── 화면 전환 ───────── */
-const VIEWS = ['home', 'lesson', 'review', 'game'];
+const VIEWS = ['top', 'sit', 'home', 'lesson', 'review', 'game'];
 function show(v) { VIEWS.forEach(x => $(x).classList.toggle('hide', x !== v)); scrollTo(0, 0); }
 function route() {
   if (drill) { drill.stop(); drill = null; }
@@ -60,11 +60,39 @@ function route() {
   if (pm && LESSONS[+pm[1] - 1]) { openLesson(+pm[1], 4, pm[2]); return; }
   if (h === 'review') return openReview();
   if (h === 'game') return openGame();
-  cur = null; drawHome(); show('home');
+  const sm = h.match(/^s-(\d+)$/);
+  if (sm && TOP[+sm[1] - 1]) return openSit(+sm[1]);
+  cur = null;
+  if (h === 'learn') { drawHome(); show('home'); return; }
+  drawTop(); show('top');
 }
 addEventListener('hashchange', route);
 
-/* ───────── 첫 화면 ───────── */
+/* ───────── 첫 화면: 곤란한 순간 Top 10 ───────── */
+const lessonNo = id => LESSONS.findIndex(l => l.id === id) + 1;
+function drawTop() {
+  $('tlist').innerHTML = TOP.map((t, i) => `<li><a href="#s-${i + 1}"><span class="tn">${i + 1}</span><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span><i aria-hidden="true">›</i></a></li>`).join('');
+  const doneN = LESSONS.filter(l => (S.lessons[l.id] || {}).done).length;
+  $('learn-sub').textContent = `7단원 ${LESSONS.length}개 레슨 · 3D 영상 · 그림 퀴즈 · 실전 연습${doneN ? ` · ${doneN}개 마침` : ''}`;
+}
+function openSit(n) {
+  const T = TOP[n - 1], [pl, pf] = T.pic, PL = LESSONS.find(l => l.id === pl);
+  $('s-no').textContent = `곤란한 순간 ${n} / ${TOP.length}`;
+  $('s-title').textContent = T.t;
+  $('s-ans').textContent = T.a;
+  $('s-cw').innerHTML = courtSVG(T.t);
+  $('s-do').innerHTML = T.do.map(d => `<li>${esc(d)}</li>`).join('');
+  const vid = T.les.find(hasVideo);
+  $('s-btns').innerHTML = (vid ? `<button class="pri" data-vid="${vid}">▶ 3D 영상으로 보기</button>` : '') + `<a class="btn" href="#l-${lessonNo(T.les[0])}">레슨으로 배우기 →</a>`;
+  $('s-les').innerHTML = T.les.map(id => { const L = LESSONS.find(l => l.id === id), st = S.lessons[id] || {};
+    return `<li><a href="#l-${lessonNo(id)}"><b>레슨 ${lessonNo(id)} · ${esc(L.title)}${st.done ? ' ✓' : ''}</b><small>${esc(L.when)}</small></a></li>`; }).join('');
+  $('s-nav').innerHTML = (n > 1 ? `<a class="btn" href="#s-${n - 1}">← ${n - 1}번</a>` : '<a class="btn" href="#">← Top 10</a>') + (n < TOP.length ? `<a class="btn pri" href="#s-${n + 1}">${n + 1}번 →</a>` : '<a class="btn pri" href="#learn">레슨 목록 →</a>');
+  show('sit');
+  drawScene(document.querySelector('#s-cw svg'), PL.frames[pf].s);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-vid]'); if (b) playVideo(b.dataset.vid); });
+
+/* ───────── 레슨 목록 ───────── */
 const nextLesson = () => LESSONS.find(l => !(S.lessons[l.id] || {}).done);
 function drawHome() {
   const nx = nextLesson(), due = dueKeys().length, doneN = LESSONS.filter(l => (S.lessons[l.id] || {}).done).length;
@@ -150,7 +178,7 @@ function drawLesson() {
   const nextBtn = step < 4
     ? `<button id="snext" class="pri" ${step === 2 && !allAns ? 'disabled title="모든 문제를 풀면 넘어갈 수 있어요"' : ''}>${step === 2 ? '요약 보기 →' : step === 3 ? '실전 연습 →' : '다음 단계 →'}</button>`
     : `<a class="btn pri" href="${n < LESSONS.length ? `#l-${n + 1}` : '#game'}">${n < LESSONS.length ? '다음 레슨 →' : '실전 연습 모음 →'}</a>`;
-  $('l-body').innerHTML = body + `<div class="pnav">${step ? '<button id="sprev">← 이전 단계</button>' : '<a class="btn" href="#">← 목록</a>'}${nextBtn}</div>`;
+  $('l-body').innerHTML = body + `<div class="pnav">${step ? '<button id="sprev">← 이전 단계</button>' : '<a class="btn" href="#learn">← 레슨 목록</a>'}${nextBtn}</div>`;
   if (step === 0) drawScene($('l-body').querySelector('svg'), L.frames[0].s);
   if (step === 1) drawFrame();
   if (step === 2) hydrate($('l-body'));
