@@ -1558,7 +1558,7 @@
     // ───────────────────────── 대답 정하기 ─────────────────────────
     // then: 'next' 다음 질문, 'same' 같은 질문 다시, 'end' 작별
     // 아이 발음을 음성 인식이 자주 잘못 적는 낱말. 적힌 대로는 못 알아들을 때만 바꿔 본다
-    const SOUNDS = [[/\b(art|arts|ars|earse|erse|urs|orth|birth|worth)\b/i, 'earth'], [/\b(warning|worming|warm in)\b/i, 'warming'], [/\b(department|a part ?men?t?|a pavement)\b/i, 'apartment']];
+    const SOUNDS = [[/\b(art|arts|ars|earse|erse|urs|orth|birth|worth)\b/i, 'earth'], [/\b(warning|worming|warm in)\b/i, 'warming'], [/\b(department|a part ?men?t?|a pavement)\b/i, 'apartment'], [/\b(gangy|gangie|kangi|kangy|gang e)\b/i, 'Gangi']];
     const soundsLike = text => SOUNDS.filter(([re]) => re.test(text)).map(([re, to]) => text.replace(re, to));
     // "I mean earth, not art": 앞에서 한 말의 낱말을 바로잡는다. 바꿀 자리를 모르면 바로잡은 말만 돌려준다
     let lastText = '';
@@ -1906,6 +1906,31 @@
         if (url && url !== player.src) { URL.revokeObjectURL(url); ready.delete(src); }
       }
     }
+    // 소리 길 깨우기: 마이크를 끈 직후나 한동안 조용했던 뒤에는 기기가 소리 길을 여는 동안 말의 첫부분이 잘린다(아이폰, 블루투스)
+    // 그래서 들리지 않는 소리를 먼저 틀어 길을 열고 잠깐 뒤에 말하며, 말이 끝날 때까지 틀어 둔다. 마이크를 열기 전에는 꼭 끈다
+    const LEAD_MS = 350;
+    let soundOn = false;
+    const hush = new Audio();
+    hush.loop = true;
+    {
+      const n = 8000, wav = new DataView(new ArrayBuffer(44 + n * 2));   // 8kHz 1초
+      const put = (at, str) => [...str].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+      put(0, 'RIFF'); wav.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); wav.setUint32(16, 16, true);
+      wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, n, true); wav.setUint32(28, n * 2, true);
+      wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); put(36, 'data'); wav.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) wav.setInt16(44 + i * 2, i % 2 ? 1 : -1, true);   // 완전한 0이면 건너뛰는 기기가 있다
+      hush.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+    }
+    // 소리가 이미 이어지고 있으면 바로, 아니면 소리 길이 열린 뒤에 풀린다
+    let hushTimer = null;
+    const closeSound = () => { clearTimeout(hushTimer); hush.pause(); };
+    async function openSound() {
+      clearTimeout(hushTimer);
+      if (!hush.paused) return;
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      try { await Promise.race([hush.play(), wait(600)]); } catch (e) { /* 막힌 브라우저는 그냥 말한다 */ }
+      await wait(LEAD_MS);
+    }
     // 말이 끝나면 풀리는 Promise. 문장마다 녹음 파일이 있으면 그것을, 없으면 브라우저 음성을 쓴다
     // 끝 신호가 오지 않아도 글자 수에 맞춘 시간이 지나면 넘어간다
     // who: 녹음 폴더(tori, tohee, 아이가 누른 예시 답은 kid: 아직 녹음이 없어 소리 내지 않음), fallback: 녹음이 없을 때 브라우저 음성으로 읽을지
@@ -1920,14 +1945,17 @@
           if (done) return;
           done = true;
           clearTimeout(guard);
-          player.onended = player.onerror = null;
-          if (talker) talker.classList.remove('talking');
+          if (id === speakId) {
+            player.onended = player.onerror = null;
+            hushTimer = setTimeout(closeSound, 1500);   // 바로 이어지는 말은 기다리지 않게 조금 더 틀어 둔다
+          }
+          if (talker && id === speakId) talker.classList.remove('talking');
           resolve(id === speakId);
         }
-        if (synth) synth.cancel();
+        if (synth && (synth.speaking || synth.pending)) synth.cancel();   // 할 일이 없는데 취소하면 다음 말의 앞이 잘리는 기기가 있다
         player.pause();
         if (!parts.length) { setTimeout(finish, 300); return; }
-        if (talker) talker.classList.add('talking');
+        if (!fallback && !parts.some(s => who && clipOf(who, s))) { finish(); return; }   // 낼 소리가 없다
         warm(who, text);   // 뒤 문장의 녹음을 미리 받아 둔다
         const tts = s => {
           if (!synth) return setTimeout(next, Math.max(700, s.length * 80 / rate));
@@ -1967,10 +1995,16 @@
             tts(s);
           }
         }
-        next();
+        const begin = () => {
+          if (id === speakId && talker) talker.classList.add('talking');
+          next();
+        };
+        // 첫 인사는 누른 그 순간에 시작해야 아이폰에서 소리가 난다. 그 뒤로는 소리 길을 먼저 연다
+        if (soundOn) openSound().then(begin);
+        else { soundOn = true; hush.play().catch(() => {}); begin(); }
       });
     }
-    function stopSpeaking() { speakId++; if (synth) synth.cancel(); player.pause(); charEl.classList.remove('talking'); }
+    function stopSpeaking() { speakId++; if (synth) synth.cancel(); player.pause(); closeSound(); charEl.classList.remove('talking'); }
     const friendVoice = slow => ({ who: friendKey, voice: voices[friendKey], pitch: friend.voice.pitch, rate: rate() * (slow ? .8 : 1), talker: charEl });
 
     // ───────────────────────── 크롬 내장 AI (있을 때만) ─────────────────────────
@@ -2408,6 +2442,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     let earFails = 0;
     function listen() {
       if (rec || !Rec || !cur) return;
+      closeSound();
       const r = rec = new Rec();
       r.lang = 'en-US';
       r.interimResults = true;
