@@ -93,16 +93,19 @@ function drawHome() {
 }
 
 /* ───────── 레슨 ───────── */
-const STEPS = ['1. 오늘의 상황', '2. 영상으로 보기', '3. 그림 퀴즈', '4. 핵심 요약', '5. 실전 연습'];
-// 3D 영상이 없는 레슨(t31·t32)은 2단계가 그림으로 보기
-const stepName = (s, i, id) => i === 1 && !hasVideo(id) ? '그림으로 보기' : s.replace(/^\d+\. /, '');
+const STEPS = ['1. 오늘의 상황', '2. 그림으로 보기', '3. 그림 퀴즈', '4. 핵심 요약', '5. 실전 연습'];
+// 3D 영상이 있는 레슨은 1단계가 '영상 보기'
+const stepName = (s, i, id) => i === 0 && hasVideo(id) ? '영상 보기' : s.replace(/^\d+\. /, '');
 let drill = null;
 let cur = null; // {L, n, step, f(장면 번호), ans:[]}
 function openLesson(n, step, role) {
   const L = LESSONS[n - 1];
-  if (!cur || cur.L !== L) cur = { L, n, step: 0, f: 0, ans: [] };
+  const fresh = !cur || cur.L !== L;
+  if (fresh) cur = { L, n, step: 0, f: 0, ans: [] };
   if (step !== undefined) { cur.step = step; cur.role = role; }
   show('lesson'); drawLesson();
+  // 영상이 메인: 레슨을 처음 열면 영상을 바로 재생
+  if (fresh && step === undefined && hasVideo(L.id)) playVideo(L.id);
 }
 function drawLesson() {
   const { L, n, step, ans } = cur, st = S.lessons[L.id] || {};
@@ -113,23 +116,21 @@ function drawLesson() {
   $('l-steps').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'ok' : ''}"><b>${i + 1}</b><span>${stepName(s, i, L.id)}</span></li>`).join('');
   QUIZ = {};
   let body = '';
-  if (step === 0) {
-    body = `<div class="split"><div class="cw">${courtSVG('오늘의 상황')}</div><div>
-      <h2>오늘 배울 것</h2><ul class="goal">${L.goal.map((g, i) => `<li><b>${i + 1}</b><span>${esc(g)}</span></li>`).join('')}</ul>
+  // 3D 영상이 있는 레슨은 1단계가 '영상 보기': 레슨을 열면 영상이 바로 재생되고, 닫으면 영상 카드와 오늘 배울 것이 보임
+  const intro = `<h2>오늘 배울 것</h2><ul class="goal">${L.goal.map((g, i) => `<li><b>${i + 1}</b><span>${esc(g)}</span></li>`).join('')}</ul>
       <div class="box"><b>왜 배우나요?</b>${esc(L.why)}</div>
-      <div class="box"><b>${esc(L.ana[0])}</b>${esc(L.ana[1])}</div></div></div>`;
+      <div class="box"><b>${esc(L.ana[0])}</b>${esc(L.ana[1])}</div>`;
+  if (step === 0) {
+    body = hasVideo(L.id)
+      ? `<div class="split"><div class="vmain"><button class="vcard" id="v3btn" aria-label="3D 영상 보기"><span class="vposter">${courtSVG('영상 첫 장면')}</span><span class="vplay" aria-hidden="true">▶</span>
+          <span class="vinfo"><b>3D 영상으로 배우기</b><small>장면 ${L.frames.length}개 · 🔊 AI 음성 설명 · 다시 보려면 누르세요</small></span></button></div><div>${intro}</div></div>`
+      : `<div class="split"><div class="cw">${courtSVG('오늘의 상황')}</div><div>${intro}</div></div>`;
   } else if (step === 1) {
-    // 영상이 레슨의 중심: 큰 영상 카드를 먼저, 그림은 아래에서 한 장면씩 다시 볼 수 있게
     const frames = `<div class="frames"><div class="fh"><h2>그림으로 보기</h2><p class="fno mute" id="fno"></p><p class="cap" id="cap" aria-live="polite"></p></div>
       <div class="cw">${courtSVG('장면 그림')}</div>
       <div class="fs"><div class="fnav"><button id="fprev">← 이전 장면</button><button id="fnext" class="pri">다음 장면 →</button></div>
       <p class="legend"><span><i class="dot us"></i> 우리 팀</span><span><i class="dot op"></i> 상대 팀</span><span><i class="dot ball"></i> 공</span><span>점선은 공이 가는 길, 실선은 선수의 움직임</span></p></div></div>`;
-    body = hasVideo(L.id)
-      ? `<div class="vmain"><button class="vcard" id="v3btn" aria-label="3D 영상 보기"><span class="vposter">${courtSVG('영상 첫 장면')}</span><span class="vplay" aria-hidden="true">▶</span>
-          <span class="vinfo"><b>3D 영상으로 배우기</b><small>장면 ${L.frames.length}개 · 🔊 AI 음성 설명</small></span></button>
-          <p class="mute vtip">영상을 보고 나서 '다음 단계'로 넘어가 그림 퀴즈를 풉니다.</p></div>
-        <details class="more"><summary>그림으로 한 장면씩 다시 보기</summary>${frames}</details>`
-      : frames;
+    body = frames;
   } else if (step === 2) {
     body = `<h2>그림 퀴즈</h2><p class="mute">요약을 보기 전에 먼저 풀어 봅니다. 틀린 문제는 내일부터 간격을 두고 다시 나옵니다.</p>
       ${L.quiz.map((q, i) => { QUIZ[`${L.id}:${i}`] = [q, () => cur.ans[i], v => { cur.ans[i] = v; }]; return qHtml(q, `${L.id}:${i}`, ans[i]); }).join('')}`;
@@ -146,11 +147,11 @@ function drawLesson() {
       <h3>출처</h3><ul class="links">${L.src.map(k => `<li><a href="${esc(SRC[k][1])}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a></li>`).join('')}</ul>`;
   }
   const nextBtn = step < 4
-    ? `<button id="snext" class="pri" ${step === 2 && !allAns ? 'disabled title="모든 문제를 풀면 넘어갈 수 있어요"' : ''}>${step === 2 ? '요약 보기 →' : step === 3 ? '실전 연습 →' : step === 0 && hasVideo(L.id) ? '▶ 영상 보기' : '다음 단계 →'}</button>`
+    ? `<button id="snext" class="pri" ${step === 2 && !allAns ? 'disabled title="모든 문제를 풀면 넘어갈 수 있어요"' : ''}>${step === 2 ? '요약 보기 →' : step === 3 ? '실전 연습 →' : '다음 단계 →'}</button>`
     : `<a class="btn pri" href="${n < LESSONS.length ? `#l-${n + 1}` : '#game'}">${n < LESSONS.length ? '다음 레슨 →' : '실전 연습 모음 →'}</a>`;
   $('l-body').innerHTML = body + `<div class="pnav">${step ? '<button id="sprev">← 이전 단계</button>' : '<a class="btn" href="#">← 목록</a>'}${nextBtn}</div>`;
   if (step === 0) drawScene($('l-body').querySelector('svg'), L.frames[0].s);
-  if (step === 1) { drawFrame(); const pv = document.querySelector('.vposter svg'); if (pv) drawScene(pv, L.frames[0].s); }
+  if (step === 1) drawFrame();
   if (step === 2) hydrate($('l-body'));
   if (step === 4 && cur.role) startDrill(cur.role);
 }
@@ -193,7 +194,7 @@ function playVideo(id) {
 }
 function toStep() {
   if (!matchMedia('(max-width: 760px)').matches) return scrollTo(0, 0);
-  const el = cur.step === 1 ? document.querySelector('.vmain') || document.querySelector('.frames') : cur.step === 2 ? document.querySelector('.q') : $('l-steps');
+  const el = cur.step === 1 ? document.querySelector('.frames') : cur.step === 2 ? document.querySelector('.q') : $('l-steps');
   scrollTo(0, el.getBoundingClientRect().top + scrollY - (cur.step === 1 ? 4 : 10));
 }
 function drawFrame() {
@@ -265,6 +266,8 @@ function openGame() {
   }).join('');
 }
 /* ───────── 클릭 처리 ───────── */
+// 아이폰은 누른 순간에만 소리를 켤 수 있어서, 레슨 링크를 누를 때 소리 장치를 미리 깨워 둡니다(레슨을 열면 영상이 바로 재생되므로)
+document.addEventListener('click', e => { if (e.target.closest('a[href^="#l-"]')) { try { const ac = playVideo.ac || (playVideo.ac = new (window.AudioContext || window.webkitAudioContext)()); ac.resume(); } catch (er) {} } }, true);
 document.addEventListener('click', e => {
   const t = e.target;
   const ob = t.closest('.q button[data-o]');
@@ -273,7 +276,7 @@ document.addEventListener('click', e => {
   if (tq) return answer(tq.closest('.q'), svgPoint(tq, e));
   const rb = t.closest('[data-role]');
   if (rb && cur) return startDrill(rb.dataset.role);
-  if (t.id === 'snext') { if (cur.step === 2) finishLesson(); cur.step++; cur.role = undefined; drawLesson(); toStep(); if (cur.step === 1 && hasVideo(cur.L.id)) playVideo(cur.L.id); }
+  if (t.id === 'snext') { if (cur.step === 2) finishLesson(); cur.step++; cur.role = undefined; drawLesson(); toStep(); }
   else if (t.id === 'sprev') { if (drill) { drill.stop(); drill = null; } cur.step--; drawLesson(); toStep(); }
   else if (t.closest('#v3btn')) playVideo(cur.L.id);
   else if (t.id === 'fnext') { cur.f = (cur.f + 1) % cur.L.frames.length; drawFrame(); }
