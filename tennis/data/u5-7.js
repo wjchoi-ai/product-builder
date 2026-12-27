@@ -233,6 +233,10 @@ LESSONS.push(
 Object.assign(SRC, {
   USTA: ['USTA, Improve your tennis game: Australian formation doubles', 'https://www.usta.com/en/home/improve/tips-and-instruction/national/improve-your-tennis-game--australian-formation-doubles.html'],
   TCLOW: ['TENNIS.com, Tip: keep it low in doubles', 'https://tennis.com/news/articles/tip-keep-it-low-in-doubles'],
+  USHSTA: ['USHSTA, Handling a two-back doubles formation', 'https://ushsta.org/handling-a-two-back-doubles-formation/'],
+  TC2B: ['TENNIS.com, Winning doubles formation: two back', 'https://tennis.com/baseline/articles/winning-doubles-formation-two-back'],
+  TCMOON: ['TENNIS.com, Tip: dealing with moonballers', 'https://www.tennis.com/news/articles/tip-dealing-with-moonballers'],
+  WTB: ["Women's Tennis Blog, How to finally beat the lobber", 'https://womenstennisblog.com/2019/03/19/how-to-beat-the-lobber'],
   LTANET: ['LTA, Expert tips on how to beat players at the net in doubles', 'https://www.lta.org.uk/advantage-home/content/expert-tips-on-how-to-beat-players-at-the-net-in-doubles/'],
   ITFR: ['ITF, 2026 Rules of Tennis (네트 높이, 리턴 순서) (PDF)', 'https://www.world.tennis/media/7221/2026-rules-of-tennis-english.pdf'],
 });

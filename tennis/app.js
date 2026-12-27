@@ -61,7 +61,7 @@ function route() {
   if (h === 'review') return openReview();
   if (h === 'game') return openGame();
   const sm = h.match(/^s-(\d+)$/);
-  if (sm && TOP[+sm[1] - 1]) return openSit(+sm[1]);
+  if (sm && SITS()[+sm[1] - 1]) return openSit(+sm[1]);
   cur = null;
   if (h === 'learn') { drawHome(); show('home'); return; }
   drawTop(); show('top');
@@ -70,14 +70,18 @@ addEventListener('hashchange', route);
 
 /* ───────── 첫 화면: 곤란한 순간 Top 10 ───────── */
 const lessonNo = id => LESSONS.findIndex(l => l.id === id) + 1;
+const SITS = () => [...TOP, ...RIVALS];   // #s-1~10: 곤란한 순간, #s-11~: 상대 유형
 function drawTop() {
-  $('tlist').innerHTML = TOP.map((t, i) => `<li><a href="#s-${i + 1}"><span class="tn">${i + 1}</span><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span><i aria-hidden="true">›</i></a></li>`).join('');
+  const card = (t, k, no) => `<li><a href="#s-${k}"><span class="tn">${no}</span><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span><i aria-hidden="true">›</i></a></li>`;
+  $('tlist').innerHTML = TOP.map((t, i) => card(t, i + 1, i + 1)).join('');
+  $('rlist').innerHTML = RIVALS.map((t, i) => card(t, TOP.length + i + 1, String.fromCharCode(65 + i))).join('');
   const doneN = LESSONS.filter(l => (S.lessons[l.id] || {}).done).length;
   $('learn-sub').textContent = `7단원 ${LESSONS.length}개 레슨 · 3D 영상 · 그림 퀴즈 · 실전 연습${doneN ? ` · ${doneN}개 마침` : ''}`;
 }
 function openSit(n) {
-  const T = TOP[n - 1], [pl, pf] = T.pic, PL = LESSONS.find(l => l.id === pl);
-  $('s-no').textContent = `곤란한 순간 ${n} / ${TOP.length}`;
+  const ALL = SITS(), T = ALL[n - 1], [pl, pf] = T.pic, PL = LESSONS.find(l => l.id === pl), rv = n > TOP.length;
+  $('s-no').textContent = rv ? `상대가 이럴 때 ${String.fromCharCode(64 + n - TOP.length)} / ${RIVALS.length}` : `곤란한 순간 ${n} / ${TOP.length}`;
+  $('s-note').innerHTML = [T.note ? esc(T.note) : '', (T.src || []).length ? '근거: ' + T.src.map(k => `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a>`).join(', ') : ''].filter(Boolean).join('<br>');
   $('s-title').textContent = T.t;
   $('s-ans').textContent = T.a;
   $('s-cw').innerHTML = courtSVG(T.t);
@@ -86,7 +90,7 @@ function openSit(n) {
   $('s-btns').innerHTML = (vid ? `<button class="pri" data-vid="${vid}">▶ 3D 영상으로 보기</button>` : '') + `<a class="btn" href="#l-${lessonNo(T.les[0])}">레슨으로 배우기 →</a>`;
   $('s-les').innerHTML = T.les.map(id => { const L = LESSONS.find(l => l.id === id), st = S.lessons[id] || {};
     return `<li><a href="#l-${lessonNo(id)}"><b>레슨 ${lessonNo(id)} · ${esc(L.title)}${st.done ? ' ✓' : ''}</b><small>${esc(L.when)}</small></a></li>`; }).join('');
-  $('s-nav').innerHTML = (n > 1 ? `<a class="btn" href="#s-${n - 1}">← ${n - 1}번</a>` : '<a class="btn" href="#">← Top 10</a>') + (n < TOP.length ? `<a class="btn pri" href="#s-${n + 1}">${n + 1}번 →</a>` : '<a class="btn pri" href="#learn">레슨 목록 →</a>');
+  $('s-nav').innerHTML = (n > 1 ? `<a class="btn" href="#s-${n - 1}">← 이전</a>` : '<a class="btn" href="#">← 처음</a>') + (n < ALL.length ? `<a class="btn pri" href="#s-${n + 1}">다음 →</a>` : '<a class="btn pri" href="#learn">레슨 목록 →</a>');
   show('sit');
   drawScene(document.querySelector('#s-cw svg'), PL.frames[pf].s);
 }
