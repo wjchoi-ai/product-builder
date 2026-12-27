@@ -212,7 +212,7 @@ function startDrill(r) {
 /* 3D 영상: 필요할 때만 불러옵니다. */
 // 레슨 2는 손으로 쓴 대본(scripts.js), 나머지는 그림 장면에서 자동으로 만듭니다(auto.js).
 // t31(포인트 사이 작전)·t32(누가 어느 쪽에 설까)는 움직임이 거의 없어 3D가 도움이 안 되어 뺍니다.
-const NO_VIDEO = ['t31', 't32'];
+const NO_VIDEO = ['t31', 't32', 't36'];
 const hasVideo = id => !NO_VIDEO.includes(id);
 function playVideo(id) {
   // 아이폰은 누른 순간에 소리 장치를 깨워야 나중에 소리가 납니다
