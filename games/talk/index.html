@@ -104,6 +104,8 @@
     .auto { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; cursor: pointer; }
     .kid-name { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 15px; font-weight: 700; }
     .kid-name input { width: 150px; padding: 8px 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #2d1f45; font: inherit; font-size: 16px; }
+    .kid-name input.wide { width: 230px; }
+    .kid-name small { flex-basis: 100%; text-align: center; font-size: 13px; font-weight: 600; opacity: .9; word-break: keep-all; }
     .auto input { width: 20px; height: 20px; accent-color: #ff3cac; }
     @keyframes pop { from { opacity: 0; transform: translateY(20px) scale(.92); } }
 
@@ -433,6 +435,8 @@
       <p class="level-note" id="levelNote"></p>
       <label class="auto"><input type="checkbox" id="autoOn" checked> 🎤 저절로 듣기 (15초 기다린 뒤 다음 이야기)</label>
       <label class="kid-name">아이 이름 <input id="kidName" type="text" lang="en" maxlength="20" placeholder="영어로 (예: Alex)" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+      <label class="kid-name">자주 하는 말 <input id="kidWords" class="wide" type="text" lang="en" maxlength="300" placeholder="영어로, 쉼표로 나눠 적기" autocomplete="off" autocapitalize="words" spellcheck="false">
+        <small>좋아하는 만화, 사는 아파트, 친구 이름을 적어 두면 더 잘 알아들어요. 이 기기에만 저장돼요.</small></label>
     </div>
     <div class="friends" id="friends"></div>
     <details class="missed" id="missed" hidden>
@@ -554,6 +558,7 @@
         .replace(/\b(wanna)\b/g, 'want to').replace(/\bgonna\b/g, 'going to').replace(/\bgotta\b/g, 'got to')
         .replace(/\bya\b/g, 'you').replace(/\bu\b/g, 'you').replace(/\bur\b/g, 'your')
         .replace(/\bfavourite\b/g, 'favorite').replace(/\bfave\b/g, 'favorite').replace(/\bcolour\b/g, 'color')
+        .replace(/\b(uh[- ]?uh|nuh[- ]?uh)\b/g, 'no').replace(/\b(mm+[- ]?hm+|m+-?hm+|uh[- ]?huh)\b/g, 'yes')
         .replace(/'s\b/g, '').replace(/'/g, '')
         .replace(/[^a-z0-9가-힣]+/g, ' ')
         .replace(/ +/g, ' ').trim() + ' ';
@@ -1559,7 +1564,93 @@
     // then: 'next' 다음 질문, 'same' 같은 질문 다시, 'end' 작별
     // 아이 발음을 음성 인식이 자주 잘못 적는 낱말. 적힌 대로는 못 알아들을 때만 바꿔 본다
     const SOUNDS = [[/\b(art|arts|ars|earse|erse|urs|orth|birth|worth)\b/i, 'earth'], [/\b(warning|worming|warm in)\b/i, 'warming'], [/\b(department|a part ?men?t?|a pavement)\b/i, 'apartment'], [/\b(gangy|gangie|kangi|kangy|gang e)\b/i, 'Gangi']];
+    // 앞뒤 말을 보면 잘못 적힌 것이 뻔한 말은 바로 고친다 (실제 기록에서 나온 것)
+    const SURELY = [[/\ba pearl ?(mud|mat|ment)\b/gi, 'an apartment'], [/\bbit (mess(ed)? (it|in|e)|massy)\b(?! up)/gi, 'bit messy'], [/\b(have|got|has) (a )?(bad|bat|bet)(?= (and|or) )/gi, '$1 $2bed']];
+    const surely = text => SURELY.reduce((s, [re, to]) => s.replace(re, to), text);
     const soundsLike = text => SOUNDS.filter(([re]) => re.test(text)).map(([re, to]) => text.replace(re, to));
+    // 게임에 나오는 모든 낱말과 아이가 자주 쓰는 낱말. 후보에 처음 보는 낱말이 있으면 잘못 들었을 가능성이 크다
+    const KID_WORDS = `desk chair table lamp pillow blanket shelf closet door window wall floor stairs elevator balcony kitchen bathroom sofa computer phone tablet camera clock mirror fan
+      swing slide seesaw sand mud bike scooter skate rope kite ball bat goal net team race win lose score block puzzle card board doll robot truck crane bulldozer
+      brush comb soap towel shampoo toothpaste cup plate bowl fork knife spoon chopsticks bottle juice water milk tea soup sauce salt sugar honey butter jam
+      mommy daddy aunt uncle cousin twin baby boy girl man woman king queen prince princess doctor nurse police firefighter driver pilot chef singer
+      write read draw paint cut glue fold build fix break throw catch kick hit push pull climb crawl swim dive ride drive fly fall cry laugh smile shout whisper sing dance
+      wash clean cook bake eat drink sleep wake dream wear buy sell pay give take bring carry hold drop open close start stop finish wait hurry walk run jump sit stand turn
+      think know guess remember forget learn teach study listen hear see watch look smell taste touch feel want need hope wish miss visit meet call help share hide find
+      yesterday today tomorrow morning afternoon evening night week weekend month year monday tuesday wednesday thursday friday saturday sunday early late soon later before after always never sometimes
+      left right up down front back inside outside here there near far under over behind between around together alone myself yourself himself herself
+      big small tall short long wide thin thick heavy light fast slow loud quiet soft hard hot cold warm cool wet dry new old young same different easy difficult dirty clean empty full
+      balloon cake candle gift card ribbon flag drum piano guitar violin whistle bell pirate monster ghost witch dragon unicorn fairy magic treasure castle rocket spaceship planet star moon sun`;
+    // 소리가 비슷한지 견주는 글자. 한국 아이가 섞어 쓰는 소리(l/r, b/p/f/v, d/t 등)를 하나로 묶는다
+    const sound = w => w.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/ch|sh|j|z/g, 's')
+      .replace(/[cqg]/g, 'k').replace(/x/g, 'ks').replace(/th|d/g, 't').replace(/r/g, 'l').replace(/[bfv]/g, 'p').replace(/oo|ou|ew/g, 'u').replace(/ee|ea|ey|ie|y/g, 'i')
+      .replace(/(.)\1+/g, '$1').replace(/(?<=..)e$/, '');
+    function farApart(a, b) {
+      const v = c => 'aeiou'.includes(c), one = c => v(c) ? .5 : 1;
+      let row = [0];
+      for (const c of b) row.push(row[row.length - 1] + one(c));
+      for (const x of a) {
+        const next = [row[0] + one(x)];
+        for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + one(x), next[j - 1] + one(b[j - 1]), row[j - 1] + (x === b[j - 1] ? 0 : v(x) && v(b[j - 1]) ? .5 : 1)));
+        row = next;
+      }
+      return row[b.length] / Math.max(a.length, b.length, 1);
+    }
+    // 어른이 적어 둔 말과 소리가 비슷한 곳을 그 말로 바꾼 문장. 없으면 null
+    // 아는 낱말은 만화나 주인공 이야기를 할 때만 바꾼다 (색깔 blue를 이름으로 바꾸지 않게)
+    function withOwnWords(text) {
+      const own = [...ownWords, ...(userName ? [userName] : [])];
+      let words = text.split(/[\s-]+/).filter(Boolean), changed = false;
+      const about = cur && /^k_(show|char)/.test(cur.id || '') && words.length <= 4;
+      const known = w => w.length > 1 && knows(w.toLowerCase());
+      for (const mine of own) {
+        const goal = sound(mine), size = mine.split(' ').length;
+        let hit = null;
+        for (let n = 1; n <= size + 2; n++) for (let i = 0; i + n <= words.length; i++) {
+          const part = words.slice(i, i + n), bare = part.map(w => w.replace(/[^A-Za-z0-9']/g, ''));
+          if (bare.join(' ').toLowerCase() === mine.toLowerCase()) { hit = null; n = 99; break; }
+          const odd = !bare.some(known), watched = i > 0 && /^watch/i.test(words[i - 1]);
+          const far = farApart(sound(bare.join('')), goal);
+          if (far <= (about || watched ? .35 : odd ? .25 : -1) && (!hit || far < hit.far)) hit = { i, n, far };
+        }
+        if (!hit) continue;
+        const from = hit.i > 0 && /^(a|an|the)$/i.test(words[hit.i - 1]) ? hit.i - 1 : hit.i;
+        const end = /[.!?,]*$/.exec(words[hit.i + hit.n - 1])[0];
+        words = [...words.slice(0, from), mine + end, ...words.slice(hit.i + hit.n)];
+        changed = true;
+      }
+      return changed ? words.join(' ') : null;
+    }
+    let vocab = null;
+    function knows(w) {
+      if (!vocab) {
+        vocab = new Set(KID_WORDS.split(/\s+/));
+        const all = voiceLines();
+        for (const line of [...all.friend, ...all.kid]) for (const x of norm(line).trim().split(' ')) vocab.add(x);
+        for (const line of Object.values(LEX)) for (const x of norm(line).trim().split(' ')) vocab.add(x);
+      }
+      if (/^\d+$/.test(w) || vocab.has(w)) return true;
+      const m = /^(.+?)(s|es|ed|d|ing|er|est|ly)$/.exec(w);
+      return !!m && w.length > 4 && [m[1], m[1] + 'e', m[1].replace(/(.)\1$/, '$1')].some(x => vocab.has(x));
+    }
+    // 처음 보는 낱말의 수. 문장 가운데의 대문자 낱말은 이름이나 제목이라 세지 않는다
+    function strange(text) {
+      const names = new Set((text.match(/(?<=[a-z,] ?)\b[A-Z][a-z]+/g) || []).map(x => x.toLowerCase()));
+      for (const w of [...ownWords, userName || '']) for (const x of norm(w).trim().split(' ')) names.add(x);
+      return norm(text).trim().split(' ').filter(w => !names.has(w) && !knows(w)).length;
+    }
+    // 음성 인식 후보 가운데 하나를 고른다: 아는 낱말로 된 말 > 질문에 맞는 말 > 인식기가 앞세운 말
+    function pickHeard(heard) {
+      const texts = [...new Set(heard.map(surely))];
+      const naming = cur && ['name', 'petname'].includes(cur.type);
+      let best = texts[0], low = Infinity;
+      const own = texts.map(withOwnWords).filter(Boolean);
+      [...texts, ...texts.flatMap(soundsLike), ...own].forEach((text, i, all) => {
+        const mine = i >= all.length - own.length;
+        const cost = (naming ? 0 : strange(text) * 3) + (mine ? (i - all.length + own.length) * .2 - 3 : i * .2) - (respond(text).strong ? 2 : 0);
+        if (cost < low) { low = cost; best = text; }
+      });
+      return best;
+    }
     // "I mean earth, not art": 앞에서 한 말의 낱말을 바로잡는다. 바꿀 자리를 모르면 바로잡은 말만 돌려준다
     let lastText = '';
     function corrected(t) {
@@ -2052,6 +2143,13 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     let queue = [], answered = 0, gotSticker = false, chatId = 0;
     let chatTheme = 'mix', lastFact = null, said = new Set(), words = new Set(), used = new Set(), memory = [];   // 이번 대화의 주제, 방금 한 이야기, 들려준 이야기, 따라 한 낱말, 물어본 일상 질문, 기억한 말
     let userName = load(NAME_KEY, '') || '';
+    // 만화나 아파트 이름처럼 집마다 다른 말은 코드에 넣지 않고 어른이 적어 둔다 (이 기기에만 저장). 비슷한 소리를 이 말로 알아듣는다
+    const WORDS_KEY = 'talk-words', kidWords = $('kidWords');
+    kidWords.value = load(WORDS_KEY, '') || '';
+    let ownWords = [];
+    const readWords = () => { ownWords = kidWords.value.split(/[,\n]/).map(w => w.replace(/[^A-Za-z0-9' -]/g, '').trim()).filter(w => w.length > 1).slice(0, 40); };
+    readWords();
+    kidWords.addEventListener('input', () => { readWords(); save(WORDS_KEY, kidWords.value); });
     // 음성 인식은 이름을 자주 잘못 적는다. 어른이 적어 두면 이름을 묻지 않고 그 이름으로 부른다 (이 기기에만 저장)
     const kidName = $('kidName');
     kidName.addEventListener('input', () => {
@@ -2512,8 +2610,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         micBtn.classList.remove('listening');
         micLabel.textContent = '영어로 말하기';
         if (finalAlts && finalAlts[0]) {
-          // 여러 후보 중 알아들을 수 있는 문장을 고른다
-          const best = [...finalAlts, ...finalAlts.flatMap(soundsLike)].find(a => respond(a).strong) || finalAlts[0];
+          const best = pickHeard(finalAlts);
           heardEl.textContent = `“${best}” 👍`;
           handleInput(best, { echo: false });
           return;
