@@ -126,6 +126,11 @@ ol.lessons a:hover,ol.lessons a:focus-visible{background:var(--soft)}
 .ln.next{border-color:var(--us);color:var(--us)}
 .lt{font-weight:700}
 .lt small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.lt .lw{display:block;font-weight:500;font-size:14.5px;line-height:1.4;margin:2px 0 1px;color:var(--ink,#1c2b45)}
+.lt .lw::before{content:"🎾 "}
+.lwhen{margin:6px 0 0;font-size:15px;line-height:1.45;opacity:.95}
+.lwhen b{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#ff7a3d;color:#fff;font-size:12.5px;vertical-align:1px}
+.nxw{margin:6px 0 0;font-size:14px}
 .ls{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap}
 .soon{margin-top:12px;font-size:15px;color:var(--mute)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
@@ -201,6 +206,10 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .q .opts button.right{background:var(--ok);border-color:#8aa526}
 .q .opts button.wrong{background:var(--bad);border-color:var(--us)}
 .hint{margin:0;color:var(--mute)}
+.tw{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px;font-size:13.5px;line-height:1.4;color:var(--mute)}
+.tw:empty{display:none}
+.tw span::before{content:"📖 ";font-size:12px}
+.tw b{color:var(--ink);font-weight:700;margin-right:2px}
 .ex{margin-top:10px;font-size:15px;padding:10px 12px;border-radius:10px;background:var(--soft)}
 .ex.good{background:var(--ok)}.ex.bad{background:var(--bad)}
 .ex b{margin-right:8px}
@@ -323,6 +332,7 @@ details.more .frames .fh h2{display:none}
     <a href="#">← 목록</a>
     <div style="margin-top:14px"><small id="l-no"></small></div>
     <h1 id="l-title"></h1>
+    <p class="lwhen" id="l-when"></p>
     <ol class="steps" id="l-steps"></ol>
   </div></section>
   <section class="band"><div class="wrap" id="l-body"></div></section>
@@ -349,6 +359,7 @@ details.more .frames .fh h2{display:none}
 <script src="data/lessons.js"></script>
 <script src="data/u2-4.js"></script>
 <script src="data/u5-7.js"></script>
+<script src="data/terms.js"></script>
 <script src="drill.js"></script>
 <script src="app.js"></script>
 </body>

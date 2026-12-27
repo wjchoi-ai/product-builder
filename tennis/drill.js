@@ -33,7 +33,7 @@ const Drill = (() => {
   function mount(el, def, done) {
     const st = { i: 0, score: [], phase: 'ready', pos: null, tgt: null, raf: 0, drag: false, ctrl: false, moved: 0 };
     el.innerHTML = `<div class="dgame">
-      <div class="dhead"><p class="mute" id="d-no"></p><h2 id="d-say" class="say"></h2></div>
+      <div class="dhead"><p class="mute" id="d-no"></p><h2 id="d-say" class="say"></h2><p class="tw" id="d-tw"></p></div>
       <div class="cw" id="d-svg">${courtSVG('실전 연습 코트')}</div>
       <div class="dside">
         <p id="d-help" class="mute"></p>
@@ -118,7 +118,7 @@ const Drill = (() => {
       drawScene(svg, scene());
       svg.querySelector('.tapmark').innerHTML = '';
       $('d-no').textContent = `${def.name} · 장면 ${st.i + 1} / ${def.beats.length}`;
-      $('d-say').textContent = b.say;
+      $('d-say').textContent = b.say; $('d-tw').innerHTML = termHelp(b.say, 2);
       $('d-res').innerHTML = ''; el.querySelector('.dside').classList.remove('picked');
       $('d-retry').classList.add('hide');
       $('d-bar').style.width = '100%';
@@ -206,7 +206,7 @@ const Drill = (() => {
       const played = st.score.filter(v => v !== undefined), r = played.reduce((a, b) => a + b, 0) / (played.length || 1);
       const stars = r >= .99 ? 3 : r >= .6 ? 2 : 1;
       $('d-no').textContent = `${def.name} · 연습 끝`;
-      $('d-say').textContent = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  ${Math.round(r * 100)}점`;
+      $('d-tw').innerHTML = ''; $('d-say').textContent = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  ${Math.round(r * 100)}점`;
       $('d-help').textContent = stars === 3 ? '완벽합니다. 다른 역할로도 해 보세요.' : '처음 시도한 결과로 점수를 매깁니다. 다시 하면 새로 매깁니다.';
       $('d-opts').innerHTML = ''; $('d-res').innerHTML = ''; $('d-tbar').classList.add('hide');
       $('d-go').classList.add('hide'); $('d-retry').classList.add('hide');

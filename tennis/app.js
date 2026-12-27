@@ -33,7 +33,7 @@ function qHtml(q, key, a, label) {
   if (q.tap) body = `<p class="hint">${done ? '' : '코트를 눌러 답하세요.'}</p>`;
   else body = `<div class="opts">${q.o.map((o, j) => `<button data-o="${j}" ${done ? 'disabled' : ''} class="${done && j === q.a ? 'right' : done && j === a ? 'wrong' : ''}">${esc(o)}</button>`).join('')}</div>`;
   return `<div class="q${q.tap && !done ? ' tapq' : ''}" data-k="${esc(key)}">
-    ${label ? `<small class="mute">${esc(label)}</small>` : ''}<p>${esc(q.q)}</p>
+    ${label ? `<small class="mute">${esc(label)}</small>` : ''}<p>${esc(q.q)}</p><p class="tw">${termHelp(q.q)}</p>
     <div class="qgrid">${q.s || q.tap ? `<div class="cw">${courtSVG('퀴즈 상황 그림')}</div>` : ''}<div>${body}
     ${done ? `<div class="ex ${ok ? 'good' : 'bad'}"><b>${ok ? '정답' : '아쉬워요'}</b>${esc(q.e)}</div>` : ''}</div></div></div>`;
 }
@@ -69,7 +69,7 @@ const nextLesson = () => LESSONS.find(l => !(S.lessons[l.id] || {}).done);
 function drawHome() {
   const nx = nextLesson(), due = dueKeys().length, doneN = LESSONS.filter(l => (S.lessons[l.id] || {}).done).length;
   $('cta').innerHTML = nx
-    ? `<a class="btn pri" href="#l-${LESSONS.indexOf(nx) + 1}">레슨 ${LESSONS.indexOf(nx) + 1} 시작: ${esc(nx.title)}</a>`
+    ? `<a class="btn pri" href="#l-${LESSONS.indexOf(nx) + 1}">레슨 ${LESSONS.indexOf(nx) + 1} 시작: ${esc(nx.title)}</a><p class="mute nxw">이럴 때 써요: ${esc(nx.when)}</p>`
     : `<a class="btn pri" href="#game">실전 연습 모음</a>`;
   $('cta').innerHTML += due ? `<a class="btn" href="#review">복습 ${due}문제</a>` : '';
   $('st-l').textContent = `${doneN} / ${LESSONS.length}`;
@@ -83,7 +83,7 @@ function drawHome() {
     ls.map(l => {
       const n = LESSONS.indexOf(l) + 1, st = S.lessons[l.id] || {};
       return `<li><a href="#l-${n}"><span class="ln ${st.done ? 'done' : l === nx ? 'next' : ''}">${n}</span>
-        <span class="lt">${esc(l.title)}<small>${l.tags.map(esc).join(' · ')} · 약 ${l.min}분</small></span>
+        <span class="lt">${esc(l.title)}<span class="lw">${esc(l.when)}</span><small>${l.tags.map(esc).join(' · ')} · 약 ${l.min}분</small></span>
         <span class="ls">${st.done ? `${st.score}/${l.quiz.length} 정답` : l === nx ? '다음 레슨' : ''}</span></a></li>`;
     }).join('')}</ol></details>`;
   }).join('');
@@ -113,6 +113,7 @@ function drawLesson() {
   const U = UNITS.find(u => u.id === L.unit);
   $('l-no').textContent = `레슨 ${n} / ${LESSONS.length}${U ? ` · ${U.title}` : ''}`;
   $('l-title').textContent = L.title;
+  $('l-when').innerHTML = `<b>이럴 때 써요</b>${esc(L.when)}`;
   $('l-steps').innerHTML = STEPS.map((s, i) => `<li class="${i === step ? 'on' : i < step ? 'ok' : ''}"><b>${i + 1}</b><span>${stepName(s, i, L.id)}</span></li>`).join('');
   QUIZ = {};
   let body = '';
@@ -126,7 +127,7 @@ function drawLesson() {
           <span class="vinfo"><b>3D 영상으로 배우기</b><small>장면 ${L.frames.length}개 · 🔊 AI 음성 설명 · 다시 보려면 누르세요</small></span></button></div><div>${intro}</div></div>`
       : `<div class="split"><div class="cw">${courtSVG('오늘의 상황')}</div><div>${intro}</div></div>`;
   } else if (step === 1) {
-    const frames = `<div class="frames"><div class="fh"><h2>그림으로 보기</h2><p class="fno mute" id="fno"></p><p class="cap" id="cap" aria-live="polite"></p></div>
+    const frames = `<div class="frames"><div class="fh"><h2>그림으로 보기</h2><p class="fno mute" id="fno"></p><p class="cap" id="cap" aria-live="polite"></p><p class="tw" id="captw"></p></div>
       <div class="cw">${courtSVG('장면 그림')}</div>
       <div class="fs"><div class="fnav"><button id="fprev">← 이전 장면</button><button id="fnext" class="pri">다음 장면 →</button></div>
       <p class="legend"><span><i class="dot us"></i> 우리 팀</span><span><i class="dot op"></i> 상대 팀</span><span><i class="dot ball"></i> 공</span><span>점선은 공이 가는 길, 실선은 선수의 움직임</span></p></div></div>`;
@@ -189,7 +190,7 @@ function playVideo(id) {
   const back = scrollY;
   const i = LESSONS.findIndex(L => L.id === id);
   Promise.all([import('./video/scene3d.js'), import('./video/scripts.js'), import('./video/auto.js')])
-    .then(([m, d, a]) => m.play(box, Object.assign({}, d.VIDEO[id] || a.fromLesson(LESSONS[i], i + 1), { audioCtx: ac, onclose: () => scrollTo(0, back) })))
+    .then(([m, d, a]) => m.play(box, Object.assign(a.withIntro(d.VIDEO[id] || a.fromLesson(LESSONS[i], i + 1), LESSONS[i], i + 1), { audioCtx: ac, onclose: () => scrollTo(0, back) })))
     .catch(err => { box.innerHTML = `<div style="position:fixed;inset:0;z-index:50;background:#0b1730;color:#fff;display:grid;place-items:center;padding:24px;text-align:center">3D 영상을 열지 못했습니다.<br>${esc(String(err.message || err))}<br><br><button onclick="this.closest('div').parentNode.remove()">닫기</button></div>`; });
 }
 function toStep() {
@@ -202,6 +203,7 @@ function drawFrame() {
   drawScene(document.querySelector('.frames svg'), F.s);
   $('fno').textContent = `장면 ${f + 1} / ${L.frames.length}`;
   $('cap').textContent = F.c;
+  $('captw').innerHTML = termHelp(F.c);
   $('fprev').disabled = f === 0;
   $('fnext').textContent = f === L.frames.length - 1 ? '처음부터 다시 ↺' : '다음 장면 →';
 }

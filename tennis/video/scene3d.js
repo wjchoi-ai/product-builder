@@ -141,6 +141,7 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
     VO.ac = script.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const vbase = new URL(`voice/${script.voice}/`, base).href;
     fetch(vbase + 'index.json').then(r => r.json()).then(ix => { VO.idx = ix;
+      if (script.scenes[0].intro) ix.scenes = [ix.intro ? [ix.intro] : [], ...ix.scenes];   // 맨 앞 '이런 상황' 장면
       ix.scenes.forEach((row, i) => row.forEach(([f], j) => fetch(vbase + f).then(r => r.arrayBuffer()).then(b => VO.ac.decodeAudioData(b)).then(a => { VO.buf[i + '_' + j] = a; }).catch(() => {}))); }).catch(() => {});
   }
   const voStop = () => { if (VO.src) { try { VO.src.stop(); } catch (e) {} VO.src = null; } VO.li = -1; };

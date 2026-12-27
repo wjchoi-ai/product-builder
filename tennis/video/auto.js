@@ -190,3 +190,15 @@ function frameScene(L, f, k, no, cast) {
   Object.assign(sc, { dur, kicker: `레슨 ${no} · 장면 ${k + 1}/${L.frames.length}`, big });
   return sc;
 }
+
+/* 영상 맨 앞 '이런 상황에서 써요' 장면: 첫 장면 자리에서 멈춘 채 레슨이 어떤 경기 상황인지 먼저 알려 줍니다.
+   음성은 voice/<레슨>/index.json 의 intro(있으면) */
+export const introLine = L => `${L.when} 쓰는 방법입니다.`;
+export function withIntro(script, L, no) {
+  if (!L || !L.when) return script;
+  const s0 = script.scenes[0], c0 = s0.cam[0].slice(1), line = introLine(L);
+  const dur = Math.max(5, line.length / 8.5 + 1.6);
+  const intro = { set: s0.set, hide: s0.hide, labels: [], subs: [[.3, line]], dur, cam: [[0, ...c0], [dur, ...c0]],
+    kicker: `레슨 ${no} · 이런 상황에서 써요`, big: L.title, intro: true };
+  return Object.assign({}, script, { scenes: [intro, ...script.scenes] });
+}
