@@ -1331,6 +1331,8 @@
     // 들은 말이 뜻 없는 짧은 말(yes, no 등)인지
     const isFiller = c => !c || /^(yes|no|yeah|nope|okay|ok|nothing|none|maybe|i|you|it|that|this|not really|really)$/.test(c);
 
+    const NOT_THING = / (little|bit|lot|many|much|only|need|did|do|there|here|else|yet|fast|slow|good|bad|mom|dad|mommy|daddy|friends?|me|my|he|she|they|we) /;
+
     function opener(t, q) {
       if (RE.neg.test(t)) return pick(L.open.neg);
       if (q.pos && (RE.pos.test(t) || t.trim().split(' ').length >= 3)) return pick(q.pos);
@@ -1372,14 +1374,15 @@
         if (e) {
           const v = { x: display(e), raw: e.ko };
           if (notLike) return { say: [`Oh, you don't like it? Okay! Everybody likes different things.`, `아, ${josa(e.ko, '은')} 별로구나? 괜찮아! 좋아하는 건 다 다르니까.`], strong: true };
-          const r = reactOf(e) || e.reply || pick(q.tpl || L.raw);
+          const r = reactOf(e) || e.reply || pick((q.tpl || L.raw).filter((x, i, all) => e.en !== 'dolls' || i !== all.length - 1 || !/good at it/.test(x[0])));   // 인형에게는 "잘해?"라고 묻지 않는다
           const out = { say: [fill(r[0], { x: v.x, raw: v.x }), fill(r[1], { x: e.ko, raw: e.ko })], strong: true, mem: [e.cat, e], next: e.cat === 'activity' ? DAILY.activities[e.en] : null };
           if (q.why && Math.random() < WHY_P[band()]) out.follow = { ...WHY_Q, ko: `${josa(e.ko, '이')} 왜 좋아?` };
           return out;
         }
         if (RE.no.test(t) || notLike) return { say: q.neg || ['Oh, okay! That\'s fine.', '아, 그렇구나! 괜찮아.'], strong: true };
         const c = core(t);
-        if (!isFiller(c) && c.split(' ').length <= 3) return { say: rawSay(c), strong: true, loose: true };
+        // 처음 보는 낱말이나 이름이 아닌 말은 잘못 들은 것일 수 있어 따라 말하지 않는다 ("Only need! That sounds great!")
+        if (!isFiller(c) && !NOT_THING.test(` ${c} `) && c.split(' ').length <= 3) return { say: rawSay(c), strong: true, loose: true };
         return { say: pick(RE.neg.test(t) ? L.open.neg : L.open.mid), strong: false };
       },
       choice(t, q) {
@@ -1566,7 +1569,9 @@
     // 아이 발음을 음성 인식이 자주 잘못 적는 낱말. 적힌 대로는 못 알아들을 때만 바꿔 본다
     const SOUNDS = [[/\b(art|arts|ars|earse|erse|urs|orth|birth|worth)\b/i, 'earth'], [/\b(warning|worming|warm in)\b/i, 'warming'], [/\b(department|a part ?men?t?|a pavement)\b/i, 'apartment'], [/\b(gangy|gangie|kangi|kangy|gang e)\b/i, 'Gangi']];
     // 앞뒤 말을 보면 잘못 적힌 것이 뻔한 말은 바로 고친다 (실제 기록에서 나온 것)
-    const SURELY = [[/\ba pearl ?(mud|mat|ment)\b/gi, 'an apartment'], [/\bbit (mess(ed)? (it|in|e)|massy)\b(?! up)/gi, 'bit messy'], [/\b(have|got|has) (a )?(bad|bat|bet)(?= (and|or) )/gi, '$1 $2bed']];
+    const SURELY = [[/\ba pearl ?(mud|mat|ment)\b/gi, 'an apartment'], [/\bbit (mess(ed)? (it|in|e)|massy)\b(?! up)/gi, 'bit messy'], [/\b(have|got|has) (a )?(bad|bat|bet)(?= (and|or) )/gi, '$1 $2bed'],
+      [/\b(write|right) (?=(a|the|my) (swing|slide|bike|bicycle|scooter|bus|train|car|horse|boat|roller)\b)/gi, 'ride '], [/\bbecause i(?:['’]m| am) you\b(?! )/gi, 'because of you'], [/^(i['’]m|a) (not|nut) yet\b/gi, 'Not yet'],
+      [/\b(my|the|a|i|i like|it is|he is|she is)(,? \1)+\b/gi, '$1']];   // 더듬은 말 ("My my dad")
     const surely = text => SURELY.reduce((s, [re, to]) => s.replace(re, to), text);
     const soundsLike = text => SOUNDS.filter(([re]) => re.test(text)).map(([re, to]) => text.replace(re, to));
     // 게임에 나오는 모든 낱말과 아이가 자주 쓰는 낱말. 후보에 처음 보는 낱말이 있으면 잘못 들었을 가능성이 크다
@@ -1580,7 +1585,14 @@
       yesterday today tomorrow morning afternoon evening night week weekend month year monday tuesday wednesday thursday friday saturday sunday early late soon later before after always never sometimes
       left right up down front back inside outside here there near far under over behind between around together alone myself yourself himself herself
       big small tall short long wide thin thick heavy light fast slow loud quiet soft hard hot cold warm cool wet dry new old young same different easy difficult dirty clean empty full
-      balloon cake candle gift card ribbon flag drum piano guitar violin whistle bell pirate monster ghost witch dragon unicorn fairy magic treasure castle rocket spaceship planet star moon sun`;
+      balloon cake candle gift card ribbon flag drum piano guitar violin whistle bell pirate monster ghost witch dragon unicorn fairy magic treasure castle rocket spaceship planet star moon sun
+      else other another each every both either neither only own same such enough almost already still even just maybe perhaps actually anyway instead though although until while during since without within through across along above below behind beside against toward
+      someone somebody something somewhere anyone anybody anything anywhere everyone everybody everything everywhere nobody nowhere whatever whoever whenever
+      thing stuff part piece side top bottom middle end beginning line circle square shape size number letter word story page picture character name
+      mean seem become begin keep let put set use try ask answer say tell talk speak show send leave stay move change follow lead pass reach join agree decide choose pick plan practice check count add mix fill pour spill shake touch point wave clap
+      nice kind funny silly scary spooky sleepy tired hungry thirsty bored excited angry upset proud shy brave lucky careful busy ready sorry sure true wrong right best better worst worse worry
+      crunchy crispy chewy sweet sour salty spicy bitter yummy yucky delicious tasty fresh
+      once twice first second third last next half hundred thousand million minute hour second ago tonight weekday birthday`;
     // 소리가 비슷한지 견주는 글자. 한국 아이가 섞어 쓰는 소리(l/r, b/p/f/v, d/t 등)를 하나로 묶는다
     const sound = w => w.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/ch|sh|j|z/g, 's')
       .replace(/[cqg]/g, 'k').replace(/x/g, 'ks').replace(/th|d/g, 't').replace(/r/g, 'l').replace(/[bfv]/g, 'p').replace(/oo|ou|ew/g, 'u').replace(/ee|ea|ey|ie|y/g, 'i')
@@ -1639,6 +1651,8 @@
       for (const w of [...ownWords, userName || '']) for (const x of norm(w).trim().split(' ')) names.add(x);
       return norm(text).trim().split(' ').filter(w => !names.has(w) && !knows(w)).length;
     }
+    // 대꾸가 질문에 맞는 정도. 묻지도 않은 낱말 하나를 알아들은 것(off)은 후보를 앞세울 까닭이 못 된다 ("Nothing else" → "Nutting owls")
+    const fits = (r, first) => !r.strong ? 0 : r.off && !first ? .1 : 2;
     // 음성 인식 후보 가운데 하나를 고른다: 아는 낱말로 된 말 > 질문에 맞는 말 > 인식기가 앞세운 말
     function pickHeard(heard) {
       const texts = [...new Set(heard.map(surely))];
@@ -1647,7 +1661,7 @@
       const own = texts.map(withOwnWords).filter(Boolean);
       [...texts, ...texts.flatMap(soundsLike), ...own].forEach((text, i, all) => {
         const mine = i >= all.length - own.length;
-        const cost = (naming ? 0 : strange(text) * 3) + (mine ? (i - all.length + own.length) * .2 - 3 : i * .2) - (respond(text).strong ? 2 : 0);
+        const cost = (naming ? 0 : strange(text) * 3) + (mine ? (i - all.length + own.length) * .2 - 3 : i * .2) - fits(respond(text), !i);
         if (cost < low) { low = cost; best = text; }
       });
       return best;
@@ -1677,6 +1691,7 @@
       if (cared) return { say: cared, then: 'next', strong: true };
       const lonely = DAILY.lonely(t);
       if (lonely) return { say: lonely.say, then: 'next', follow: DAILY.follow(lonely.next, t, used), strong: true };
+      if (/ (because of you|because you are here) $/.test(t)) return { say: ['Aww! You make me so happy!', '아잉! 정말 기뻐!'], then: 'next', hop: true, strong: true };
       const secret = DAILY.secret(t);
       if (secret) return { say: secret, then: 'next', strong: true };
       // 이름을 묻지 않았을 때 "My name is …"라고 해도 이름으로 듣는다 (잘못 들은 이름을 말로 고칠 수 있게)
@@ -1753,7 +1768,7 @@
       // 대답 + 되묻기 ("I like pizza. And you?", "I'm happy. How old are you?")
       const back = RE.back.test(t);
       const asked = isQ ? answerQ(t) : null;
-      if (known.hit && known.ents.length && (q.type === 'ask' || (!h.strong && !h.retry && !nameQ && q.type !== 'daily'))) return tellFact(known.hit);
+      if (known.hit && known.ents.length && (q.type === 'ask' || (!h.strong && !h.retry && !nameQ && q.type !== 'daily'))) return { ...tellFact(known.hit), off: q.type !== 'ask' && !asking };
       if (h.strong) {
         let s = h.say;
         if (back && mine) s = join(s, mine);
@@ -1763,7 +1778,7 @@
       // 묻지 않은 이야기를 해도 받아 준다 ("I'm fine", "I am seven", "I like red")
       if (!nameQ && !isQ && !['feel', 'quiz', 'sayword'].includes(q.type)) {
         const o = other(t, q);
-        if (o) return { ...o, say: back && o.back ? join(o.say, o.back) : o.say, then: 'next', follow: DAILY.follow(o.next, t, used), defer: q.type === 'topic', strong: true };
+        if (o) return { ...o, say: back && o.back ? join(o.say, o.back) : o.say, then: 'next', follow: DAILY.follow(o.next, t, used), defer: q.type === 'topic', strong: true, off: true };
       }
       if (q.type === 'daily' && !back && !isQ) {
         const plain = /^ (yes|yeah|yep|okay|ok|good|no|nope|nah)( thank you| thanks)? $/.test(t) && !q.ans.some(a => a.on && (a.on.yes || a.on.no));
@@ -1786,7 +1801,7 @@
       if (/^ i am (\d+|[a-z]+)( years old)? $/.test(t)) { const a = HANDLE.age(t, q); if (a.strong) return a; }
       if (/^ (oh |yes |no )?i (am|feel) /.test(t)) { const f = HANDLE.feel(t); if (f.mem || (f.strong && f.next)) return { ...f, back: friend.profile.feel }; }
       const e = findEntity(t, ['food', 'color', 'animal', 'sport', 'game']);
-      if (!e || !(/ (i|my|we|it is) /.test(t) || (q.type !== 'daily' && t.trim().split(' ').length <= 2))) return null;
+      if (!e || !(/ (i|my|we|it is|he is|she is) /.test(t) || (q.type !== 'daily' && t.trim().split(' ').length <= 2))) return null;
       const k = e.cat, h = HANDLE.fav(t, { cat: k, tpl: k === 'food' && !/ (like|love) /.test(t) ? [["{X}! Yum! That sounds delicious!", '{x}! 냠! 정말 맛있겠다!']] : Q[k].tpl });
       return h.strong ? { ...h, next: RE.no.test(t) || / hate /.test(t) ? null : Q[k].after } : null;
     }
@@ -1906,7 +1921,7 @@
     $('earClear').addEventListener('click', () => { EAR.clear(); renderEar(); });
     $('earCopy').addEventListener('click', async () => {
       const text = [navigator.userAgent, `audioSession ${navigator.audioSession ? 'O' : 'X'}`,
-        ...EAR.list().map(x => `${new Date(x.at).toLocaleTimeString('ko-KR')} ${earLine(x)}${x.sec === undefined ? '' : ` · 켜기 ${x.openMs}ms · 크기 ${x.peak} · 소리 ${x.loud}ms · 소음 ${x.floor}${x.more?.length ? ` · 다른 후보: ${x.more.join(' / ')}` : ''}`}`)].join('\n');
+        ...EAR.list().map(x => `${new Date(x.at).toLocaleTimeString('ko-KR')} ${earLine(x)}${x.sec === undefined ? '' : ` · 켜기 ${x.openMs}ms · 크기 ${x.peak} · 소리 ${x.loud}ms · 소음 ${x.floor}${x.gap === undefined ? '' : ` · 켠 뒤 ${x.gap}ms에 말함`}${x.gum === undefined ? '' : ` · 허락 ${x.gum}ms`}${x.more?.length ? ` · 다른 후보: ${x.more.join(' / ')}` : ''}`}${x.asked ? `\n    질문: ${x.asked}\n    ${x.picked !== x.text ? `고른 말: ${x.picked}\n    ` : ''}대답: ${x.reply}` : ''}`)].join('\n');
       try { await navigator.clipboard.writeText(text); $('earCopy').textContent = '복사했어요'; } catch (e) { $('earCopy').textContent = '복사할 수 없어요'; }
       setTimeout(() => { $('earCopy').textContent = '복사하기'; }, 2000);
     });
@@ -2328,6 +2343,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       }
     }
 
+    let pendingNote = null;   // 마이크로 들은 말이면 무엇을 묻고 어떻게 대답했는지 듣기 기록에 함께 적는다
     // 아이가 한 말(누른 예시, 쓴 글, 마이크로 한 말)에 대답한다
     async function handleInput(text, { echo = true } = {}) {
       text = String(text).trim().slice(0, 140);
@@ -2363,6 +2379,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (r.hop) hop();
       // 대꾸하는 동안 다음에 할 만한 질문의 녹음을 받아 둔다
       for (const q of r.follow ? [r.follow] : r.then === 'same' ? [cur] : queue.slice(0, 3)) if (q.say) warm(friendKey, q.say);
+      if (pendingNote) { EAR.note({ asked: pendingNote.asked, picked: pendingNote.best, reply: r.then === 'end' ? '(작별)' : r.say ? r.say[0] : '' }); pendingNote = null; }
       if (r.say && !await charSay(r.say)) return;
       if (r.then === 'next') {
         answered++;
@@ -2621,7 +2638,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         micBtn.classList.remove('listening');
         micLabel.textContent = '영어로 말하기';
         if (finalAlts && finalAlts[0]) {
-          const best = pickHeard(finalAlts);
+          const best = pickHeard(finalAlts), asked = cur && cur.say;
+          pendingNote = EAR_ON ? { asked, best } : null;
           heardEl.textContent = `“${best}” 👍`;
           handleInput(best, { echo: false });
           return;
