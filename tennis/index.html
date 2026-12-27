@@ -257,6 +257,20 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .rounds li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0}
 .rounds b.g{color:#6f8a12}.rounds b.r{color:var(--us)}
 @media(prefers-reduced-motion:reduce){.court .pl,.court .ball{transition:none}.court .ar,.court .zones{animation:none}}
+/* 2단계: 영상이 중심 */
+.vmain{margin:4px 0 14px}
+.vcard{position:relative;display:block;width:100%;min-height:0;padding:0;border:0;border-radius:18px;overflow:hidden;background:#0b1730;cursor:pointer;box-shadow:0 10px 28px rgba(11,23,48,.28)}
+.vcard:hover{border:0}
+.vposter{display:block;max-height:62vh;overflow:hidden;opacity:.55;filter:saturate(.8)}
+.vposter svg{display:block;width:100%;height:auto}
+.vposter .note{display:none}
+.vplay{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:50%;background:var(--us);color:#fff;font-size:34px;display:grid;place-items:center;padding-left:6px;box-shadow:0 8px 24px rgba(255,106,61,.5)}
+.vinfo{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(transparent,rgba(5,12,26,.92));color:#fff;text-align:left;display:flex;flex-direction:column;gap:2px}
+.vinfo b{font-size:20px}.vinfo small{font-size:13px;opacity:.85}
+.vtip{margin:8px 2px 0;font-size:14px}
+details.more{margin:6px 0 14px;border:1px solid var(--line);border-radius:14px;padding:4px 12px}
+details.more>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
+details.more .frames .fh h2{display:none}
 </style>
 </head>
 <body>
@@ -264,15 +278,15 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <main id="home">
   <section class="band" id="hero-band"><div class="wrap hero">
     <div>
-      <span class="pill">시범판 · 레슨 33개</span>
+      <span class="pill">레슨 34개 · 3D 영상</span>
       <h1>복식 전술 가이드</h1>
-      <p>테니스 복식의 자리와 움직임을 코트 그림으로 배웁니다. 하루 한 레슨, 그림을 보고 푸는 퀴즈, 틀린 문제는 간격을 두고 다시 복습합니다.</p>
-      <p class="beta">테스트용 시범판입니다. 공식 코칭 자료를 바탕으로 정리했지만 코치 검토는 아직 거치지 않았습니다. 어색한 설명이나 불편한 점이 있으면 알려 주세요.</p>
+      <p>테니스 복식의 자리와 움직임을 3D 영상과 목소리 설명으로 배웁니다. 하루 한 레슨, 영상을 보고 그림 퀴즈를 풀고, 바로 실전 연습으로 해 봅니다. 틀린 문제는 간격을 두고 다시 복습합니다.</p>
+      <p class="beta">공식 코칭 자료를 바탕으로 정리했지만 코치 검토는 아직 거치지 않았습니다. 어색한 설명이나 불편한 점이 있으면 알려 주세요.</p>
       <div id="cta"></div>
       <div class="stats">
-        <div><b id="st-l">0 / 33</b><span>마친 레슨</span></div>
+        <div><b id="st-l">0 / 34</b><span>마친 레슨</span></div>
         <div><b id="st-r">0</b><span>오늘 복습</span></div>
-        <div><b id="st-g">0 / 66</b><span>별 셋 연습</span></div>
+        <div><b id="st-g">0 / 68</b><span>별 셋 연습</span></div>
       </div>
     </div>
     <div id="hero"></div>
@@ -282,7 +296,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
     <div>
       <h2>레슨</h2>
       <div class="units" id="units"></div>
-      <p class="soon">공식 자료에서 뽑은 복식 전술은 44개입니다(서브 10 · 리턴 10 · 네트 9 · 베이스라인 6 · 전환 5 · 소통 4). 이 44개를 7단원 33개 레슨에 모두 담았습니다(1단원 레슨은 여러 전술을 함께 다룹니다).</p>
+      <p class="soon">공식 자료에서 뽑은 복식 전술은 44개입니다(서브 10 · 리턴 10 · 네트 9 · 베이스라인 6 · 전환 5 · 소통 4). 이 44개를 7단원 레슨에 모두 담았고, 동호인 경기에서 자주 만나는 "상대 둘이 네트에 붙었을 때"를 따로 더해 레슨이 34개입니다(1단원 레슨은 여러 전술을 함께 다룹니다).</p>
     </div>
     <div>
       <h2>게임</h2>

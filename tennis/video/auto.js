@@ -32,7 +32,7 @@ export function fromLesson(L, no) {
   const cast = {}, order = [];
   for (const f of L.frames) for (const q of f.s.p || []) { const key = q[1] + ':' + q[0]; if (!cast[key]) { cast[key] = [q[1], q[2], q[3], q[4]]; order.push(key); } }
   const scenes = L.frames.map((f, k) => frameScene(L, f, k, no, cast));
-  return { title: L.title, cast, scenes };
+  return { title: L.title, voice: L.id, cast, scenes };   // 설명 음성: voice/<레슨 id>/
 }
 
 /* 카메라 맞춤: 우리 코트 뒤 위에서, 주어진 점(발·머리)이 제목 아래와 버튼 위 사이에 다 들어오는

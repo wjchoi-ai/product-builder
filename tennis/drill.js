@@ -51,7 +51,7 @@ const Drill = (() => {
     function scene(extra) {
       const b = B(), sc = Object.assign({}, b.s, extra || {});
       sc.p = (sc.p || b.s.p).map(q => q[0] === b.me ? [q[0], q[1], q[2], q[3], `나(${def.name})`, 'me'] : q);
-      if (b.k === 'pick' && st.phase === 'ready') sc.z = [...(sc.z || []), ...b.opts.filter(o => o.z).map(o => [...o.z, 'hint', o.t])];
+      if (b.k === 'pick' && st.phase === 'ready') sc.z = [...(sc.z || []), ...b.opts.filter(o => o.z).map(o => [...o.z, 'hint', o.zl || o.t])];
       return sc;
     }
     function dots() {
@@ -175,7 +175,7 @@ const Drill = (() => {
       el.querySelectorAll('#d-opts button').forEach((x, k) => { x.disabled = true; if (k === j) x.classList.add(o.ok === true ? 'right' : o.ok === 'meh' ? 'meh' : 'wrong'); });
       st.next = o.go; st.picked = o.t;
       el.querySelector('.dside').classList.add('picked');
-      const z = o.z ? [[...o.z, o.ok === true ? 'ok' : 'bad', o.t]] : [];
+      const z = o.z ? [[...o.z, o.ok === true ? 'ok' : 'bad', o.zl || o.t]] : [];
       finish(o.ok, o.fb, { p: livePlayers(), z, a: [], b: undefined });
       const seq = o.seq || (o.ball ? [{ b: o.ball }] : null);
       if (seq) play(seq);
