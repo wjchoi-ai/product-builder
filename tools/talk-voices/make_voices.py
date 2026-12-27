@@ -29,7 +29,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'games/talk/voice'
 MODEL = os.environ.get('QWEN_TTS_DIR', str(pathlib.Path.home() / 'qmodels/Base'))
 CACHE = pathlib.Path(os.environ.get('VOICE_CACHE', pathlib.Path.home() / '.cache/talk-voices'))   # 점검을 마친 녹음 기록
-VOICES = ['tori', 'tohee']
+VOICES = ['tori', 'tohee', 'gangi']
 REF_TEXT = "I'm great! What's the best thing about your school? I love tall buildings. How many floors does your apartment have?"
 SR = 24000
 BATCH = 48
@@ -37,6 +37,7 @@ TRIES = 3
 
 # 글자 그대로 두면 잘못 읽는 말 → 소리 나는 대로
 SAY = [
+    (r'\bGangi\b', 'Gahng-ee'),
     (r'\bTohee\b', 'Toh-hee'), (r'\bTori\b', 'Tory'), (r'\btteokbokki\b', 'tuck-boh-key'), (r'\bTteokbokki\b', 'Tuck-boh-key'),
     (r'\bUlsan\b', 'Ool-sahn'), (r'\bChuseok\b', 'Choo-sock'), (r'\b[Jj]ajangmyeon\b', 'Jah-jahng-myun'), (r'^Seoul!', 'Soul!'),
     (r'T, O, H, E, E', 'Tee, oh, aitch, ee, ee'),
@@ -62,11 +63,10 @@ def said(t):
 
 
 def tidy(a):
-    """앞뒤 조용한 부분을 잘라 40ms만 남기고, 소리 크기를 고르게 맞춘다"""
-    peak = np.max(np.abs(a)) or 1
-    loud = np.where(np.abs(a) > peak * .02)[0]
-    pad = int(SR * .04)
-    a = a[max(0, loud[0] - pad): loud[-1] + pad * 2]
+    """앞뒤 조용한 부분을 잘라 앞 80ms, 뒤 80ms만 남기고, 소리 크기를 고르게 맞춘다"""
+    loud = np.where(np.abs(a) > (np.max(np.abs(a)) or 1) * .01)[0]   # h, f처럼 작은 첫소리가 잘리지 않게 낮게 잡는다
+    pad = int(SR * .08)
+    a = a[max(0, loud[0] - pad): loud[-1] + pad]
     a = a * (10 ** (-19 / 20) / (np.sqrt(np.mean(a ** 2)) or 1))
     # 크기를 맞추다 넘치는 순간만 부드럽게 누른다
     return (np.tanh(a / .95) * .95).astype(np.float32)
