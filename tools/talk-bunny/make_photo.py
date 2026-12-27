@@ -40,7 +40,15 @@ ONE = {
         earl=[(470, 330), (430, 335), (380, 390), (340, 480), (340, 640), (366, 738), (425, 756), (500, 750), (520, 700), (512, 640), (500, 590), (480, 540), (520, 440)],
         earr=[(990, 180), (1060, 170), (1140, 210), (1210, 320), (1265, 460), (1300, 600), (1270, 670), (1200, 650), (1140, 560), (1100, 470), (1040, 400)],
         pivots=((465, 380), (1045, 230)),
-        body=[(335, 960), (368, 860), (405, 795), (450, 752), (505, 712), (530, 678), (600, 650), (980, 610), (1062, 566), (1110, 590), (1185, 665), (1228, 740), (1262, 840), (1300, 1000), (1300, 2100), (200, 2100), (200, 1400)],
+        # 몸: 솜이 꺼진 인형이라 사진의 털과 발로 통통한 몸을 새로 짠다. x는 가운데(mid)에서 잰 거리, 다리와 발은 좌우로 뒤집어 하나씩 놓는다
+        mid=757, fur_from=[(440, 900, 640, 1250), (1040, 930, 1180, 1290), (590, 105, 900, 340)],         # 털을 가져올 네모 (x0, y0, x1, y1)
+        torso=[(0, 660), (185, 688), (268, 755), (322, 850), (346, 1010), (360, 1180), (364, 1330), (340, 1450), (262, 1540), (130, 1580), (0, 1586)],
+        leg=[(389, 789), (479, 760), (600, 783), (689, 836), (680, 929), (660, 1029), (657, 1143), (669, 1243), (709, 1317), (743, 1407), (736, 1500), (629, 1536), (536, 1514), (500, 1443), (483, 1371), (460, 1257), (434, 1143), (411, 1029), (391, 914)],
+        leg_put=dict(at=(671, 1514), to=(268, 1625), turn=-4, size=1.1), leg_fade=(790, 1040),
+        paw=[(1130, 1400), (1162, 1480), (1168, 1560), (1152, 1640), (1112, 1692), (1060, 1732), (980, 1757), (900, 1742), (840, 1692), (800, 1622), (783, 1560), (773, 1480), (792, 1400), (850, 1330), (960, 1300), (1080, 1330)],
+        paw_put=dict(at=(970, 1560), to=(262, 1590), turn=10, size=.86), paw_fade=(1320, 1470),
+        foot=[(420, 1610), (500, 1590), (590, 1612), (650, 1660), (676, 1720), (668, 1790), (642, 1850), (625, 1890), (590, 1925), (520, 1946), (440, 1946), (370, 1920), (325, 1870), (310, 1810), (292, 1750), (310, 1690), (360, 1640)],
+        foot_put=dict(at=(485, 1770), to=(-440, 1500), turn=-28, size=.74),
         eye=([(495, 392), (500, 372), (520, 364), (540, 372), (552, 392), (556, 420), (550, 442), (532, 440), (508, 424)],
              [(920, 292), (928, 276), (948, 270), (968, 280), (981, 305), (983, 335), (972, 356), (950, 354), (930, 338), (922, 316)]),
         fur=((640, 470), (850, 330)),                 # 눈 밑에 깔 털 (눈을 감을 때 보인다)
@@ -137,6 +145,101 @@ def save(name, layers):
     return (x0, y0), [int(x1 - x0), int(y1 - y0)], boxes
 
 
+def quilt(rgb, boxes, H, W, B=110, O=36):
+    """털 조각을 이어 붙여 넓은 털을 만든다 (겹치는 자리는 차이가 가장 작은 길로 자른다)"""
+    pick = np.random.default_rng(5)
+    out = np.zeros((H + B, W + B, 3), 'float32')
+    tone = [rgb[y0:y1, x0:x1].mean((0, 1)) for x0, y0, x1, y1 in boxes]
+
+    def cut(e):                                 # 위에서 아래로 가장 싼 길 → 길 오른쪽이 1
+        cost = e.copy()
+        for y in range(1, len(e)):
+            p = np.pad(cost[y - 1], 1, constant_values=1e9)
+            cost[y] += np.minimum(np.minimum(p[:-2], p[1:-1]), p[2:])
+        m, x = np.zeros_like(e), int(cost[-1].argmin())
+        for y in range(len(e) - 1, -1, -1):
+            m[y, x:] = 1
+            if y:
+                lo = max(0, x - 1)
+                x = lo + int(cost[y - 1][lo:x + 2].argmin())
+        return m
+
+    used = np.zeros(rgb.shape[:2], 'float32')      # 같은 털이 되풀이되지 않게
+    for y in range(0, H, B - O):
+        for x in range(0, W, B - O):
+            best = None
+            for _ in range(60):
+                i = pick.integers(len(boxes))
+                x0, y0, x1, y1 = boxes[i]
+                sx, sy = pick.integers(x0, x1 - B), pick.integers(y0, y1 - B)
+                q = rgb[sy:sy + B, sx:sx + B] * tone[-1] / tone[i]
+                q = q[:, ::-1] if pick.random() < .5 else q
+                d = ((q - out[y:y + B, x:x + B]) ** 2).sum(2)
+                err = (d[:, :O].mean() if x else 0) + (d[:O].mean() if y else 0)
+                err *= 1 + used[sy:sy + B, sx:sx + B].mean()
+                if best is None or err < best[0]:
+                    best = (err, q, d, sy, sx)
+            _, q, d, sy, sx = best
+            used[sy:sy + B, sx:sx + B] += 1
+            m = np.ones((B, B), 'float32')
+            if x:
+                m[:, :O] = np.minimum(m[:, :O], cut(d[:, :O]))
+            if y:
+                m[:O] = np.minimum(m[:O], cut(d[:O].T).T)
+            m = cv2.GaussianBlur(m, (0, 0), 1.6)[..., None] if x or y else m[..., None]
+            out[y:y + B, x:x + B] = out[y:y + B, x:x + B] * (1 - m) + q * m
+    return out[:H, :W]
+
+
+def plump(rgb, a, c):
+    """통통한 몸: 뒷발 → 배 → 앞다리 차례로 겹친다"""
+    H, W = a.shape
+    mid = c['mid']
+    yy, xx = np.mgrid[0:H, 0:W].astype('float32')
+    out, oa = np.zeros((H, W, 3), 'float32'), np.zeros((H, W), 'float32')
+
+    def put(im, m, shadow):
+        nonlocal out, oa
+        m = np.clip(m, 0, 1)
+        sh = cv2.GaussianBlur(np.roll(m, 12, 0), (0, 0), 24) * shadow      # 앞 조각이 뒤 조각에 드리우는 그림자
+        out = out * (1 - sh[..., None]) * (1 - m[..., None]) + im * m[..., None]
+        oa = oa + m - oa * m
+
+    def move(im, p, flip):
+        t = np.radians(p['turn'])
+        A = p['size'] * np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]])
+        M = np.column_stack([A, np.array(p['to']) + (mid, 0) - A @ np.array(p['at'])])
+        if flip:
+            M[0] = -M[0]
+            M[0, 2] += 2 * mid
+        return cv2.warpAffine(im.astype('float32'), M, (W, H), flags=cv2.INTER_AREA)
+
+    fm = a * soft_mask(c['foot'], a.shape, 3, 5)
+    for flip in (False, True):
+        put(move(rgb, c['foot_put'], flip), move(fm, c['foot_put'], flip), 0)
+    lm = a * soft_mask(c['leg'], a.shape, 4, 5)
+    f0, f1 = c['paw_fade']
+    pm = a * soft_mask(c['paw'], a.shape, 4, 5) * np.clip((yy - f0) / (f1 - f0), 0, 1)       # 발목은 다리에 스며들게
+    f0, f1 = c['leg_fade']
+    half = c['torso']
+    m = soft_mask([(mid + x, y) for x, y in half] + [(mid - x, y) for x, y in half[-2:0:-1]], a.shape, 4, 5)
+    top, bot = half[0][1], half[-1][1]
+    fur = np.zeros_like(rgb)
+    x0 = mid - 430
+    q = quilt(even(rgb, a, .8, .75, 45), c['fur_from'], bot - top + 40, 860)
+    fur[top - 20:bot + 20, x0:x0 + 860] = q * (rgb[lm > .9].mean(0) / q.mean((0, 1)))      # 다리와 같은 색
+    # 둥근 배의 밝고 어두움
+    wide = np.interp(yy[:, 0], [p[1] for p in half], [max(p[0], 120) for p in half])[:, None]
+    u, v = (xx - mid) / wide, (yy - 1050) / 480
+    light = 1.03 - .22 * np.clip(np.abs(u), 0, 1.1) ** 3 - .38 * np.clip(v, 0, 1.1) ** 2
+    put(fur * light[..., None], m, .4)
+    for flip in (True, False):
+        k = np.clip((yy - f0) / (f1 - f0), 0, 1)      # 어깨는 몸통에 스며들게
+        put(move(rgb, c['leg_put'], flip), move(lm, c['leg_put'], flip) * k * k * (3 - 2 * k), .42)
+        put(move(rgb, c['paw_put'], flip), move(pm, c['paw_put'], flip), 0)
+    return out / np.maximum(oa, .02)[..., None], np.where(oa < .02, 0, oa)
+
+
 def build_one(name):
     """앉은 전신 사진 한 장으로 만든다: 기운 고개만 바로 세우고, 눈은 사진 그대로 따로 떼어 깜빡이게 한다"""
     c = ONE[name]
@@ -152,8 +255,7 @@ def build_one(name):
     turn = lambda im: cv2.warpAffine(im.astype('float32'), M, shape[::-1], flags=cv2.INTER_CUBIC)
     pt = lambda p: M @ np.array([p[0], p[1], 1])
 
-    ears = soft_mask(c['earl'], shape, 0, 5, -6) + soft_mask(c['earr'], shape, 0, 5, -6)     # 돌리기 전의 귀가 몸에 남지 않게
-    layers = {'body': (rgb, a * soft_mask(c['body'], shape, 2, 5) * np.clip(1 - ears, 0, 1))}
+    layers = {'body': plump(rgb, a, c)}
     ha = a * soft_mask(c['head'], shape, 4, 5)
     for k in ('earl', 'earr'):
         layers[k] = (turn(rgb), np.clip(turn(a * soft_mask(c[k], shape, 2, 4)), 0, 1))
