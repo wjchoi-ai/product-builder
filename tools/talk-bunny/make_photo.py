@@ -3,7 +3,7 @@
 전신 사진(몸·귀)과 얼굴을 가까이 찍은 사진(정면 얼굴)을 합친다. 얼굴 아래쪽은 입이 벌어진 모습을
 미리 만들어 두고(mouth1, mouth2) 게임에서 말할 때 번갈아 보여 준다.
 사진 원본은 저장소에 넣지 않는다. 필요한 파일(SRC 폴더): body-<이름>.png(배경을 지운 전신, 1200폭 기준),
-face-<이름>.png(얼굴 사진, 1500폭). 강이는 정면에 가까운 전신 사진 한 장(body-gangi.png)만 쓴다(build_one)
+face-<이름>.png(얼굴 사진, 1500폭). 강이는 앉은 전신 사진 한 장(body-gangi.png)만 쓴다(build_one)
 실행: SRC=<폴더> OUT=games/talk/img python3 tools/talk-bunny/make_photo.py   (opencv, numpy, pillow)
 끝나면 그림 크기와 눈·귀 위치를 보여 준다 → index.html의 BUNNY에 넣는다
 """
@@ -35,15 +35,16 @@ CFG = {
 # 사진 한 장으로 만드는 친구
 ONE = {
     'gangi': dict(
-        head=[(147, 250), (134, 300), (140, 350), (155, 400), (165, 450), (173, 492), (205, 540), (225, 600), (245, 640), (262, 680), (285, 715), (320, 750), (355, 782), (400, 797), (440, 804), (480, 814), (520, 815), (560, 803), (600, 783), (640, 750), (665, 700), (685, 650), (695, 580), (698, 500), (694, 420), (694, 360), (694, 310), (692, 260), (692, 215), (665, 180), (625, 155), (605, 125), (560, 78), (500, 42), (430, 30), (370, 32), (310, 55), (255, 98), (210, 148), (178, 200)],
-        earl=[(150, 230), (100, 300), (40, 400), (40, 560), (70, 680), (150, 740), (225, 740), (226, 660), (212, 590), (190, 535), (176, 495), (230, 420), (230, 300)],
-        earr=[(680, 240), (620, 330), (620, 480), (630, 600), (685, 668), (730, 725), (800, 710), (830, 560), (820, 420), (770, 310), (730, 260)],
-        pivots=((165, 300), (705, 300)),
-        eyes=((212, 345, 40, 62), (650, 343, 26, 48)), fur=((330, 250), (585, 300)),   # 사진 속 눈(중심, 반지름)과 그 자리를 덮을 털
-        eyes_to=((224, 345), (634, 345)),       # 새로 그릴 눈
-        nose=(480, 585), nose_to=430, nose_bottom=686, scale=.72,
-        fat=dict(top=690, tall=.8, x=436, at=[(690, 478, 1.25), (850, 505, 1.38), (1100, 555, 1.45), (1400, 580, 1.4), (1800, 583, 1.3)],
-                 round=[(300, 640), (268, 700), (222, 755), (180, 815), (130, 880), (-60, 950), (-60, 1880), (1000, 1880), (1000, 900), (800, 850), (715, 790), (655, 745), (612, 700), (580, 640)])),   # 어깨선
+        eyes=((527, 402), (950, 315)), pivot=(780, 760), shift=(-60, 0),     # 두 눈이 수평이 되게 턱을 축으로 머리를 돌리고 옮긴다
+        head=[(456, 345), (470, 290), (500, 230), (540, 170), (600, 112), (660, 72), (720, 53), (790, 48), (860, 57), (915, 82), (965, 125), (1015, 180), (1045, 240), (1062, 300), (1085, 360), (1118, 420), (1112, 490), (1072, 548), (1035, 600), (1000, 650), (980, 700), (945, 748), (900, 780), (840, 797), (780, 793), (720, 777), (660, 747), (612, 703), (580, 662), (548, 612), (512, 575), (482, 525), (464, 465), (453, 400)],
+        earl=[(470, 330), (430, 335), (380, 390), (340, 480), (340, 640), (366, 738), (425, 756), (500, 750), (520, 700), (512, 640), (500, 590), (480, 540), (520, 440)],
+        earr=[(990, 180), (1060, 170), (1140, 210), (1210, 320), (1265, 460), (1300, 600), (1270, 670), (1200, 650), (1140, 560), (1100, 470), (1040, 400)],
+        pivots=((465, 380), (1045, 230)),
+        body=[(335, 960), (368, 860), (405, 795), (450, 752), (505, 712), (530, 678), (600, 650), (980, 610), (1062, 566), (1110, 590), (1185, 665), (1228, 740), (1262, 840), (1300, 1000), (1300, 2100), (200, 2100), (200, 1400)],
+        eye=([(495, 392), (500, 372), (520, 364), (540, 372), (552, 392), (556, 420), (550, 442), (532, 440), (508, 424)],
+             [(920, 292), (928, 276), (948, 270), (968, 280), (981, 305), (983, 335), (972, 356), (950, 354), (930, 338), (922, 316)]),
+        fur=((640, 470), (850, 330)),                 # 눈 밑에 깔 털 (눈을 감을 때 보인다)
+        nose_bottom=(780, 708), scale=.575),
 }
 rng = np.random.default_rng(3)
 
@@ -137,55 +138,51 @@ def save(name, layers):
 
 
 def build_one(name):
-    """정면에 가까운 전신 사진 한 장으로 만든다: 코를 가운데로 옮기고, 가려진 눈은 털로 덮어 새로 그린다"""
+    """앉은 전신 사진 한 장으로 만든다: 기운 고개만 바로 세우고, 눈은 사진 그대로 따로 떼어 깜빡이게 한다"""
     c = ONE[name]
     b = cv2.imread(f'{SRC}/body-{name}.png', cv2.IMREAD_UNCHANGED).astype('float32')
-    b = cv2.copyMakeBorder(b, 0, 60, 0, 60, cv2.BORDER_CONSTANT)   # 좌표는 그대로 두고 오른쪽·아래만 넓힌다
+    b = cv2.copyMakeBorder(b, 0, 60, 0, 0, cv2.BORDER_CONSTANT)
     a = b[..., 3] / 255
     shape = a.shape
-    rgb = even(b[..., :3], a, .8, .6, 90)
-    for (x, y, rx, ry), (sx, sy) in zip(c['eyes'], c['fur']):
-        m = soft_mask([(x + rx * np.cos(t), y + ry * np.sin(t)) for t in np.linspace(0, 6.28, 12, endpoint=False)], shape, 4, 12)[..., None]
-        rgb = rgb * (1 - m) + np.roll(rgb, (y - sy, x - sx), (0, 1)) * m
+    rgb = even(b[..., :3], a, .5, .3, 110).astype('float32')
 
-    # 얼굴 가운데만 옆으로 부드럽게 밀어 코를 가운데로 옮긴다
-    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype('float32')
-    nx, ny = c['nose']
-    to = c['nose_to']
-    push = (nx - to) * np.exp(-((xx - to) / 145) ** 2 / 2 - ((yy - ny) / 170) ** 2 / 2)
-    head = cv2.remap(rgb.astype('float32'), xx + push.astype('float32'), yy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    ha = a * soft_mask(c['head'], shape, 3, 4)
+    e1, e2 = np.array(c['eyes'], 'float32')
+    M = cv2.getRotationMatrix2D(tuple(map(float, c['pivot'])), float(np.degrees(np.arctan2(e2[1] - e1[1], e2[0] - e1[0]))), 1)
+    M[:, 2] += c['shift']
+    turn = lambda im: cv2.warpAffine(im.astype('float32'), M, shape[::-1], flags=cv2.INTER_CUBIC)
+    pt = lambda p: M @ np.array([p[0], p[1], 1])
 
-    layers = {}
-    (layers['earl'], rest), low = split_ear(rgb, a, c['earl'], shape), yy > 690
-    layers['earr'], rest = split_ear(rgb, rest, c['earr'], shape)
-    # 몸: 사진에서는 길고 말라 보여서, 목 아래를 옆으로 넓히고 키를 줄인다 (at: [사진 y, 몸 가운데 x, 넓히는 배율])
-    f = c['fat']
-    at = np.array(f['at'], 'float32')
-    src_y = f['top'] + (yy - f['top']) / f['tall']
-    mid, wide = (np.interp(src_y[:, 0], at[:, 0], at[:, i]).astype('float32')[:, None] for i in (1, 2))
-    mid, wide = (cv2.GaussianBlur(v, (1, 241), 40, borderType=cv2.BORDER_REPLICATE).reshape(-1, 1) for v in (mid, wide))
-    fat = lambda im: cv2.remap(im.astype('float32'), mid + (xx - f['x']) / wide, src_y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
-    layers['body'] = (fat(rgb), np.clip(fat(rest * low), 0, 1) * soft_mask(f['round'], shape, 4, 5))
-    s = c['scale']
-    width = 125
-    for i, op in enumerate((7, 36, 68)):
-        r, al = mouth(head, ha.astype('float32'), (to, c['nose_bottom'] + 34), width, 30, op)
+    ears = soft_mask(c['earl'], shape, 0, 5, -6) + soft_mask(c['earr'], shape, 0, 5, -6)     # 돌리기 전의 귀가 몸에 남지 않게
+    layers = {'body': (rgb, a * soft_mask(c['body'], shape, 2, 5) * np.clip(1 - ears, 0, 1))}
+    ha = a * soft_mask(c['head'], shape, 4, 5)
+    for k in ('earl', 'earr'):
+        layers[k] = (turn(rgb), np.clip(turn(a * soft_mask(c[k], shape, 2, 4)), 0, 1))
+    face = rgb
+    for k, ring, (sx, sy) in zip(('eyel', 'eyer'), c['eye'], c['fur']):
+        layers[k] = (turn(rgb), np.clip(turn(soft_mask(ring, shape, 1, 4)), 0, 1))
+        x, y = np.mean(ring, 0)
+        m = soft_mask([(x + (px - x) * 1.3, y + (py - y) * 1.25) for px, py in ring], shape, 3, 9)[..., None]
+        face = face * (1 - m) + np.roll(rgb, (int(y - sy), int(x - sx)), (0, 1)) * m
+    face, ha = turn(face), np.clip(turn(ha), 0, 1)
+    nx, ny = pt(c['nose_bottom'])
+    width = 112
+    for i, op in enumerate((5, 34, 64)):
+        r, al = mouth(face, ha, (nx, ny + 30), width, 26, op)
         if i:                                   # 입 둘레만 남긴다
             box = np.zeros(shape, 'float32')
-            cv2.rectangle(box, (to - width - 6, c['nose_bottom'] - 4), (to + width + 6, 930), 1, -1)
+            cv2.rectangle(box, (int(nx - width - 6), int(ny - 4)), (int(nx + width + 6), int(ny + 210)), 1, -1)
             al = al * cv2.GaussianBlur(box, (0, 0), 1.6)
         layers[f'mouth{i}' if i else 'head'] = (r, al)
     # 머리 그림자를 몸과 귀에 드리운다
-    sh = cv2.GaussianBlur(np.roll(layers['head'][1], 22, 0).astype('float32'), (0, 0), 18) * .34
+    sh = cv2.GaussianBlur(np.roll(layers['head'][1], 26, 0).astype('float32'), (0, 0), 22) * .36
     for k in ('body', 'earl', 'earr'):
         layers[k] = (layers[k][0] * (1 - sh[..., None]), layers[k][1])
+    s = c['scale']
     size = (round(shape[1] * s), round(shape[0] * s))
     fit = lambda im: cv2.resize(im.astype('float32'), size, interpolation=cv2.INTER_AREA)
-    layers = {k: (fit(r) * 1.12, fit(al)) for k, (r, al) in layers.items()}
+    layers = {k: (fit(r), fit(al)) for k, (r, al) in layers.items()}
     (x0, y0), wh, boxes = save(name, layers)
-    pos = lambda p: [round(p[0] * s - float(x0), 1), round(p[1] * s - float(y0), 1)]
-    return dict(size=wh, eyes=[pos(p) for p in c['eyes_to']], pivots=[pos(p) for p in c['pivots']], box=boxes)
+    return dict(size=wh, pivots=[[round(float(v), 1) for v in pt(p) * s - (x0, y0)] for p in c['pivots']], box=boxes)
 
 
 def build(name):
