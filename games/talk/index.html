@@ -434,7 +434,8 @@
       <div class="levels" id="levels" role="group" aria-label="학년 고르기"><span>학년</span></div>
       <p class="level-note" id="levelNote"></p>
       <label class="auto"><input type="checkbox" id="autoOn" checked> 🎤 저절로 듣기 (15초 기다린 뒤 다음 이야기)</label>
-      <label class="kid-name">아이 이름 <input id="kidName" type="text" lang="en" maxlength="20" placeholder="영어로 (예: Alex)" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+      <label class="kid-name">아이 이름 <input id="kidName" type="text" lang="en" maxlength="20" placeholder="영어로 (예: Alex)" autocomplete="off" autocapitalize="words" spellcheck="false">
+        <small id="nameNote" hidden>대화에서 들은 이름이에요. 틀렸으면 눌러서 고쳐 주세요.</small></label>
       <label class="kid-name">자주 하는 말 <input id="kidWords" class="wide" type="text" lang="en" maxlength="300" placeholder="영어로, 쉼표로 나눠 적기" autocomplete="off" autocapitalize="words" spellcheck="false">
         <small>좋아하는 만화, 사는 아파트, 친구 이름을 적어 두면 더 잘 알아들어요. 이 기기에만 저장돼요.</small></label>
     </div>
@@ -1339,7 +1340,7 @@
 
     const HANDLE = {
       name(t, q, raw) {
-        const n = findName(t, raw);
+        const n = findName(t, raw) && (nameFixed ? userName : findName(t, raw));
         if (n) return { say: say('Nice to meet you, {name}! What a great name!', '만나서 반가워, {name}! 정말 멋진 이름이다!', { name: n }), strong: true, setName: n, hop: true };
         return { say: ['Nice to meet you!', '만나서 반가워!'], strong: false };
       },
@@ -1598,7 +1599,7 @@
     // 어른이 적어 둔 말과 소리가 비슷한 곳을 그 말로 바꾼 문장. 없으면 null
     // 아는 낱말은 만화나 주인공 이야기를 할 때만 바꾼다 (색깔 blue를 이름으로 바꾸지 않게)
     function withOwnWords(text) {
-      const own = [...ownWords, ...(userName ? [userName] : [])];
+      const own = [...ownWords, ...(nameFixed ? [userName] : [])];
       let words = text.split(/[\s-]+/).filter(Boolean), changed = false;
       const about = cur && /^k_(show|char)/.test(cur.id || '') && words.length <= 4;
       const known = w => w.length > 1 && knows(w.toLowerCase());
@@ -1678,6 +1679,8 @@
       if (lonely) return { say: lonely.say, then: 'next', follow: DAILY.follow(lonely.next, t, used), strong: true };
       const secret = DAILY.secret(t);
       if (secret) return { say: secret, then: 'next', strong: true };
+      // 이름을 묻지 않았을 때 "My name is …"라고 해도 이름으로 듣는다 (잘못 들은 이름을 말로 고칠 수 있게)
+      if (!nameQ && / my name is [a-z]/.test(t)) return { ...HANDLE.name(t, q, raw), then: 'same', prefix: L.so };
       const want = !nameQ && KNOW.wantTopic(t);
       if (want) return { say: KNOW.intro[want], then: 'next', theme: want, hop: true, strong: true };
       const wantDaily = !nameQ && DAILY.want(t, used);
@@ -2156,10 +2159,18 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const n = kidName.value.replace(/[^A-Za-z' -]/g, '').replace(/\s+/g, ' ').trim();
       userName = n && n[0].toUpperCase() + n.slice(1);
       save(NAME_KEY, userName);
+      nameFixed = !!userName;
+      save(FIXED_KEY, nameFixed ? '1' : '0');
+      nameNote();
     });
+    // 어른이 적은 이름은 음성 인식이 바꾸지 못한다. 대화에서 들은 이름이면 확인해 달라고 알려 준다
+    const FIXED_KEY = 'talk-name-set';
+    let nameFixed = !!userName && load(FIXED_KEY, '0') === '1';
+    function nameNote() { $('nameNote').hidden = !userName || nameFixed; }
 
     function renderPick() {
       kidName.value = userName;
+      nameNote();
       const got = stickers();
       const box = $('friends');
       box.innerHTML = '';
@@ -2346,7 +2357,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         if (id !== chatId) return;
       }
       if (r.theme) { chatTheme = r.theme; queue = buildQueue(false); }
-      if (r.setName) { userName = r.setName; save(NAME_KEY, userName); }
+      if (r.setName && !nameFixed) { userName = r.setName; save(NAME_KEY, userName); }
       if (r.retry) tries++;
       if (r.then === 'end') return farewell();
       if (r.hop) hop();
