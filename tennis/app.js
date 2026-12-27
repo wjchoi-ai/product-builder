@@ -68,9 +68,9 @@ function route() {
 }
 addEventListener('hashchange', route);
 
-/* ───────── 첫 화면: 곤란한 순간 Top 10 ───────── */
+/* ───────── 첫 화면: 상황별 대응법 ───────── */
 const lessonNo = id => LESSONS.findIndex(l => l.id === id) + 1;
-const SITS = () => [...TOP, ...RIVALS];   // #s-1~10: 곤란한 순간, #s-11~: 상대 유형
+const SITS = () => [...TOP, ...RIVALS];   // #s-1~14: 경기 중 이럴 때, 그 뒤: 상대 유형
 function drawTop() {
   const card = (t, k, no) => `<li><a href="#s-${k}"><span class="tn">${no}</span><span><b>${esc(t.t)}</b><small>${esc(t.a)}</small></span><i aria-hidden="true">›</i></a></li>`;
   $('tlist').innerHTML = TOP.map((t, i) => card(t, i + 1, i + 1)).join('');
@@ -80,7 +80,7 @@ function drawTop() {
 }
 function openSit(n) {
   const ALL = SITS(), T = ALL[n - 1], [pl, pf] = T.pic, PL = LESSONS.find(l => l.id === pl), rv = n > TOP.length;
-  $('s-no').textContent = rv ? `상대가 이럴 때 ${String.fromCharCode(64 + n - TOP.length)} / ${RIVALS.length}` : `우리가 곤란할 때 ${n} / ${TOP.length}`;
+  $('s-no').textContent = rv ? `상대가 이럴 때 ${String.fromCharCode(64 + n - TOP.length)} / ${RIVALS.length}` : `경기 중 이럴 때 ${n} / ${TOP.length}`;
   $('s-note').innerHTML = [T.note ? esc(T.note) : '', (T.src || []).length ? '근거: ' + T.src.map(k => `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${esc(SRC[k][0])}</a>`).join(', ') : ''].filter(Boolean).join('<br>');
   $('s-title').textContent = T.t;
   $('s-ans').textContent = T.a;

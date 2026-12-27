@@ -18,7 +18,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;word-break:keep-all;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
 a{color:var(--blue)}
 h1,h2{line-height:1.1;margin:0;font-weight:900;letter-spacing:-.01em}
 h1{font-size:clamp(36px,6vw,54px)}
@@ -281,7 +281,7 @@ details.more{margin:6px 0 14px;border:1px solid var(--line);border-radius:14px;p
 details.more>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
 details.more .frames .fh h2{display:none}
 
-/* 첫 화면: 곤란한 순간 Top 10 */
+/* 첫 화면: 상황별 대응법 */
 .tband{background:var(--deep);color:#fff;padding-bottom:22px}
 .tband h1{margin:0;font-size:clamp(28px,6vw,44px);line-height:1.2}
 .tlead{font-size:16.5px;color:#dce7f5;margin:12px 0 14px;max-width:60ch}
@@ -322,12 +322,12 @@ details.more .frames .fh h2{display:none}
 <main id="top" class="hide">
   <section class="band tband"><div class="wrap">
     <span class="pill">복식 전술 가이드</span>
-    <h1>복식 곤란한 상황별 대응법</h1>
+    <h1>복식 상황별 대응법</h1>
     <p class="tlead">경기 중에 자주 막히는 순간과 까다로운 상대, 그럴 때 어떻게 하면 되는지 먼저 봅니다. 하나를 누르면 코트 그림과 3D 영상으로 자세히 보고, 더 배우고 싶으면 레슨으로 이어집니다.</p>
     <p class="beta">상황은 경기 통계가 아니라 공식 코칭 자료를 바탕으로 고른 것입니다. 코치 검토는 아직 거치지 않았습니다.</p>
   </div></section>
   <section class="band tlist-band"><div class="wrap">
-    <h2 class="tg">우리가 곤란할 때</h2>
+    <h2 class="tg">경기 중 이럴 때</h2>
     <ol class="tlist" id="tlist"></ol>
     <h2 class="tg">상대가 이럴 때</h2>
     <p class="mute tgs">상대 팀의 모양이나 치는 스타일에 따라 달라지는 대응입니다.</p>
