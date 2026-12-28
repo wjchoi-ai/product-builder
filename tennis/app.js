@@ -97,7 +97,7 @@ function openSit(n) {
   drawScene(document.querySelector('#s-cw svg'), PL.frames[pf].s);
 }
 // 실제 여자복식 경기 영상(data/matches.js). 클로드 미리보기 안에서는 유튜브 삽입이 막혀 링크만 보여 줌
-const YT_EMBED = !/claude/.test(location.hostname);
+const YT_EMBED = self === top && !/claude/.test(location.hostname);
 function matchHTML(id) {
   const vs = MATCH[id] || [];
   if (!vs.length) return '';
