@@ -55,6 +55,7 @@ const VIEWS = ['top', 'sit', 'home', 'lesson', 'review', 'game'];
 function show(v) { VIEWS.forEach(x => $(x).classList.toggle('hide', x !== v)); scrollTo(0, 0); }
 function route() {
   if (drill) { drill.stop(); drill = null; }
+  $('s-yt').innerHTML = '';   // 화면을 옮기면 재생 중이던 유튜브 영상을 끔
   const h = location.hash.slice(1), m = h.match(/^l-(\d+)$/), pm = h.match(/^p-(\d+)(?:-(back|net))?$/);
   if (m && LESSONS[+m[1] - 1]) return openLesson(+m[1]);
   if (pm && LESSONS[+pm[1] - 1]) { openLesson(+pm[1], 4, pm[2]); return; }
@@ -90,9 +91,21 @@ function openSit(n) {
   $('s-btns').innerHTML = (vid ? `<button class="pri" data-vid="${vid}">▶ 3D 영상으로 보기</button>` : '') + `<a class="btn" href="#l-${lessonNo(T.les[0])}">레슨으로 배우기 →</a>`;
   $('s-les').innerHTML = T.les.map(id => { const L = LESSONS.find(l => l.id === id), st = S.lessons[id] || {};
     return `<li><a href="#l-${lessonNo(id)}"><b>레슨 ${lessonNo(id)} · ${esc(L.title)}${st.done ? ' ✓' : ''}</b><small>${esc(L.when)}</small></a></li>`; }).join('');
+  $('s-yt').innerHTML = matchHTML(T.id);
   $('s-nav').innerHTML = (n > 1 ? `<a class="btn" href="#s-${n - 1}">← 이전</a>` : '<a class="btn" href="#">← 처음</a>') + (n < ALL.length ? `<a class="btn pri" href="#s-${n + 1}">다음 →</a>` : '<a class="btn pri" href="#learn">레슨 목록 →</a>');
   show('sit');
   drawScene(document.querySelector('#s-cw svg'), PL.frames[pf].s);
+}
+// 실제 여자복식 경기 영상(data/matches.js). 클로드 미리보기 안에서는 유튜브 삽입이 막혀 링크만 보여 줌
+const YT_EMBED = !/claude/.test(location.hostname);
+function matchHTML(id) {
+  const vs = MATCH[id] || [];
+  if (!vs.length) return '';
+  const at = v => v.s ? `${Math.floor(v.s / 60)}:${String(v.s % 60).padStart(2, '0')}부터 · ` : '';
+  return `<h2 class="sh2">실제 여자복식 경기에서 보기</h2>${YT_EMBED ? '' : '<p class="mute">이 미리보기 안에서는 영상이 바로 재생되지 않습니다. 링크를 눌러 유튜브에서 보세요.</p>'}<div class="ytl">${vs.map(v => `<div class="ytc">${
+    YT_EMBED ? `<div class="ytf${v.p ? ' p' : ''}"><iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&rel=0${v.s ? `&start=${v.s}` : ''}" title="${esc(v.t)}" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>` : ''}
+    <b>${esc(v.t)}</b><p>${esc(v.w)}</p><small>${at(v)}${esc(v.ch)} · ${esc(v.len)}${v.near ? ' · 상황이 비슷한 경기' : ''}</small>
+    <a href="https://www.youtube.com/watch?v=${v.id}${v.s ? `&t=${v.s}s` : ''}" target="_blank" rel="noopener">유튜브에서 열기 ↗</a></div>`).join('')}</div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-vid]'); if (b) playVideo(b.dataset.vid); });
 
