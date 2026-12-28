@@ -31,7 +31,7 @@ function qHtml(q, key, a, label) {
   const done = a !== undefined, ok = done && isRight(q, a);
   let body = '';
   if (q.tap) body = `<p class="hint">${done ? '' : '코트를 눌러 답하세요.'}</p>`;
-  else body = `<div class="opts">${q.o.map((o, j) => `<button data-o="${j}" ${done ? 'disabled' : ''} class="${done && j === q.a ? 'right' : done && j === a ? 'wrong' : ''}">${esc(o)}</button>`).join('')}</div>`;
+  else body = `<div class="opts">${optOrder(q.o.length, q.q + q.o[0]).map(j => [q.o[j], j]).map(([o, j]) => `<button data-o="${j}" ${done ? 'disabled' : ''} class="${done && j === q.a ? 'right' : done && j === a ? 'wrong' : ''}">${esc(o)}</button>`).join('')}</div>`;
   return `<div class="q${q.tap && !done ? ' tapq' : ''}" data-k="${esc(key)}">
     ${label ? `<small class="mute">${esc(label)}</small>` : ''}<p>${esc(q.q)}</p><p class="tw">${termHelp(q.q)}</p>
     <div class="qgrid">${q.s || q.tap ? `<div class="cw">${courtSVG('퀴즈 상황 그림')}</div>` : ''}<div>${body}

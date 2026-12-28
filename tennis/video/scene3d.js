@@ -294,7 +294,11 @@ export async function play(root, script, base = new URL('.', import.meta.url).hr
         } else if (kind === 'serve' || kind === 'smash') { pose = su < 0 ? mixPose(POSE.stand, POSE.trophy, ease((su + .6) / .6)) : su < .3 ? mixPose(POSE.trophy, POSE.contact, ease(su / .3)) : mixPose(POSE.contact, POSE.follow, ease((su - .3) / .5)); w = 1; }
         else { const v = su < 0 ? ease((su + .6) / .6) : 1 - ease((su - .15) / .85); pose = mixPose(POSE.ready, POSE[kind] || POSE.volley, v); w = Math.max(w, v); }
       } else if ((sc.still || script.still || []).includes(p.id)) pose = POSE.stand;
-      else if ((sc.poses || {})[p.id]) pose = POSE[sc.poses[p.id]];
+      else if ((sc.poses || {})[p.id]) {
+        // 고정 자세. [자세, 끝나는 초]면 그때부터 .4초 동안 준비 자세로 풀립니다
+        const [name, till] = [].concat(sc.poses[p.id]);
+        pose = till === undefined ? POSE[name] : mixPose(POSE[name], POSE.ready, ease((tt - till) / .4));
+      }
       p.P.pose(pose, w);
     }
     // 바닥 표시

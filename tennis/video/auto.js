@@ -14,6 +14,15 @@ function racketAt(pl, kind) {
   const [bx, h, bz] = RK[kind], us = pl.team === 'us';
   return [pl.x + (us ? -bx : bx), pl.y + (us ? -bz : bz), h];
 }
+// 공(반지름 .035)이 네트를 넘는 구간이면 네트 위 .2m 이상 지나가게 볼록함(arc)을 키웁니다. 공 높이: h1→h2 직선 + 4·arc·u(1-u)
+const netH = x => .914 + .156 * Math.min(1, Math.abs(x - 5.485) / 5.485);
+export function clearNet(sg) {
+  const [x1, y1, h1, x2, y2, h2] = sg;
+  if ((y1 - NET) * (y2 - NET) >= 0) return sg;
+  const u = (NET - y1) / (y2 - y1), need = netH(x1 + (x2 - x1) * u) + .235 - (h1 + (h2 - h1) * u);
+  sg[7] = Math.max(sg[7], need / (4 * u * (1 - u)));
+  return sg;
+}
 const nearNet = pl => Math.abs(pl.y - NET) < 6;
 function sideKind(pl, from, lob) {
   // from: 공이 그 선수 앞을 지나는 점. 오른손잡이: 우리 팀은 +x가 오른쪽, 상대 팀은 -x가 오른쪽
@@ -23,7 +32,7 @@ function sideKind(pl, from, lob) {
   return lat < -.35 ? 'bhg' : 'fhg';
 }
 // 영상 자막에서는 출처 괄호(LTA, ITF, 일반적인 코칭 등)를 뺍니다. 말로 읽기 어렵고 화면을 가립니다(레슨 본문에는 그대로 있음)
-const CITE = /\s*\((?=[^()]*(?:LTA|ITF|USTA|Tennis Australia|TENNIS\.com|일반적인 코칭|레슨 \d+|테니스 규칙))[^()]*\)/g;
+const CITE = /\s*\((?=[^()]*(?:LTA|ITF|USTA|Tennis Australia|TENNIS\.com|Tennis Tribe|일반적인 코칭|레슨 \d+|테니스 규칙))[^()]*\)/g;
 const sentences = c => String(c).replace(/\n/g, ' ').replace(CITE, '').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
 // 역할 이름만 적힌 구역 이름표는 '○○가 맡는 곳'으로(혼자 떠 있으면 선수 이름표처럼 보였음)
 const ROLE = /^(서버|전위|후위|리시버|파트너|나)$/;
@@ -65,10 +74,11 @@ export function fitCam(pts, cx, overview) {
 }
 
 function frameScene(L, f, k, no, cast) {
-  const s = f.s, P = {};
+  // s.v: 영상에서만 다르게 할 것. a: 화살표 대신 쓸 것(그림은 그대로), pose: { 선수 id: 자세 이름 또는 [자세 이름, 끝나는 초] }
+  const v = f.s.v || {}, s = v.a ? Object.assign({}, f.s, { a: v.a, b: undefined }) : f.s, P = {};
   // 같은 id라도 대형에 따라 팀이 다를 수 있어서(SERVE의 R은 상대, RETURN의 R은 우리) 팀:id로 구분
   for (const q of s.p || []) { const key = q[1] + ':' + q[0]; P[key] = { id: key, team: q[1], x: q[2], y: q[3], me: q[5] === 'me', role: q[4], server: /서버/.test(q[4] || '') }; }
-  const sc = { set: {}, moves: [], swings: [], balls: [], zones: [], arrows: [], rings: [], labels: [], hide: Object.keys(cast).filter(id => !P[id]) };
+  const sc = { set: {}, moves: [], swings: [], balls: [], zones: [], arrows: [], rings: [], labels: [], poses: {}, hide: Object.keys(cast).filter(id => !P[id]) };
   // 1) 이동: 화살표 끝 근처의 선수는 시작점에서 출발
   let moveEnd = 0; const arrive = {}, labeled = new Set();
   for (const a of (s.a || []).filter(a => a[4] === 'mu' || a[4] === 'mo')) {
@@ -124,7 +134,7 @@ function frameScene(L, f, k, no, cast) {
         recv._kind = kind;
       } else end = [sh.b[0], sh.b[1], 0];
       const dist = d2(start, end), dur = sh.lob ? dist / 9 + .7 : dist / 15 + .3;
-      segs.push([start[0], start[1], start[2], end[0], end[1], end[2], dur, sh.lob ? 4.2 : clamp(dist / 40, .15, .5)]);
+      segs.push(clearNet([start[0], start[1], start[2], end[0], end[1], end[2], dur, sh.lob ? 4.2 : clamp(dist / 40, .15, .5)]));
       tt += dur;
       if (recv && recv._kind) { swings0.push([recv.id, tt - (recv._kind === 'smash' ? .3 : recv._kind.endsWith('g') ? 0 : .05), recv._kind]); if (arrive[recv.id]) need = Math.max(need, arrive[recv.id] + .1 - tt); recv._kind = null; }
       cur = end; first = false;
@@ -140,22 +150,29 @@ function frameScene(L, f, k, no, cast) {
     lastBall = tt + .4; t = tt + .9;
   }
   if (!chains.length && s.b) sc.balls.push({ t0: 0, segs: [[s.b[0], s.b[1], 1, s.b[0], s.b[1], 1, 999, 0]] });
+  for (const pl of Object.values(P)) { const ps = (v.pose || {})[pl.id.split(':')[1]]; if (ps) sc.poses[pl.id] = ps; }
   // 3) 바닥 표시
   const zc = { ok: 'mint', hint: 'y', bad: 'op' };
   for (const z of s.z || []) {
     const [x1, y1, x2, y2, kind, lab] = z;
     sc.zones.push({ poly: [[x1, y1], [x2, y1], [x2, y2], [x1, y2]], color: zc[kind] || 'mint', op: .45, t0: .4 });
-    if (lab) sc.labels.push({ at: [(x1 + x2) / 2, (y1 + y2) / 2, .05], text: lab, kind: 'small', t0: .6 });
+    if (!lab) continue;
+    // 구역 안에 선수가 서 있으면 이름표를 발 아래쪽(또는 옆)으로 옮겨 몸을 가리지 않게
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, on = Object.values(P).filter(q => Math.abs(q.x - cx) < 1.7 && q.y > cy - 1.2 && q.y < cy + 1.9);
+    const low = on.length ? Math.max(cy, ...on.map(q => q.y)) + 1.5 : cy;
+    // 아래가 화면 끝이거나 다른 구역이면 코트 안쪽 옆으로
+    const side = on.length && (low > 21 || (s.z || []).some(o => o !== z && low > o[1] - .3 && low < o[3] + 1.2 && cx > o[0] && cx < o[2]));
+    sc.labels.push({ at: side ? [cx + (cx < 5.485 ? 2.2 : -2.2), Math.min(cy + .8, 22.6), .05] : [cx, low, .05], text: lab, kind: 'small', t0: .6 });
   }
   const gc = { us: ['us', .38], us2: ['us', .16], op: ['op', .3], fan: ['y', .22] };
   for (const g of s.g || []) {
     const [pts, kind, lab] = g, [col, op] = gc[kind] || ['mint', .3];
     sc.zones.push({ poly: pts, color: col, op, t0: Math.max(.5, moveEnd - .3) });
     if (lab) {
-      // 구역 안에서 선수와 가장 먼 곳에 이름표(선수 몸을 가리지 않게)
+      // 구역 안에서 선수·선수 머리 위 이름표와 가장 먼 곳에 이름표(선수 몸을 가리지 않게)
       const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-      const cand = [[cx, cy], ...pts.map(p => [cx + (p[0] - cx) * .45, cy + (p[1] - cy) * .45])];
-      const far = c => Math.min(9, ...Object.values(P).map(q => d2(c, [q.x, q.y])));
+      const cand = [[cx, cy], ...pts.map(p => [cx + (p[0] - cx) * .6, cy + (p[1] - cy) * .6])];
+      const far = c => Math.min(9, ...Object.values(P).flatMap(q => [d2(c, [q.x, q.y]), d2(c, [q.x, q.y - 2.8])]));
       const at = cand.reduce((b, c) => far(c) > far(b) + .3 ? c : b);
       const text = ROLE.test(lab) ? lab + (lab === '나' ? '의' : '가') + ' 맡는 곳' : lab;
       sc.labels.push({ at: [at[0], at[1], .05], text, kind: kind === 'op' ? 'op small' : 'us small', t0: Math.max(.7, moveEnd) });

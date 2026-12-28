@@ -140,7 +140,8 @@ const Drill = (() => {
     function showOpts() {
       const b = B();
       $('d-help').textContent = (b.opts.some(o => o.z) ? '보기를 누르거나 코트의 영역을 누르세요.' : '보기에서 고르세요.');
-      $('d-opts').innerHTML = b.opts.map((o, j) => `<button data-j="${j}">${e(o.t)}</button>`).join('');
+      // 정답이 늘 첫 줄에 오지 않게 화면 순서만 섞습니다(data-j는 원래 번호)
+      $('d-opts').innerHTML = optOrder(b.opts.length, b.say + b.opts[0].t).map(j => `<button data-j="${j}">${e(b.opts[j].t)}</button>`).join('');
       $('d-go').classList.add('hide');
     }
     function run() {
@@ -172,7 +173,7 @@ const Drill = (() => {
     function pick(j) {
       if (st.phase !== 'ready') return;
       const b = B(), o = b.opts[j];
-      el.querySelectorAll('#d-opts button').forEach((x, k) => { x.disabled = true; if (k === j) x.classList.add(o.ok === true ? 'right' : o.ok === 'meh' ? 'meh' : 'wrong'); });
+      el.querySelectorAll('#d-opts button').forEach(x => { x.disabled = true; if (+x.dataset.j === j) x.classList.add(o.ok === true ? 'right' : o.ok === 'meh' ? 'meh' : 'wrong'); });
       st.next = o.go; st.picked = o.t;
       el.querySelector('.dside').classList.add('picked');
       const z = o.z ? [[...o.z, o.ok === true ? 'ok' : 'bad', o.zl || o.t]] : [];

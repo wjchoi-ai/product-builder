@@ -59,12 +59,12 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .court .hatch line{stroke:rgba(255,140,100,.55);stroke-width:.12}
 .court .poly.op polygon{fill:rgba(183,124,255,.28);stroke:#d6b8ff}
 .court .poly.fan polygon{fill:rgba(220,245,58,.16);stroke:var(--ball);stroke-dasharray:.25 .15}
-.court .poly text,.court .note text{font:800 .62px "Noto Sans KR",sans-serif;fill:#fff;paint-order:stroke;stroke:#10243d;stroke-width:.16px;stroke-linejoin:round}
-.court .poly text{text-anchor:middle}
+.court .labs .pt,.court .note text{font:800 .62px "Noto Sans KR",sans-serif;fill:#fff;paint-order:stroke;stroke:#10243d;stroke-width:.16px;stroke-linejoin:round}
+.court .labs text{text-anchor:middle}
 .court .note rect{fill:rgba(12,22,36,.86);stroke:#fff;stroke-width:.05}
 .court .note.us rect{stroke:var(--us)}.court .note.op rect{stroke:var(--op)}
 .court .note text{stroke:none}
-.court .polys,.court .notes{animation:fade .45s .2s both}
+.court .polys,.court .labs,.court .notes{animation:fade .45s .2s both}
 .court .pl.live,.court .ball.live{transition:none}
 .court .pl.me .ring{stroke:var(--ball);stroke-width:.14;stroke-dasharray:.3 .18;fill:rgba(220,245,58,.12)}
 .court .pl text{font:800 .82px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.2px;stroke-linejoin:round}
@@ -79,7 +79,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .court .zone rect{fill:rgba(255,255,255,.13);stroke:#fff;stroke-width:.06;stroke-dasharray:.2 .14}
 .court .zone.ok rect{fill:rgba(220,245,58,.3);stroke:var(--ball);stroke-dasharray:none}
 .court .zone.bad rect{fill:rgba(255,106,61,.32);stroke:var(--us);stroke-dasharray:none}
-.court .zone text{font:800 .68px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.18px}
+.court .labs .zt{font:800 .68px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.18px}
 .court .zones{animation:fade .4s both}
 .court .tap circle{fill:none;stroke:#fff;stroke-width:.16}
 .court .tap path{stroke:#fff;stroke-width:.1}
