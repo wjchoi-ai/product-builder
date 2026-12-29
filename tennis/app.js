@@ -98,15 +98,23 @@ function openSit(n) {
 }
 // 실제 여자복식 경기 영상(data/matches.js). 클로드 미리보기 안에서는 유튜브 삽입이 막혀 링크만 보여 줌
 const YT_EMBED = self === top && !/claude/.test(location.hostname);
+const ytFrame = (v, auto) => `<iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&rel=0&start=${v.s}&end=${v.e}${auto ? '&autoplay=1' : ''}" title="${esc(v.t)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
 function matchHTML(id) {
   const vs = MATCH[id] || [];
   if (!vs.length) return '';
-  const at = v => v.s ? `${Math.floor(v.s / 60)}:${String(v.s % 60).padStart(2, '0')}부터 · ` : '';
-  return `<h2 class="sh2">실제 여자복식 경기에서 보기</h2>${YT_EMBED ? '' : '<p class="mute">이 미리보기 안에서는 영상이 바로 재생되지 않습니다. 링크를 눌러 유튜브에서 보세요.</p>'}<div class="ytl">${vs.map(v => `<div class="ytc">${
-    YT_EMBED ? `<div class="ytf${v.p ? ' p' : ''}"><iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&rel=0${v.s ? `&start=${v.s}` : ''}" title="${esc(v.t)}" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>` : ''}
-    <b>${esc(v.t)}</b><p>${esc(v.w)}</p><small>${at(v)}${esc(v.ch)} · ${esc(v.len)}${v.near ? ' · 상황이 비슷한 경기' : ''}</small>
-    <a href="https://www.youtube.com/watch?v=${v.id}${v.s ? `&t=${v.s}s` : ''}" target="_blank" rel="noopener">유튜브에서 열기 ↗</a></div>`).join('')}</div>`;
+  const mm = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+  return `<h2 class="sh2">실제 여자복식 경기에서 보기</h2><p class="mute">${YT_EMBED ? '이 상황에 맞는 장면만 재생됩니다.' : '이 미리보기 안에서는 영상이 바로 재생되지 않습니다. 원본 링크를 누르면 해당 장면부터 열립니다.'}</p><div class="ytl">${vs.map((v, i) => `<div class="ytc">${
+    YT_EMBED ? `<div class="ytf${v.p ? ' p' : ''}">${ytFrame(v)}</div>` : ''}
+    <b>${esc(v.t)}</b><p>${esc(v.w)}</p>${YT_EMBED ? `<button class="btn ytr" data-yt="${id}:${i}">↺ 이 장면 다시 보기 (${v.e - v.s}초)</button>` : ''}
+    <small>출처: ${esc(v.ch)}, 「${esc(v.o)}」 ${mm(v.s)}~${mm(v.e)}${v.lang ? ` · ${v.lang}` : ''}${v.near ? ' · 상황이 비슷한 경기' : ''}</small>
+    <a href="https://www.youtube.com/watch?v=${v.id}${v.s ? `&t=${v.s}s` : ''}" target="_blank" rel="noopener">유튜브 원본 보기 ↗</a></div>`).join('')}</div>`;
 }
+// 끝까지 본 뒤 유튜브의 다시 재생은 구간을 지키지 않으므로, 틀을 새로 만들어 같은 구간을 다시 재생
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-yt]'); if (!b) return;
+  const [id, i] = b.dataset.yt.split(':');
+  b.closest('.ytc').querySelector('.ytf').innerHTML = ytFrame(MATCH[id][+i], 1);
+});
 document.addEventListener('click', e => { const b = e.target.closest('[data-vid]'); if (b) playVideo(b.dataset.vid); });
 
 /* ───────── 레슨 목록 ───────── */

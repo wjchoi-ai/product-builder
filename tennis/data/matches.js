@@ -1,50 +1,94 @@
-/* 상황별 실제 여자복식 경기 영상(유튜브). 키는 top10.js의 상황 id.
-   id: 유튜브 id, t: 제목, w: 무엇을 볼지, ch: 채널, len: 길이, p: 세로 영상, s: 시작 초,
-   near: 상황과 꼭 같지는 않고 비슷한 경기.
-   2026-12-28 확인: 전부 처음부터 끝까지 1~5초 간격 장면(유튜브 스토리보드)과 자막(있는 것)으로 내용 확인, 삽입 재생 허용은 임베드 플레이어로 확인.
-   소리와 실제 움직임은 재생해 보지 못함 */
+/* 상황별 실제 여자복식 경기 장면(유튜브 삽입 재생). 키는 top10.js의 상황 id.
+   영상 전체가 아니라 s초부터 e초까지만 재생함. 파일을 내려받아 자르지 않고 유튜브 삽입 플레이어의 start·end를 씀(저작권·약관).
+   id: 유튜브 id, s·e: 시작·끝(초), t: 장면 제목, w: 무엇을 볼지, o: 원본 제목, ch: 채널, lang: 해설·자막 언어, p: 세로, near: 비슷한 경기.
+   구간은 1~5초 간격 장면 사진과 자막으로 정함(2026-12-29). 소리와 실제 움직임은 재생해 보지 못함 */
 const MATCH = {
   lob: [
-    { id: 'KefbpFXeD2o', t: '페굴라의 로브 득점 (2023 호주오픈)', w: '15초쯤 앞쪽 팀 두 사람이 뒤로 뛰지만 로브가 머리 위로 넘어갑니다. 당한 팀 두 사람이 그 전에 어디까지 들어와 있었는지 보세요.', ch: 'Australian Open 공식', len: '34초' },
-    { id: 'oK-o38JM6_k', t: '셰쑤웨이의 로브 (WTA 아부다비)', w: '한 명은 앞, 한 명은 뒤에서 오래 주고받다가 끝에 로브가 나옵니다. 로브가 뜰 때 앞 사람과 뒤 사람이 어디 있는지 보세요.', ch: 'Doubles memo', len: '26초' } ],
+    { id: "KefbpFXeD2o", s: 10, e: 24, t: "페굴라의 로브 득점", w: "앞쪽 팀 두 사람이 모두 네트로 들어온 뒤, 머리 위로 로브가 넘어가 뒤로 뛰지만 닿지 못합니다. 로브가 뜨기 직전 두 사람이 어디까지 들어와 있었는지 보세요.",
+      o: "Pegula Hits Superb Lob Winner | Australian Open 2023", ch: "Australian Open" },
+    { id: "oK-o38JM6_k", s: 14, e: 25, t: "긴 랠리 끝에 나온 셰쑤웨이의 로브", w: "한 명은 앞, 한 명은 뒤에서 주고받다가 끝에 로브가 나옵니다. 로브가 뜰 때 앞 사람과 뒤 사람이 어디 있는지 보세요.",
+      o: "Hsieh Su-Wei god lob 【Tennis/Doubles】", ch: "Doubles memo" },
+  ],
   ret: [
-    { id: 'r5A7Vs_7AjI', t: '아오야마의 발리는 출발이 아주 빠르다 (WTA 톈진)', w: '먼 쪽 전위(아오야마)가 가운데로 뛰어나와 끊습니다. 뒤이어 느린 화면이 나오니 언제 출발하는지 보세요. 그 전에 옆이나 위로 보내야 안 걸립니다.', ch: 'Doubles memo', len: '1분 5초' } ],
+    { id: "r5A7Vs_7AjI", s: 2, e: 18, t: "가운데로 뛰어나와 끊는 전위", w: "먼 쪽 전위(아오야마)가 가운데로 나와 끊습니다. 실제 속도로 한 번, 느린 화면으로 한 번 나옵니다. 언제 출발하는지 보고, 그 전에 옆이나 위로 보낸다고 생각해 보세요.",
+      o: "Shuko Aoyama's volley starts very early 【Tennis/Doubles】", ch: "Doubles memo" },
+  ],
   mid: [
-    { id: 'ZhdeA7kVUv0', t: '둘이 어디에 서야 할까? (전일본선수권 여자복식 준결승)', w: '둘이 미루다 놓치는 장면은 아닙니다. 0:47부터 공이 올 수 있는 범위를 칠해 두고 두 사람 자리를 A·B·C로 묻습니다. 답은 나오지 않으니 가운데를 누가 맡을지 둘이 이야기해 보세요.', ch: 'Doubles memo · 영어 자막', len: '57초', near: 1 } ],
+    { id: "ZhdeA7kVUv0", s: 44, e: 57, t: "둘이 어디에 서야 할까?", w: "둘이 미루다 놓치는 장면은 아닙니다. 공이 올 수 있는 범위를 칠해 두고 두 사람 자리를 A·B·C로 묻습니다. 답은 나오지 않으니 가운데를 누가 맡을지 파트너와 이야기해 보세요.",
+      o: "Straight rally position question 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막", near: 1 },
+  ],
   plan: [
-    { id: 'vAmGGSn4lpk', t: 'I 포메이션 대 투백 (US오픈 여자복식)', w: '작전을 짜는 모습은 나오지 않습니다. 먼 쪽 서브 팀이 전위를 가운데에 세우고 시작하는데, 서브 방향과 전위가 갈 쪽을 미리 약속해야 쓸 수 있는 대형입니다.', ch: 'Doubles memo · 일본어 자막', len: '1분 36초', near: 1 } ],
+    { id: "vAmGGSn4lpk", s: 1, e: 10, t: "전위가 가운데에 서서 시작하는 I 포메이션", w: "작전을 짜는 모습은 나오지 않습니다. 먼 쪽 서브 팀이 전위를 가운데에 세우고 시작합니다. 서브 방향과 전위가 갈 쪽을 미리 약속해야 쓸 수 있는 대형입니다.",
+      o: "I Formation vs Double Back 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막", near: 1 },
+  ],
   hard: [
-    { id: 'eIPe3c3X6Og', t: '고프의 벽 같은 발리 (인디언웰스)', w: '11초짜리 짧은 영상입니다. 연달아 오는 공을 네트 쪽에서 받아 냅니다. 크게 휘두르지 않고 막는지 보세요.', ch: 'Bryan.Tennis', len: '쇼츠', p: 1 },
-    { id: '6Z3SkcUnjdA', t: '2014 프랑스오픈 여자복식 결승의 긴 포인트', w: '21초부터 네 명이 가까이 붙어 빠르게 주고받습니다. 앞쪽 두 사람이 라켓을 몸 앞에 두고 짧게 막아 내는 것을 보세요.', ch: 'Tennis History', len: '쇼츠', p: 1 } ],
+    { id: "6Z3SkcUnjdA", s: 20, e: 31, t: "네 명이 가까이 붙은 빠른 주고받기", w: "앞쪽 두 사람이 라켓을 몸 앞에 두고 짧게 막아 내는 것을 보세요.",
+      o: "Amazing Point - French Open 2014 Doubles Final", ch: "Tennis History", p: 1 },
+    { id: "eIPe3c3X6Og", s: 0, e: 11, t: "고프의 벽 같은 발리", w: "연달아 오는 공을 네트 쪽에서 받아 냅니다. 크게 휘두르지 않고 막는지 보세요.",
+      o: "Coco Gauff volley wall | WTA doubles tennis | Indian wells", ch: "Bryan.Tennis", p: 1 },
+  ],
   serve: [
-    { id: '9tiQzNixx8k', t: '두 번째 서브가 약할 때 이렇게 막는다', w: 'WTA 여자복식 장면으로 설명합니다. 처음은 전위 자리, 3:50 대각선으로 버티기, 4:43 서브 다음 로브, 6:24 둘 다 뒤에 서기, 8:00 서브 깊이 순서입니다.', ch: 'The Tennis Tribe · 영어 해설', len: '8분 47초' } ],
+    { id: "9tiQzNixx8k", s: 162, e: 190, t: "두 번째 서브 때는 전위가 한두 걸음 물러난다", w: "첫 서브가 안 들어가자 서버의 파트너가 뒤로 물러납니다. 리시버가 앞에서 치니, 반응할 시간을 버는 것입니다.",
+      o: "Weak 2nd Serve in Doubles? Defend Like This! | #tennis #tennisplayer", ch: "The Tennis Tribe", lang: "영어 해설" },
+    { id: "9tiQzNixx8k", s: 485, e: 514, t: "느려도 깊게 넣으면 공격하기 어렵다", w: "서비스 박스 깊은 곳(노란 칸)에 넣은 서브를 상대가 공격하려다 실수합니다. 빠르기보다 깊이가 먼저라는 설명입니다.",
+      o: "Weak 2nd Serve in Doubles? Defend Like This! | #tennis #tennisplayer", ch: "The Tennis Tribe", lang: "영어 해설" },
+  ],
   feet: [
-    { id: 'kEVvoJGKEyA', t: '물러나며 치는 하프발리, 어디로 칠까? (여자복식)', w: '1:12에 발밑 공을 받는 순간을 멈춰 놓고 어디로 칠지 묻습니다. 1:23에 가운데와 짧은 대각선, 두 곳을 끝까지 숨긴다는 설명이 나옵니다.', ch: 'Doubles memo · 일본어 자막', len: '1분 37초' } ],
+    { id: "kEVvoJGKEyA", s: 66, e: 97, t: "물러나며 치는 발밑 공, 어디로 칠까?", w: "발밑 공을 받는 순간을 멈춰 놓고 어디로 칠지 묻습니다. 이어서 가운데와 짧은 대각선, 두 곳을 끝까지 숨긴다는 설명이 나옵니다.",
+      o: "下がりながらのハーフボレーって詰んでるの？【テニス/ダブルス】", ch: "Doubles memo", lang: "일본어 자막" },
+  ],
   net: [
-    { id: 'zJzIwtaagBM', t: '속임 동작 두 번 뒤 발리 (WTA 아부다비)', w: '처음 7초가 실제 포인트이고 그 뒤는 느린 화면입니다. 전위 아오야마가 가는 척을 섞다가 언제 진짜로 출발하는지 보세요.', ch: 'Doubles memo', len: '53초' },
-    { id: 'rDu99XjCHxM', t: '랠리 중에 가로채는 쉬운 규칙 3가지', w: 'WTA 토론토 경기 한 포인트로 설명합니다. 1:00 우리 공이 깊은가, 3:02 파트너와 상대가 어디 있는가, 4:28 상대가 약한 쪽(백핸드)으로 치는가. 7:16부터는 광고입니다.', ch: 'The Tennis Tribe · 영어 해설', len: '8분 33초' } ],
+    { id: "rDu99XjCHxM", s: 48, e: 59, t: "랠리 중에 건너가 끊는 전위", w: "먼 쪽 전위(페레스)가 대각선 랠리 중에 가운데로 건너가 끊습니다. 우리 팀 공이 깊고 상대가 뒤에서 백핸드로 칠 때 출발합니다.",
+      o: "3 Easy Rules for Poaching or Crossing During a Rally", ch: "The Tennis Tribe", lang: "영어 해설" },
+    { id: "zJzIwtaagBM", s: 24, e: 50, t: "속임 동작 두 번 뒤 발리 (느린 화면)", w: "전위 아오야마가 가는 척을 섞다가 진짜로 출발합니다. 언제 출발하는지 보세요.",
+      o: "Shuko Aoyama's volley with two feints 【Tennis/Doubles】", ch: "Doubles memo" },
+  ],
   volley: [
-    { id: 'Ko5Tp7fMcsg', t: '페굴라·고프의 네트 장악 (2023 US오픈)', w: '고프가 네트를 지키고, 페굴라는 앞으로 나왔다가 다시 뒤에서 받쳐 줍니다. 네트 앞 사람이 마지막 공을 어디로 보내는지 보세요.', ch: 'US Open 공식', len: '22초' },
-    { id: 'OKyuHbFYRmA', t: '호즈미의 발리 코스 (US오픈 여자복식)', w: '호즈미가 서브를 넣고 앞으로 나와 6초쯤 발리합니다. 10초부터 느린 화면으로 다시 나옵니다. 상대가 비운 곳을 어떻게 찾는지 보세요.', ch: 'Doubles memo', len: '29초' } ],
+    { id: "Ko5Tp7fMcsg", s: 4, e: 17, t: "네트 앞 고프가 끝내는 포인트", w: "고프가 네트를 지키고, 페굴라는 앞으로 나왔다가 다시 뒤에서 받쳐 줍니다. 네트 앞 사람이 마지막 공을 어디로 보내는지 보세요.",
+      o: "Net Domination from Jessica Pegula/Coco Gauff! | 2023 US Open", ch: "US Open Tennis Championships" },
+    { id: "OKyuHbFYRmA", s: 17, e: 28, t: "앞으로 나와 빈 곳에 발리 (느린 화면)", w: "호즈미가 서브 뒤 앞으로 나와 발리합니다. 상대가 비운 곳을 어떻게 찾는지 보세요.",
+      o: "Unimaginable Hozumi's volley course 【Tennis/Doubles】", ch: "Doubles memo" },
+  ],
   rally: [
-    { id: 'zuH6I8iWpc0', t: '까다롭게·안전하게 대 기술·힘 (WTA 두바이 결승)', w: '서로 전위를 속이고 피하는 랠리입니다. 0:55 전위의 속임 동작 두 번, 1:03 로브로 벗어나기, 1:25 몰렸을 때 높은 공으로 시간 벌기를 보세요.', ch: 'Doubles memo', len: '1분 37초' },
-    { id: '_JK-WptkhDc', t: '주도권이 계속 바뀌는 랠리 (여자복식)', w: '주도권이 넘어가는 순간을 자막으로 짚어 줍니다(0:52, 1:21). 1:00 발리하는 사람 발밑, 1:04 기회 공은 가운데로 치는 것도 보세요.', ch: 'Doubles memo · 일본어 자막', len: '1분 35초' } ],
+    { id: "zuH6I8iWpc0", s: 54, e: 67, t: "전위의 속임을 로브로 벗어나기", w: "상대 전위가 가는 척을 두 번 합니다. 뒤에 있는 선수는 전위 위로 로브를 띄워 벗어납니다.",
+      o: "Tricky/Safety vs Technique/Power 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막" },
+    { id: "_JK-WptkhDc", s: 58, e: 69, t: "발밑으로 치고, 기회 공은 가운데로", w: "발리하는 사람의 발밑을 노린 뒤, 쉬운 공이 오면 가운데로 칩니다.",
+      o: "A good rally where initiative changes rapidly", ch: "Doubles memo", lang: "일본어 자막" },
+  ],
   target: [
-    { id: '0qMh8AV0GEk', t: '빠른 공이 오히려 손해가 되는 경우 (WTA 찰스턴)', w: '한 사람에게 몰리는 장면은 아닙니다. 0:51 공이 너무 빨라 내가 빈 곳을 메울 시간이 없어지는 것을 보여 주고, 0:55 짧은 대각선이나 로브가 나았을지 묻습니다.', ch: 'Doubles memo · 일본어 자막', len: '1분 30초', near: 1 } ],
+    { id: "0qMh8AV0GEk", s: 46, e: 64, t: "세게 친 공이 오히려 손해가 되는 순간", w: "한 사람에게 몰리는 장면은 아닙니다. 공이 너무 빨라 내가 빈 곳을 메울 시간이 없어지는 것을 보여 주고, 짧은 대각선이나 로브가 나았을지 묻습니다.",
+      o: "A pattern in which speedy shots backfire 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막", near: 1 },
+  ],
   alley: [
-    { id: 'AT_ruilWnqA', t: '전위 스트리초바라면 어떻게 할까? (WTA 브리즈번 결승)', w: '0:29 앞 사람이 가운데로 옮긴 것을 보고 짧게 치고, 0:50 로브로 벗어나는 장면을 풀어 줍니다. 1:03 "당신이라면?"이라고 묻고 답은 나오지 않습니다.', ch: 'Doubles memo · 일부 일본어', len: '1분 20초', near: 1 },
-    { id: 'cC5jZvlkyhk', t: '전위는 어디에 자리 잡아야 했을까? (여자복식)', w: '1:10 전위에게 동그라미를 치고 앞뒤 어디에 섰어야 하는지 묻습니다. 답은 나오지 않으니 파트너와 이야기해 보세요.', ch: 'Doubles memo', len: '1분 15초' } ],
+    { id: "AT_ruilWnqA", s: 28, e: 45, t: "상대가 가운데로 옮긴 것을 보고 반대로 치기", w: "옆줄로 뚫리는 장면은 아닙니다. 앞 사람이 가운데로 옮긴 것을 보고 짧게 치는 장면입니다. 먼저 움직이면 상대가 보고 칠 곳을 고른다는 점을 보세요.",
+      o: "Strycova position question 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막", near: 1 },
+  ],
   smash: [
-    { id: 'TGb4IDPd3xE', t: '파트너가 스매시할 때 나는 이렇게', w: 'WTA 여자복식 장면으로 시작합니다. 1:28 파트너가 스매시한 뒤 돌아오는 공은 대개 가운데라 그 길을 막습니다. 2:55부터 두 번째 예는 남자복식입니다.', ch: 'The Tennis Tribe · 영어 해설', len: '7분 2초' },
-    { id: 'PSGt176pRxE', t: '고프의 스매시로 끝낸 결정 포인트 (인디언웰스)', w: '네트 앞에 나온 고프 팀(먼 쪽)이 끝내고 경기가 끝납니다. 멀리서 찍어 스매시 동작은 작게 보입니다. 둘이 네트에 붙어 서는 자리를 보세요.', ch: 'Bryan.Tennis', len: '쇼츠', p: 1, near: 1 } ],
+    { id: "TGb4IDPd3xE", s: 37, e: 50, t: "파트너가 스매시할 때 나는 가운데를 막는다", w: "파트너가 뒤에서 스매시하는 동안 네트 앞 사람은 몸을 낮춰 비켜 주고, 곧바로 가운데로 돌아오는 공을 끝냅니다.",
+      o: "When Your Doubles Partner has an Overhead... DO THIS", ch: "The Tennis Tribe", lang: "영어 해설" },
+    { id: "PSGt176pRxE", s: 0, e: 11, t: "고프 팀이 끝낸 마지막 포인트", w: "네트 앞에 나온 고프 팀(먼 쪽)이 끝냅니다. 멀리서 찍어 스매시 동작은 작게 보입니다. 둘이 네트에 붙어 서는 자리를 보세요.",
+      o: "Coco Gauff overhead volley  on deciding point | WTA doubles tennis | Indian wells", ch: "Bryan.Tennis", p: 1, near: 1 },
+  ],
   noad: [
-    { id: 'n7LF_dS-nzk', t: '결정 포인트에서 나온 뜻밖의 득점 (WTA 찰스턴)', w: '점수판에 40-40 "DECIDING POINT"가 보입니다. 0:26 상대가 처음부터 가로채기를 노리고, 0:49 전위의 준비 동작이 늦어 점수를 내줍니다.', ch: 'Doubles memo · 일본어 자막', len: '1분 9초' },
-    { id: 'Y-rzvETbcMU', t: '고프·페굴라 대 케닌·매틱샌즈 하이라이트 (2024 인디언웰스)', w: '한 포인트가 아니라 경기 하이라이트입니다. 중간에 노애드 결정 포인트가 나오니 점수판의 "DECIDING POINT" 글자를 찾아보세요.', ch: 'BNP Paribas Open 공식', len: '2분 15초' } ],
+    { id: "n7LF_dS-nzk", s: 5, e: 14, t: "40-40, 결정 포인트 하나", w: "점수판에 40-40 \"DECIDING POINT\"가 보입니다. 상대가 처음부터 가로채기를 노려 한 포인트로 게임이 끝납니다.",
+      o: "Shvedova's unexpected winner 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막" },
+    { id: "Y-rzvETbcMU", s: 51, e: 65, t: "하이라이트 속 결정 포인트", w: "점수판의 \"DECIDING POINT\" 표시를 찾아보세요. 이 포인트가 끝나면 바로 다음 게임으로 넘어갑니다.",
+      o: "Gauff and Pegula vs Kenin and Mattek-Sands Doubles Highlights | Indian Wells 2024", ch: "BNP Paribas Open" },
+  ],
   twoup: [
-    { id: 'lRyUW3y-1u4', t: '상대 둘이 네트에 있을 때 가장 좋은 목표는?', w: '먼저 네트에 걸지 말고 가운데로, 그다음 네트에서 더 먼 사람, 그다음 상대 백핸드 쪽. 이 순서로 노릴 곳을 설명합니다.', ch: 'The Tennis Tribe · 영어 해설', len: '쇼츠', p: 1 } ],
+    { id: "lRyUW3y-1u4", s: 28, e: 57, t: "상대 둘이 네트에 있을 때 노릴 곳", w: "먼저 가운데로 실수 없이, 그다음 네트에서 더 먼 사람, 그다음 상대 백핸드 발리 쪽입니다. 노릴 곳을 색깔 칸으로 보여 줍니다.",
+      o: "2 Opponents Up in Doubles- What's the best target? | #tennis #doubles", ch: "The Tennis Tribe", lang: "영어 해설", p: 1 },
+  ],
   twoback: [
-    { id: 'zuH6I8iWpc0', t: '투백 상대에게 노릴 세 곳 (WTA 두바이 결승)', w: '0:28 둘 다 뒤에 있는 상대에게 노릴 곳 셋을 점으로 찍어 줍니다. 양쪽 짧은 곳과 가운데 깊은 곳입니다.', ch: 'Doubles memo · 일본어 자막', len: '1분 37초' },
-    { id: 'vAmGGSn4lpk', t: 'I 포메이션 대 투백 (US오픈 여자복식)', w: '뒤에 선 두 사람(호즈미·가토) 쪽에서 설명합니다. 0:34 빈 곳에 로브, 0:39 스매시에 대비해 물러나기, 0:51 짧은 공에 대비해 달려오기. 투백 팀이 무엇을 싫어하는지 보입니다.', ch: 'Doubles memo · 일본어 자막', len: '1분 36초' } ],
+    { id: "zuH6I8iWpc0", s: 26, e: 44, t: "둘 다 뒤에 있을 때 노릴 세 곳", w: "노릴 곳 셋을 점으로 찍어 줍니다. 양쪽 짧은 곳과 가운데 깊은 곳입니다. 이어서 치기 어려운 휘는 슬라이스로 안전하게 압박합니다.",
+      o: "Tricky/Safety vs Technique/Power 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막" },
+    { id: "vAmGGSn4lpk", s: 33, e: 54, t: "투백 팀이 버티는 방법", w: "앞쪽 두 사람이 투백입니다. 빈 곳에 로브를 띄우고, 스매시에 대비해 물러났다가, 짧은 공에 대비해 달려옵니다. 짧은 공을 가장 신경 쓴다는 것을 보세요.",
+      o: "I Formation vs Double Back 【Tennis/Doubles】", ch: "Doubles memo", lang: "일본어 자막" },
+  ],
   moon: [
-    { id: 'M9Z7Oyu-dXE', t: '로브만 올리는 상대를 이기는 법 (미국 동호인 여자복식)', w: '동호인 여자복식 경기를 멈춰 가며 설명합니다. 2:35 참고 기다리기, 4:10 공의 빠르기·깊이·회전 바꾸기, 7:50 약점을 찾으면 앞으로 들어가기 순서입니다.', ch: 'Will Boucek · 영어 해설', len: '9분 5초' } ],
+    { id: "M9Z7Oyu-dXE", s: 95, e: 130, t: "동호인 경기에서 로브가 이어지는 랠리", w: "프로가 아닌 동호인 여자복식입니다. 로브로 버티는 상대와 어떻게 랠리를 이어 가는지 보세요.",
+      o: "Women's Tennis Doubles Strategy - How to Beat the Lob [USTA 8.5 2018]", ch: "Will Boucek", lang: "영어 해설" },
+    { id: "M9Z7Oyu-dXE", s: 470, e: 508, t: "이기는 순서 세 단계", w: "화면에 영어로 정리해 줍니다. ① 참고 기다리기 ② 공을 바꿔 약점 찾기 ③ 앞으로 들어가 약점 공격하기.",
+      o: "Women's Tennis Doubles Strategy - How to Beat the Lob [USTA 8.5 2018]", ch: "Will Boucek", lang: "영어 해설" },
+  ],
 };
