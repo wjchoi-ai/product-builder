@@ -4,6 +4,9 @@
 // 친구가 말하는 동안 마이크를 켜 두면 아이폰이 소리를 통화용으로 줄이므로, 차례마다 열고 말이 끝나면 바로 닫는다
 window.EAR = (() => {
   const RATE = 16000, LOG_KEY = 'talk-ear-log', LOG_MAX = 60;
+  // 켜지는 데 0.2~0.8초(아이폰)가 걸려, 그 사이에 말하면 첫부분이 잘린다. 켜지면 '딩' 소리로 말할 때를 알린다
+  const DING_MS = 320;    // 딩 소리가 마이크로 되돌아오는 시간까지
+  const EARLY_MS = 400;   // 이보다 일찍 시작된 말은 켜지기 전에 시작한 것으로 본다
   const MAX_MS = 20000;   // 한 번에 듣는 가장 긴 말
   const Ctx = window.AudioContext || window.webkitAudioContext;
   const ok = !!(navigator.mediaDevices?.getUserMedia && Ctx && window.Worker && window.WebAssembly);
@@ -115,6 +118,20 @@ window.EAR = (() => {
 
   function audioSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* 없는 브라우저 */ } }
 
+  function ding(ctx) {
+    const t = ctx.currentTime + .01, g = ctx.createGain();
+    g.connect(ctx.destination);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.18, t + .01);
+    g.gain.exponentialRampToValueAtTime(.001, t + .13);
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(988, t);
+    o.frequency.setValueAtTime(1319, t + .05);
+    o.connect(g);
+    o.start(t);
+    o.stop(t + .14);
+  }
+
   let tapFirst = false;
   class Rec {
     constructor() {
@@ -122,6 +139,8 @@ window.EAR = (() => {
       this.state = 'idle';    // load(모델 준비) → open(마이크 켜기) → listen(듣기) → hear(알아듣기)
       this.over = false;
       this.reopened = false;
+      this.denied = false;
+      this.clipped = false;   // 켜지기 전에 말을 시작한 것 같을 때
     }
     get speaking() { return this.state === 'listen' && !!this.loud; }
     // 기다리는 시간을 재지 않아야 할 때
@@ -142,7 +161,7 @@ window.EAR = (() => {
         }
         if (!this.over) await this.open();
       } catch (e) {
-        this.fail(e.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture', `${e.name} ${e.message}`);
+        this.fail(e.name === 'NotAllowedError' ? 'not-allowed' : e.name === 'BlockedAgain' ? 'blocked-again' : 'audio-capture', `${e.name} ${e.message}`);
       }
     }
     async open() {
@@ -151,7 +170,13 @@ window.EAR = (() => {
       audioSession('play-and-record');
       // 통화용 소리 처리(echoCancellation)를 켜면 아이폰이 다른 소리를 줄이므로 끈다
       this.stuck = setTimeout(() => this.fail('audio-capture', 'open timeout'), 30000);
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const ask = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const stream = await ask().catch(async e => {
+        // 전에 잘 쓰던 마이크가 막히는 것은 화면을 오갈 때 잠깐 그런 것일 수 있다. 한 번만 다시 해 본다
+        if (e.name !== 'NotAllowedError' || !list().some(x => x.sec !== undefined)) throw e;
+        await new Promise(r => setTimeout(r, 700));
+        return ask().catch(e2 => { throw Object.assign(new Error(e2.message), { name: e2.name === 'NotAllowedError' ? 'BlockedAgain' : e2.name }); });
+      });
       clearTimeout(this.stuck);
       this.gumMs = Math.round(performance.now() - t0);
       this.stream = stream;
@@ -168,6 +193,8 @@ window.EAR = (() => {
       this.node.connect(ctx.destination);
       this.openMs = Math.round(performance.now() - t0);
       this.openAt = performance.now();
+      this.dinging = true;
+      ding(ctx);
       // 마이크가 켜졌는데 소리가 전혀 안 들어오면 한 번 다시 열어 본다
       this.watch = setTimeout(() => {
         if (this.alive || this.state !== 'listen') return;
@@ -187,6 +214,13 @@ window.EAR = (() => {
       if (this.head.length < 24) this.head += Math.min(9, Math.round(rms * 100));   // 켜진 뒤 1초쯤의 소리 크기 (기록용)
       this.onlevel?.(Math.min(1, rms * 12));
       const talking = rms > Math.max(.0035, this.floor * 3, this.peak * .08);   // 아이폰에서 잰 목소리 크기는 .012~.17
+      if (this.dinging) {
+        // 딩 소리가 나는 동안은 말로 치지 않는다. 끝났을 때 이미 말하고 있으면 그 앞소리까지 함께 쓴다
+        this.pre.push(block);
+        if (performance.now() - this.openAt < DING_MS) return;
+        this.dinging = false;
+        if (talking) this.pre.pop(); else { this.pre = []; return; }
+      }
       if (!this.loud) {
         // 주변 소음 크기를 따라간다. 조용해지면 빨리, 시끄러워지면 천천히
         this.floor = rms < this.floor ? this.floor * .7 + rms * .3 : Math.min(.05, this.floor * 1.02 + 1e-6);
@@ -197,6 +231,7 @@ window.EAR = (() => {
         this.marks = this.pre.map((_, i) => i === this.pre.length - 1);
         this.pre = [];
         this.gap = Math.round(performance.now() - this.openAt);   // 0에 가까우면 마이크가 켜지기 전에 말을 시작한 것이다
+        this.clipped = this.gap < EARLY_MS;
         this.loud = ms;
         this.quiet = 0;
         this.peak = rms;
@@ -213,7 +248,7 @@ window.EAR = (() => {
     async finish() {
       const { peak, openMs, loud, floor, gap, gumMs: gum, head } = this, rate = this.ctx.sampleRate;
       const sec = this.blocks.reduce((n, b) => n + b.length, 0) / rate;
-      const blocks = gap < 250 ? trimStart(this.blocks, this.marks, this.blocks[0].length / rate * 1000) : this.blocks;
+      const blocks = this.clipped ? trimStart(this.blocks, this.marks, this.blocks[0].length / rate * 1000) : this.blocks;
       this.blocks = [];
       this.loud = 0;
       this.set('hear');

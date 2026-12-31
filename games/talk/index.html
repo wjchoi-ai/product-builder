@@ -975,6 +975,7 @@
       again: [['Okay! Let me say it again, slowly.', '알았어! 천천히 다시 말할게.']],
       dunno: [["That's okay! We can talk about something else.", '괜찮아! 다른 이야기 하자.'], ["No problem! Let's try another one.", '괜찮아! 다른 거 해 보자.']],
       yourTurn: ['Now your turn!', '이제 네 차례야!'],
+      oncemore: ['Say it to me again!', '나한테 다시 말해 줘!'],
       so: ['Okay!', '자,'],
       so2: ['Hee hee! Okay!', '히히! 알았어!'],
       timeout: [["That's okay! Let's talk about something else.", '괜찮아! 다른 이야기 하자.'], ["Are you thinking? Let's try another one!", '생각 중이야? 다른 거 해 보자!']],
@@ -1570,7 +1571,7 @@
     const SOUNDS = [[/\b(art|arts|ars|earse|erse|urs|orth|birth|worth)\b/i, 'earth'], [/\b(warning|worming|warm in)\b/i, 'warming'], [/\b(department|a part ?men?t?|a pavement)\b/i, 'apartment'], [/\b(gangy|gangie|kangi|kangy|gang e)\b/i, 'Gangi']];
     // 앞뒤 말을 보면 잘못 적힌 것이 뻔한 말은 바로 고친다 (실제 기록에서 나온 것)
     const SURELY = [[/\ba pearl ?(mud|mat|ment)\b/gi, 'an apartment'], [/\bbit (mess(ed)? (it|in|e)|massy)\b(?! up)/gi, 'bit messy'], [/\b(have|got|has) (a )?(bad|bat|bet)(?= (and|or) )/gi, '$1 $2bed'],
-      [/\b(write|right) (?=(a|the|my) (swing|slide|bike|bicycle|scooter|bus|train|car|horse|boat|roller)\b)/gi, 'ride '], [/\bbecause i(?:['’]m| am) you\b(?! )/gi, 'because of you'], [/^(i['’]m|a) (not|nut) yet\b/gi, 'Not yet'],
+      [/\b(write|right) (?=(a|the|my) (swing|slide|bike|bicycle|scooter|bus|train|car|horse|boat|roller)\b)/gi, 'ride '], [/\bbecause i(?:['’]m| am) you\b(?! )/gi, 'because of you'], [/^(i['’]m|a) (not|nut) yet\b/gi, 'Not yet'], [/\b(laughter|laughed|laugh|left) (the )?earth\b/gi, 'love the Earth'],
       [/\b(my|the|a|i|i like|it is|he is|she is)(,? \1)+\b/gi, '$1']];   // 더듬은 말 ("My my dad")
     const surely = text => SURELY.reduce((s, [re, to]) => s.replace(re, to), text);
     const soundsLike = text => SOUNDS.filter(([re]) => re.test(text)).map(([re, to]) => text.replace(re, to));
@@ -1676,11 +1677,17 @@
       const r = respond(best);
       return ((!r.strong || r.loose) && nearAnswer(texts)) || best;
     }
+    // 수를 묻는 질문에서 수로 들어야 할 낱말 ("What floor do you live on?"에 "Pen" → "Ten")
+    const NUM_SOUNDS = [[/^(won|juan)$/, 'One'], [/^(to|too|do)$/, 'Two'], [/^(tree|free|three's)$/, 'Three'], [/^(for|four's|poor|full)$/, 'Four'], [/^(pie|fine|file|pipe|fire)$/, 'Five'], [/^(sick|sex|six's|seeks)$/, 'Six'], [/^(ate|eat|age)$/, 'Eight'], [/^(nice|line|mine|night)$/, 'Nine'], [/^(pen|penn|pan|tan|den|than|then|hen)$/, 'Ten']];
     // 못 알아들은 말이 이 질문의 예시 답이나 답이 될 낱말과 소리가 비슷하면 그 말로 본다
     // ("a crane or an excavator?"에 "I like excerptors" → "An excavator"). 뜻이 있는 다른 말은 바꾸지 않는다
     const HOLLOW = /^(he|she|it|is|are|was|am|be|this|that|a|an|the|of|to|up|his|her)$/;
     function nearAnswer(texts) {
       if (cur.type === 'sayword') return null;
+      if (/ (what floor|how many|how old|what number|what grade) /.test(norm(cur.say))) for (const text of texts) {
+        const hit = NUM_SOUNDS.find(([re]) => re.test(core(norm(text))));
+        if (hit) return hit[1];
+      }
       const cats = [].concat(cur.cat || [], ...(cur.ans || []).map(a => (a.on && a.on.cats) || []));
       const goals = [];
       // 예시 답 가운데서는 질문에 나온 것("a crane or an excavator?")과 음식·동물·색·운동만 본다. 이름이나 안전에 관한 대답은 넘겨짚지 않는다
@@ -2138,7 +2145,7 @@
                 if (again) setTimeout(() => done || id !== speakId ? finish() : start(src, false), 250);
                 else tts(s);
               };
-              player.onended = () => setTimeout(next, 120);   // 문장 사이 숨 쉬는 틈
+              player.onended = () => i < parts.length ? setTimeout(next, 120) : next();   // 문장 사이 숨 쉬는 틈. 마지막 문장 뒤에는 바로 마이크를 켠다
               player.onerror = fail;
               player.src = url;
               player.playbackRate = rate;
@@ -2399,6 +2406,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (busy || !cur || !text) return;
       stopWaiting();
       silent = 0;
+      reasked = false;
       const id = chatId;
       setBusy(true);
       meEl.textContent = text;
@@ -2612,9 +2620,19 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       micBtn.classList.remove('listening');
       micLabel.textContent = '영어로 말하기';
     }
-    const EAR_LABEL = { open: '마이크 켜는 중…', listen: '듣고 있어요… 말해 보세요', hear: '알아듣는 중…' };
+    const EAR_LABEL = { open: '마이크 켜는 중…', listen: '지금 말해요!', hear: '알아듣는 중…' };
     const LOAD_NOTE = '처음 한 번만 준비해요 (약 75MB). 그동안 글자로 쓰거나 예시를 눌러도 돼요.';
-    let earFails = 0;
+    let earFails = 0, reasked = false;
+    async function sayAgainPlease(text) {
+      EAR.note({ asked: cur.say, picked: text, reply: `(앞이 잘린 것 같아 다시 물음) ${L.oncemore[0]}` });
+      stopWaiting();
+      silent = 0;
+      reasked = true;
+      const id = chatId;
+      setBusy(true);
+      heardEl.textContent = '‘딩’ 소리가 난 다음에 말해 주세요';
+      if (await charSay(L.oncemore) && id === chatId) { setBusy(false); startWaiting(); }
+    }
     function listen() {
       if (rec || !Rec || !cur) return;
       closeSound();
@@ -2670,7 +2688,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           micBlocked = true;   // 바로 되풀이하지 않고, 🎤를 누르거나 다음 질문 때 다시 해 본다 (세 번까지)
           earFails++;
           heardEl.textContent = e.error === 'model' ? '듣기 준비 파일을 받지 못했어요. 인터넷을 확인하고 🎤를 눌러 주세요.'
-            : e.error === 'needs-tap' ? '🎤를 한 번 눌러 주세요. 그러면 들을 수 있어요.'
+            : e.error === 'needs-tap' || e.error === 'blocked-again' ? '🎤를 한 번 눌러 주세요. 그러면 들을 수 있어요.'
             : '마이크에서 소리가 들어오지 않아요. 🎤를 눌러 다시 켜 보세요.';
         } else if (e.error === 'no-speech' || e.error === 'aborted') {
           if (!waitTimer && e.error === 'no-speech') heardEl.textContent = '소리가 안 들렸어요. 다시 해 볼까요?';
@@ -2688,6 +2706,11 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         micLabel.textContent = '영어로 말하기';
         if (finalAlts && finalAlts[0]) {
           const best = pickHeard(finalAlts), asked = cur && cur.say;
+          // 마이크가 켜지기 전에 말해 앞이 잘린 것 같고 뜻도 모르겠으면, 엉뚱하게 대답하지 않고 한 번만 다시 말해 달라고 한다
+          if (r.clipped && !reasked && cur && !busy) {
+            const a = respond(best);
+            if (!a.strong || a.loose || a.off) return sayAgainPlease(best);
+          }
           pendingNote = EAR_ON ? { asked, best } : null;
           heardEl.textContent = `“${best}” 👍`;
           handleInput(best, { echo: false });
