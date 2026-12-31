@@ -1,9 +1,9 @@
-"""토리·토희·강이 사진 그림을 만드는 도구 → <OUT>/<이름>-<층>.webp
+"""토리·토희·강이·미미 사진 그림을 만드는 도구 → <OUT>/<이름>-<층>.webp
 
 전신 사진(몸·귀)과 얼굴을 가까이 찍은 사진(정면 얼굴)을 합친다. 얼굴 아래쪽은 입이 벌어진 모습을
 미리 만들어 두고(mouth1, mouth2) 게임에서 말할 때 번갈아 보여 준다.
 사진 원본은 저장소에 넣지 않는다. 필요한 파일(SRC 폴더): body-<이름>.png(배경을 지운 전신, 1200폭 기준),
-face-<이름>.png(얼굴 사진, 1500폭). 강이는 앉은 전신 사진 한 장(body-gangi.png)만 쓴다(build_one)
+face-<이름>.png(얼굴 사진, 1500폭). 강이·미미는 앉은 전신 사진 한 장(body-<이름>.png)만 쓴다(build_one)
 실행: SRC=<폴더> OUT=games/talk/img python3 tools/talk-bunny/make_photo.py   (opencv, numpy, pillow)
 끝나면 그림 크기와 눈·귀 위치를 보여 준다 → index.html의 BUNNY에 넣는다
 """
@@ -53,6 +53,15 @@ ONE = {
              [(920, 292), (928, 276), (948, 270), (968, 280), (981, 305), (983, 335), (972, 356), (950, 354), (930, 338), (922, 316)]),
         fur=((640, 470), (850, 330)),                 # 눈 밑에 깔 털 (눈을 감을 때 보인다)
         nose_bottom=(780, 708), scale=.575),
+    'mimi': dict(
+        turn=5, pivot=(735, 730), shift=(-14, 0),
+        head=[(700, 186), (780, 178), (850, 220), (905, 282), (955, 330), (982, 400), (978, 480), (970, 545), (945, 605), (905, 658), (850, 708), (790, 738), (720, 742), (650, 720), (592, 692), (550, 642), (518, 580), (500, 510), (494, 440), (505, 380), (532, 300), (590, 235), (640, 205)],
+        earl=[(560, 262), (510, 290), (480, 380), (420, 480), (370, 650), (335, 850), (335, 1000), (355, 1120), (440, 1235), (492, 1195), (535, 1090), (565, 960), (572, 800), (575, 690), (580, 560), (580, 400)],
+        earr=[(900, 280), (960, 280), (1040, 340), (1130, 460), (1220, 640), (1290, 850), (1320, 1010), (1240, 1105), (1130, 1020), (1010, 885), (965, 770), (945, 660), (920, 560), (920, 400)],
+        pivots=((540, 330), (965, 340)),
+        # 한쪽 눈은 털에 가려 보이지 않아서, 두 눈 자리를 털로 덮고 토리·토희처럼 게임이 눈을 그린다
+        eyes=((568, 466), (880, 439)), cover=(((566, 480), (640, 440), 36), ((887, 428), (840, 345), 34)),
+        nose_bottom=(745, 610), scale=.54, light=(.8, .4, 110), tint=(5, 5, -7), mouth=86),
 }
 rng = np.random.default_rng(3)
 
@@ -240,6 +249,16 @@ def plump(rgb, a, c):
     return out / np.maximum(oa, .02)[..., None], np.where(oa < .02, 0, oa)
 
 
+def below(a, c, keep=70):
+    """머리와 귀를 뺀 몸. 돌린 머리·흔들리는 귀 뒤로 틈이 보이지 않게 자른 선 안쪽 keep칸까지는 털을 남긴다"""
+    top = np.max([soft_mask(c[k], a.shape, 3, 5) for k in ('head', 'earl', 'earr')], 0)
+    rest = cv2.morphologyEx((a * (1 - top) > .5).astype('uint8'), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21)))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(rest)
+    body = (lab == 1 + st[1:, 4].argmax()).astype('uint8')
+    near = cv2.dilate(body, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * keep + 1,) * 2)).astype('float32')
+    return a * np.maximum(1 - top, cv2.GaussianBlur(near, (0, 0), 2)) * (near > 0)
+
+
 def build_one(name):
     """앉은 전신 사진 한 장으로 만든다: 기운 고개만 바로 세우고, 눈은 사진 그대로 따로 떼어 깜빡이게 한다"""
     c = ONE[name]
@@ -247,27 +266,32 @@ def build_one(name):
     b = cv2.copyMakeBorder(b, 0, 60, 0, 0, cv2.BORDER_CONSTANT)
     a = b[..., 3] / 255
     shape = a.shape
-    rgb = even(b[..., :3], a, .5, .3, 110).astype('float32')
+    rgb = even(b[..., :3], a, *c.get('light', (.5, .3, 110))).astype('float32')
 
-    e1, e2 = np.array(c['eyes'], 'float32')
-    M = cv2.getRotationMatrix2D(tuple(map(float, c['pivot'])), float(np.degrees(np.arctan2(e2[1] - e1[1], e2[0] - e1[0]))), 1)
+    if 'tint' in c:                             # 노란 조명을 걷어 내고 인형 색에 맞춘다 (L, a, b)
+        rgb = cv2.cvtColor(np.clip(cv2.cvtColor(np.clip(rgb / 255, 0, 1), cv2.COLOR_BGR2LAB) + np.array(c['tint'], 'float32'), (0, -127, -127), (100, 127, 127)).astype('float32'), cv2.COLOR_LAB2BGR) * 255
+    ang = -c['turn'] if 'turn' in c else float(np.degrees(np.arctan2(*np.subtract(c['eyes'][1], c['eyes'][0])[::-1])))
+    M = cv2.getRotationMatrix2D(tuple(map(float, c['pivot'])), ang, 1)
     M[:, 2] += c['shift']
     turn = lambda im: cv2.warpAffine(im.astype('float32'), M, shape[::-1], flags=cv2.INTER_CUBIC)
     pt = lambda p: M @ np.array([p[0], p[1], 1])
 
-    layers = {'body': plump(rgb, a, c)}
+    layers = {'body': plump(rgb, a, c) if 'torso' in c else (rgb, below(a, c))}
     ha = a * soft_mask(c['head'], shape, 4, 5)
     for k in ('earl', 'earr'):
         layers[k] = (turn(rgb), np.clip(turn(a * soft_mask(c[k], shape, 2, 4)), 0, 1))
     face = rgb
-    for k, ring, (sx, sy) in zip(('eyel', 'eyer'), c['eye'], c['fur']):
+    for (x, y), (sx, sy), size in c.get('cover', ()):
+        m = soft_mask([(x + size * np.cos(t), y + size * np.sin(t)) for t in np.linspace(0, 6.28, 12, endpoint=False)], shape, 5, 12)[..., None]
+        face = face * (1 - m) + np.roll(rgb, (y - sy, x - sx), (0, 1)) * m
+    for k, ring, (sx, sy) in zip(('eyel', 'eyer'), c.get('eye', ()), c.get('fur', ())):
         layers[k] = (turn(rgb), np.clip(turn(soft_mask(ring, shape, 1, 4)), 0, 1))
         x, y = np.mean(ring, 0)
         m = soft_mask([(x + (px - x) * 1.3, y + (py - y) * 1.25) for px, py in ring], shape, 3, 9)[..., None]
         face = face * (1 - m) + np.roll(rgb, (int(y - sy), int(x - sx)), (0, 1)) * m
     face, ha = turn(face), np.clip(turn(ha), 0, 1)
     nx, ny = pt(c['nose_bottom'])
-    width = 112
+    width = c.get('mouth', 112)
     for i, op in enumerate((5, 34, 64)):
         r, al = mouth(face, ha, (nx, ny + 30), width, 26, op)
         if i:                                   # 입 둘레만 남긴다
@@ -284,7 +308,8 @@ def build_one(name):
     fit = lambda im: cv2.resize(im.astype('float32'), size, interpolation=cv2.INTER_AREA)
     layers = {k: (fit(r), fit(al)) for k, (r, al) in layers.items()}
     (x0, y0), wh, boxes = save(name, layers)
-    return dict(size=wh, pivots=[[round(float(v), 1) for v in pt(p) * s - (x0, y0)] for p in c['pivots']], box=boxes)
+    pos = lambda k: [[round(float(v), 1) for v in pt(p) * s - (x0, y0)] for p in c[k]]
+    return dict(size=wh, **({} if 'eye' in c else {'eyes': pos('eyes')}), pivots=pos('pivots'), box=boxes)
 
 
 def build(name):
