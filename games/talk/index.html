@@ -2040,7 +2040,7 @@
     }
     if (synth) { pickVoices(); synth.addEventListener?.('voiceschanged', pickVoices); }
 
-    let speakId = 0;
+    let speakId = 0, endedAt = -1e9;   // endedAt: 앞말이 끝난 때
     const keep = [];   // 크롬에서 참조가 없으면 끝 신호가 오지 않는 문제를 막는다
     // 곧 할 말의 녹음을 미리 받아 두면 문장 사이, 대꾸와 다음 질문 사이가 끊기지 않는다
     const ready = new Map();   // 녹음 주소 → 받아 둔 파일(blob URL), 받는 중이면 ''
@@ -2097,6 +2097,7 @@
           done = true;
           clearTimeout(guard);
           if (id === speakId) {
+            endedAt = performance.now();
             player.onended = player.onerror = null;
             hushTimer = setTimeout(closeSound, 1500);   // 바로 이어지는 말은 기다리지 않게 조금 더 틀어 둔다
           }
@@ -2165,7 +2166,8 @@
           next();
         };
         // 첫 인사는 누른 그 순간에 시작해야 아이폰에서 소리가 난다. 그 뒤로는 소리 길을 먼저 연다
-        if (soundOn) openSound().then(begin);
+        // 대꾸에 바로 이어지는 질문도 문장 사이만큼은 쉰다
+        if (soundOn) openSound().then(() => { const rest = 120 - (performance.now() - endedAt); rest > 0 ? setTimeout(begin, rest) : begin(); });
         else { soundOn = true; hush.play().catch(() => {}); begin(); }
       });
     }
