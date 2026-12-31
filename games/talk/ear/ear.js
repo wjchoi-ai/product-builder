@@ -98,6 +98,21 @@ window.EAR = (() => {
     return out;
   }
 
+  // 모델은 짧은 소음이나 못 알아들은 소리에서 그럴듯한 긴 문장을 지어낸다. 소리 길이로 보아 할 수 없는 말을 거른다
+  // 아이폰 기록: 소리 0.4초에 "I'm going to buy a shrimp on top of the house", 2.7초에 "5." 하나
+  const MADE_UP = /thank(s| you)( very much)? for (watching|your time|listening)|transcript|subtitle|infected with/i;
+  function possible(texts, loud) {
+    const count = t => t.trim().split(/\s+/).length, sec = loud / 1000;
+    const thanks = /^(thank you|thanks|you)\W*$/i, doubt = texts.some(t => MADE_UP.test(t));
+    return texts.filter(t => !MADE_UP.test(t) && count(t) <= 1.5 + sec * 5 && !(sec > 2 && count(t) < 2) && !(doubt && thanks.test(t)));
+  }
+  // 마이크가 켜지자마자 난 짧은 소리(0.13초 이하, 낱말보다 짧다)와 다음 말 사이에 틈이 있으면 그 소리를 뗀다
+  function trimStart(blocks, marks, ms) {
+    const on = marks.indexOf(true), off = marks.indexOf(false, on), next = marks.indexOf(true, off);
+    if (on < 0 || off < 0 || next < 0 || (off - on) * ms > 130 || (next - off) * ms < 170) return blocks;
+    return blocks.slice(Math.max(off, next - Math.ceil(300 / ms)));
+  }
+
   function audioSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { /* 없는 브라우저 */ } }
 
   let tapFirst = false;
@@ -145,7 +160,7 @@ window.EAR = (() => {
       if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 1500))]);
       if (this.over) return this.close();
       if (ctx.state !== 'running') { tapFirst = true; return this.fail('needs-tap', ctx.state); }
-      this.pre = []; this.blocks = []; this.loud = 0; this.quiet = 0; this.peak = 0; this.floor = .0015; this.alive = false;
+      this.pre = []; this.blocks = []; this.marks = []; this.head = ''; this.loud = 0; this.quiet = 0; this.peak = 0; this.floor = .0015; this.alive = false;
       this.source = ctx.createMediaStreamSource(stream);
       this.node = ctx.createScriptProcessor(2048, 1, 1);
       this.node.onaudioprocess = e => this.take(new Float32Array(e.inputBuffer.getChannelData(0)));
@@ -169,6 +184,7 @@ window.EAR = (() => {
       for (const v of block) sum += v * v;
       const rms = Math.sqrt(sum / block.length), ms = block.length / this.ctx.sampleRate * 1000;
       if (rms > 0) this.alive = true;
+      if (this.head.length < 24) this.head += Math.min(9, Math.round(rms * 100));   // 켜진 뒤 1초쯤의 소리 크기 (기록용)
       this.onlevel?.(Math.min(1, rms * 12));
       const talking = rms > Math.max(.0035, this.floor * 3, this.peak * .08);   // 아이폰에서 잰 목소리 크기는 .012~.17
       if (!this.loud) {
@@ -178,6 +194,7 @@ window.EAR = (() => {
         while (this.pre.length * ms > 600) this.pre.shift();
         if (!talking) return;
         this.blocks = this.pre;
+        this.marks = this.pre.map((_, i) => i === this.pre.length - 1);
         this.pre = [];
         this.gap = Math.round(performance.now() - this.openAt);   // 0에 가까우면 마이크가 켜지기 전에 말을 시작한 것이다
         this.loud = ms;
@@ -186,6 +203,7 @@ window.EAR = (() => {
         return;
       }
       this.blocks.push(block);
+      this.marks.push(talking);
       this.peak = Math.max(this.peak, rms);
       if (talking) { this.loud += ms; this.quiet = 0; } else this.quiet += ms;
       const long = this.blocks.length * ms > MAX_MS;
@@ -193,15 +211,16 @@ window.EAR = (() => {
       else if (this.quiet > this.quietMs || long) this.finish();
     }
     async finish() {
-      const { peak, openMs, loud, floor, gap, gumMs: gum } = this, rate = this.ctx.sampleRate;
+      const { peak, openMs, loud, floor, gap, gumMs: gum, head } = this, rate = this.ctx.sampleRate;
       const sec = this.blocks.reduce((n, b) => n + b.length, 0) / rate;
-      const blocks = this.blocks;
+      const blocks = gap < 250 ? trimStart(this.blocks, this.marks, this.blocks[0].length / rate * 1000) : this.blocks;
       this.blocks = [];
       this.loud = 0;
       this.set('hear');
       this.close();   // 토리가 대답하기 전에 마이크를 먼저 닫는다
-      const { texts, why, ms } = await hear(prepare(blocks, rate));
-      record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), loud: Math.round(loud), floor: +floor.toFixed(4), gap, gum, text: texts[0] || '', more: texts.slice(1), why });
+      const { texts: all, why, ms } = await hear(prepare(blocks, rate));
+      const texts = possible(all, loud), drop = all.filter(t => !texts.includes(t));
+      record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), loud: Math.round(loud), floor: +floor.toFixed(4), gap, gum, head, drop, text: texts[0] || '', more: texts.slice(1), why });
       if (this.over) return;
       if (why) return this.fail('model', why);
       const said = texts.filter(t => /[a-z0-9]/i.test(t));
@@ -241,5 +260,5 @@ window.EAR = (() => {
       setTimeout(() => this.onend?.(), 0);
     }
   }
-  return { ok, load, Rec, list, note, clear, isReady: () => ready };
+  return { ok, load, Rec, list, note, clear, possible, isReady: () => ready };
 })();
