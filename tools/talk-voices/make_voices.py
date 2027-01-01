@@ -11,6 +11,8 @@
 준비 (한 번만):
   uv venv -p 3.12 ~/qwen && VIRTUAL_ENV=~/qwen uv pip install qwen-tts faster-whisper praat-parselmouth phonemizer-fork espeakng-loader   (ffmpeg도 필요)
   HF_HUB_DISABLE_XET=1 ~/qwen/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir ~/qmodels/Base
+한국어로 말하는 친구(KO, 미미)는 lines_ko.json을 읽고, 기준 음성의 글과 받아쓰기·길이 기준만 따로 쓴다
+
 실행: ~/qwen/bin/python tools/talk-voices/make_voices.py [목소리 ...] [--minutes 분]   (4코어에서 문장 하나에 약 1초)
 """
 import argparse
@@ -21,6 +23,7 @@ import pathlib
 import re
 import subprocess
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 import librosa
@@ -33,8 +36,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'games/talk/voice'
 MODEL = os.environ.get('QWEN_TTS_DIR', str(pathlib.Path.home() / 'qmodels/Base'))
 CACHE = pathlib.Path(os.environ.get('VOICE_CACHE', pathlib.Path.home() / '.cache/talk-voices'))   # 점검을 마친 녹음 기록
-VOICES = ['tori', 'tohee', 'gangi']
+VOICES = ['tori', 'tohee', 'gangi', 'mimi']
+KO = {'mimi'}   # 한국어로 말하는 친구
 REF_TEXT = "I'm great! What's the best thing about your school? I love tall buildings. How many floors does your apartment have?"
+REF_KO = '안녕! 나는 미미야. 폭신폭신한 분홍 토끼야. 오늘은 뭐 하고 놀았어? 우와, 정말 재밌었겠다! 어, 방금 뿡 소리 들었어? 히히, 나 아니야!'
 SR = 24000
 BATCH = 48
 TRIES = 5
@@ -52,8 +57,31 @@ SAY = [
 ]
 
 
+AGES, YEARS = ['', '열', '스물'], ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉']
+# 한국어: 숫자는 읽는 그대로 적어 준다
+SAY_KO = [
+    (r'1203은', '천이백삼은'), (r'502호', '오백이 호'), (r'119', '일일구'), (r'^5, 0, 2\.', '오, 공, 이.'), (r'LCT', '엘씨티'),
+    (r'\bTV', '티비'), (r'비타민 A', '비타민 에이'), (r'\b57대', '쉰일곱 대'), (r'\b(\d{1,2})살', lambda m: AGES[int(m[1]) // 10] + YEARS[int(m[1]) % 10] + ' 살' if m[1] != '20' else '스무 살'),
+    (r'(\d+)만 (\d+)천', lambda m: sino(int(m[1])) + '만 ' + sino(int(m[2]) * 1000)),
+    (r'(\d+)(만|억)(?! ?년)', lambda m: sino(int(m[1])) + m[2]),
+    (r'(\d[\d,]*)', lambda m: sino(int(m[1].replace(',', '')))),
+]
+
+
+def sino(n):
+    """828 → 팔백이십팔"""
+    out = ''
+    if n >= 10000:
+        out, n = (sino(n // 10000) if n >= 20000 else '') + '만', n % 10000
+    for unit, name in ((1000, '천'), (100, '백'), (10, '십'), (1, '')):
+        d, n = divmod(n, unit)
+        if d:
+            out += ('' if d == 1 and name else '영일이삼사오육칠팔구'[d]) + name
+    return out or '영'
+
+
 def fnv(s):
-    """게임의 fnv()와 같은 32비트 FNV-1a 해시 (문장은 ASCII만 남겨서 온다)"""
+    """게임의 fnv()와 같은 32비트 FNV-1a 해시 (글자는 모두 유니코드 기본 평면 안에 있다)"""
     h = 0x811c9dc5
     for ch in s:
         h ^= ord(ch)
@@ -61,8 +89,12 @@ def fnv(s):
     return f'{h:08x}'
 
 
+def korean(t):
+    return bool(re.search('[가-힣]', t))
+
+
 def said(t):
-    for a, b in SAY:
+    for a, b in SAY_KO if korean(t) else SAY:
         t = re.sub(a, b, t)
     return t.replace('"', '')
 
@@ -118,13 +150,13 @@ class Recorder:
 
     def record(self, who, texts, seed):
         if who not in self.prompts:
-            self.prompts[who] = self.m.create_voice_clone_prompt(ref_audio=str(HERE / f'ref/{who}.wav'), ref_text=REF_TEXT)
+            self.prompts[who] = self.m.create_voice_clone_prompt(ref_audio=str(HERE / f'ref/{who}.wav'), ref_text=REF_KO if who in KO else REF_TEXT)
         p = self.prompts[who]
         self.ref_len = int(p[0].ref_code.shape[0])
         torch.manual_seed(seed)
         longest = max(len(said(t)) for t in texts)
-        wavs, sr = self.m.generate_voice_clone(text=[said(t) for t in texts], language=['English'] * len(texts),
-                                               voice_clone_prompt=p, max_new_tokens=30 + longest * 2, temperature=TEMP, subtalker_temperature=TEMP)
+        wavs, sr = self.m.generate_voice_clone(text=[said(t) for t in texts], language=['Korean' if who in KO else 'English'] * len(texts),
+                                               voice_clone_prompt=p, max_new_tokens=30 + longest * (4 if who in KO else 2), temperature=TEMP, subtalker_temperature=TEMP)
         assert sr == SR
         return wavs
 
@@ -141,16 +173,22 @@ def num(n):
 
 
 def letters(t):
-    """받아쓴 글과 비교할 때 쓰는 꼴: 소문자 글자만, 숫자는 낱말로"""
+    """받아쓴 글과 비교할 때 쓰는 꼴: 소문자 글자만, 숫자는 낱말로. 한국어는 자모로 푼다"""
+    if korean(t):
+        return re.sub('[^ᄀ-ᇿ]', '', unicodedata.normalize('NFD', said(t)))
     t = re.sub(r'(?<=\d),(?=\d)', '', t.lower())
     t = re.sub(r'\d+', lambda m: num(int(m[0])) if int(m[0]) < 10 ** 6 else m[0], t)
     return re.sub(r'[^a-z]', '', t)
 
 
 class Checker:
-    def __init__(self):
-        import espeakng_loader
+    def __init__(self, ko=False):
         from faster_whisper import WhisperModel
+        self.ko = ko
+        if ko:
+            self.w = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=4)
+            return
+        import espeakng_loader
         from phonemizer.backend import EspeakBackend
         from phonemizer.backend.espeak.wrapper import EspeakWrapper
         EspeakWrapper.set_library(espeakng_loader.get_library_path())
@@ -160,7 +198,7 @@ class Checker:
 
     def hear(self, wav):
         x = np.pad(librosa.resample(wav, orig_sr=SR, target_sr=16000), 4000)
-        return ' '.join(s.text for s in self.w.transcribe(x, language='en', beam_size=1, without_timestamps=True, condition_on_previous_text=False)[0]).strip()
+        return ' '.join(s.text for s in self.w.transcribe(x, language='ko' if self.ko else 'en', beam_size=1, without_timestamps=True, condition_on_previous_text=False)[0]).strip()
 
     def sound(self, t):
         """소리가 같은 말(bee와 B)을 같게 보려고 발음 기호로 바꾼다"""
@@ -170,6 +208,8 @@ class Checker:
         """0~1. 받아쓴 글이 문장과 얼마나 같은지"""
         heard = self.hear(wav)
         like = lambda a, b: difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+        if self.ko:
+            return like(letters(heard), letters(text)), heard
         return max(max(like(letters(heard), letters(t)) for t in (text, said(text))), like(self.sound(heard), self.sound(said(text)))), heard
 
     def scores(self, items):
@@ -177,7 +217,7 @@ class Checker:
         out, groups, sec = [None] * len(items), [[]], 0
         for i, (t, w) in enumerate(items):
             n = len(w) / SR
-            if n > 1.6 + len(t) * .13 or n < .15 + len(t) * .025:
+            if n > 1.6 + len(t) * (.3 if self.ko else .13) or n < .15 + len(t) * (.06 if self.ko else .025):
                 out[i] = (0, f'({n:.1f}초)')
                 continue
             if sec + n + .7 > 26:
@@ -218,11 +258,14 @@ def main():
     t0 = time.time()
     CACHE.mkdir(parents=True, exist_ok=True)
     lines = json.loads((HERE / 'lines.json').read_text())
+    lines_ko = json.loads((HERE / 'lines_ko.json').read_text())
     rec = chk = None
     for who in a.who or VOICES:
         d = OUT / who
         d.mkdir(parents=True, exist_ok=True)
-        want = {fnv(t): t for t in lines['friend'] + lines['own'].get(who, [])}
+        want = {fnv(t): t for t in (lines_ko[who] if who in KO else lines['friend'] + lines['own'].get(who, []))}
+        if chk and chk.ko != (who in KO):
+            chk = None
         for old in d.glob('*.mp3'):
             if old.stem not in want:
                 old.unlink()
@@ -242,7 +285,7 @@ def main():
             if time.time() - t0 > a.minutes * 60:
                 write_list()
                 raise SystemExit(3)   # 시간이 되어 멈춤. 다시 돌리면 이어서 한다
-            rec, chk = rec or Recorder(), chk or Checker()
+            rec, chk = rec or Recorder(), chk or Checker(who in KO)
             left, best = todo[i:i + BATCH], {}
             for k in range(TRIES):
                 wavs = [tidy(np.asarray(w, np.float32)) for w in rec.record(who, left, 1 + k)]
