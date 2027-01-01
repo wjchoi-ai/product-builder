@@ -1908,8 +1908,8 @@
         if (r) return { say: pick(MIMI.openers), then: 'next', follow: r, hop: true, strong: true, off: true };
       }
       if (q.type === 'riddle') return riddle(q, raw, b);
-      // 방귀와 똥 이야기. 방귀 장난(g_)에 대한 대답은 아래 규칙이 맡는다
-      if (/방귀|방구|빵구|빵꾸|뿡|똥|응가|뿌지직/.test(b) && !DAILY.isFun(q.id)) {
+      // 방귀와 똥 이야기. 아이가 꺼내면 대꾸만 하고 미미는 뀌지 않는다
+      if (/방귀|방구|빵구|빵꾸|뿡|똥|응가|뿌지직/.test(b)) {
         const own = ask && MIMI.asks.find(([re]) => re.test(raw));
         if (own) return { say: own[1], then: 'same', prefix: L.yourTurn, strong: true };
         const say = /뀌어|껴|해봐|해줘|한번더|또/.test(b) ? MIMI.lines.tootOn : /똥|응가|뿌지직/.test(b) ? MIMI.lines.poop : MIMI.lines.tootBack;
@@ -2649,10 +2649,10 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (r.defer) queue.splice(3, 0, cur);
       if (funTime(r, text)) {
         if (!r.follow) {
-          const kind = lastFun === 'g_' ? 'j_' : 'g_', fun = pickFun(kind) || pickFun(kind === 'g_' ? 'j_' : 'g_');
+          const kind = isKo() || lastFun === 'g_' ? 'j_' : 'g_', fun = pickFun(kind) || pickFun(kind === 'g_' ? 'j_' : 'g_');
           if (fun) { lastFun = fun.id.slice(0, 2); funGap(); return ask(fun, fun.re && fun.type === 'riddle' ? pick(MIMI.openers) : null); }
-        } else if (Math.random() < .5) {
-          const toots = (isKo() ? MIMI.lines.toots : L.toots).filter(l => voiced(l));
+        } else if (!isKo() && Math.random() < .5) {
+          const toots = L.toots.filter(l => voiced(l));
           if (toots.length) { lastFun = 'g_'; funGap(); if (!await charSay(pick(toots))) return; }
         }
       }
@@ -2669,7 +2669,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     const voiced = (...lines) => !clips || !clips[friendKey] || lines.every(l => swapped(l)[0].split('💨').flatMap(sentences).every(s => /[{}]/.test(s) || clipOf(friendKey, s)));
     const voicedQ = q => q.type === 'riddle' ? voiced([q.say, q.ko], q.right, q.reveal) : voiced([q.say, q.ko], ...q.ans.map(a => a.say.map(s => s.replace(/^\{[Xx]\}[!?] /, ''))));
     function pickFun(kind) {
-      if (isKo() && kind === 'j_') { const l = MIMI.riddles.filter(q => !used.has(q.id)); return l.length ? pick(l) : null; }
+      if (isKo() && kind !== 'j_') return null;      // 미미는 방귀를 뀌지 않는다
+      if (isKo()) { const l = MIMI.riddles.filter(q => !used.has(q.id)); return l.length ? pick(l) : null; }
       const all = Object.values(DAILY.nodes).filter(q => q.id.startsWith(kind) && q.id !== 'j_yours' && !used.has(q.id) && voicedQ(q));
       return all.length ? pick(all) : null;
     }
@@ -2771,7 +2772,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const line = l => l && add(l[1]), q3 = q => { add(q.ko); for (const k of ['right', 'wrong', 'hint', 'reveal', 'yes', 'no', 'etc', 'neg', 'both']) line(q[k]); for (const a of q.ans || []) line(Array.isArray(a) ? a[1] : a.say); };
       for (const f of KNOW.FACTS) add(f.ko, f.koMore);
       for (const q of Object.values(KNOW.scenes).flat()) q3(q);
-      for (const q of Object.values(DAILY.nodes)) if (!/^j_/.test(q.id)) q3(q);
+      for (const q of Object.values(DAILY.nodes)) if (!/^[jg]_/.test(q.id)) q3(q);
       for (const r of [...DAILY.starts, ...DAILY.asks, ...DAILY.chats, ...DAILY.misc]) line(r.say);
       for (const l of [...DAILY.bridge, ...Object.values(KNOW.intro), ...KNOW.CARE.map(c => c.say), ...Object.values(FALLBACK.LINES).flat(), KNOW.LINES.noMore]) line(l);
       const F = MIMI.friend, M = MIMI.lines;

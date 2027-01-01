@@ -36,7 +36,7 @@ const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
   const talk = await p.evaluate(async ([have, say]) => {
     have = new Set(have); const miss = new Set(), latin = new Set(); let turns = 0, stuck = 0;
     const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => later(f, 0, ...a);
-    speak = async t => { for (const s of t.split('💨').flatMap(sentences)) { if (!have.has(s)) miss.add(s); if (/[A-Za-z]/.test(s) && !have.has(s)) latin.add(s); } return true; };
+    speak = async t => { if (t.includes('💨')) latin.add(t); for (const s of t.split('💨').flatMap(sentences)) { if (!have.has(s)) miss.add(s); if (/[A-Za-z]/.test(s) && !have.has(s)) latin.add(s); } return true; };
     const topics = Object.keys(KNOW.topics);
     for (let g = 0; g < 24; g++) {
       level = g % 7; theme = topics[g % topics.length]; startChat('mimi'); await new Promise(r => later(r, 0));
@@ -51,7 +51,7 @@ const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
     return { turns, stuck, miss: [...miss], latin: [...latin] };
   }, [have, cases.map(c => c.say).filter(s => !/잘 가|그만할래/.test(s))]);
   if (talk.stuck) fail('대화가 멈춤', talk.stuck);
-  if (talk.latin.length) fail('영어 글자', talk.latin);
+  if (talk.latin.length) fail('영어 글자나 방귀 소리', talk.latin);
   console.log(`이어서 ${talk.turns}번 대화, 녹음 목록에 없는 문장 ${talk.miss.length}개 (아이 이름과 처음 듣는 낱말은 괜찮음):`, talk.miss.slice(0, 12).join(' / '));
   console.log(bad ? `${bad}개 실패` : `${cases.length}개 모두 통과`);
   await b.close();
