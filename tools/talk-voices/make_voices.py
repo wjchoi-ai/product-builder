@@ -213,8 +213,20 @@ def letters(t):
     if korean(t):
         return re.sub('[^ᄀ-ᇿ]', '', unicodedata.normalize('NFD', said(t)))
     t = re.sub(r'(?<=\d),(?=\d)', '', t.lower())
+    t = re.sub(r'(?<=\d) ?[x×*] ?(?=\d)', ' times ', re.sub(r'(?<=\d) ?[-–−] ?(?=\d)', ' minus ', t)).replace('+', ' plus ').replace('=', ' is ')   # "2 + 3 = 5"
     t = re.sub(r'\d+', lambda m: num(int(m[0])) if int(m[0]) < 10 ** 6 else m[0], t)
     return re.sub(r'[^a-z]', '', t)
+
+
+MATH = re.compile(r'\b(plus|minus|times)\b')
+
+
+def maths(t):
+    """셈 문장에서 수와 셈만 차례로 뽑는다. 하나라도 다르면 아이가 잘못 배운다"""
+    t = re.sub(r'(?<=\d) ?[x×*] ?(?=\d)', ' times ', re.sub(r'(?<=\d) ?[-–−] ?(?=\d)', ' minus ', t.lower())).replace('+', ' plus ')
+    t = re.sub(r'\d+', lambda m: f' {num(int(m[0]))} ', t).replace('-', '')
+    same = {'to': 'two', 'too': 'two', 'for': 'four', 'won': 'one', 'ate': 'eight', 'tin': 'ten'}
+    return [w for w in (same.get(w, w) for w in re.findall(r'[a-z]+', t)) if w in ONES + TENS + ['plus', 'minus', 'times'] or re.match(r'(twenty|thirty)', w)]
 
 
 class Checker:
@@ -247,6 +259,8 @@ class Checker:
     def one(self, wav, text):
         """0~1. 받아쓴 글이 문장과 얼마나 같은지"""
         heard = self.hear(wav)
+        if MATH.search(text) and maths(heard) != maths(text):
+            return 0, heard
         like = lambda a, b: difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
         if self.ko:
             return like(letters(heard), letters(text)), heard
@@ -259,6 +273,9 @@ class Checker:
             n = len(w) / SR
             if n > 1.6 + len(t) * (.3 if self.ko else .13) or n < .15 + len(t) * (.06 if self.ko else .025):
                 out[i] = (0, f'({n:.1f}초)')
+                continue
+            if MATH.search(t):
+                out[i] = self.one(w, t)     # 셈은 하나씩 따로 듣는다
                 continue
             if sec + n + .7 > 26:
                 groups.append([])
