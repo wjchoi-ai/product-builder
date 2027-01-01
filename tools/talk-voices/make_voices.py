@@ -218,7 +218,7 @@ def letters(t):
     return re.sub(r'[^a-z]', '', t)
 
 
-MATH = re.compile(r'\b(plus|minus|times)\b')
+MATH = re.compile(r'\b(plus|minus|times)\b|더하기|빼기|곱하기')
 
 
 def maths(t):
@@ -256,9 +256,36 @@ class Checker:
         """소리가 같은 말(bee와 B)을 같게 보려고 발음 기호로 바꾼다"""
         return re.sub(r'[^\w]|\u02d0', '', self.ph.phonemize([t])[0])
 
+    def nearest(self, wav, text):
+        """한국어 셈 문장: "육 빼기 일"을 "600일"로 적는 일이 많아 글로는 견줄 수 없다. 수나 셈을 하나씩 바꾼 문장들과 소리를 견주어 가장 가까운 것을 돌려준다"""
+        import ctranslate2
+        from faster_whisper.tokenizer import Tokenizer
+        from faster_whisper.audio import pad_or_trim
+        nums = ['일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'] + [a + '십' + b for a in ('', '이') for b in ('', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구')][1:]
+        a, op, rest = text.split(' ', 2)
+        b, tail = re.match(r'(.+?)([은는].*)', rest).groups()
+        out = re.fullmatch(r'([은는]) (.+)!', tail)
+        join = lambda a, op, b, c: f'{a} {op} {b}' + ((('은' if (ord(b[-1]) - 0xac00) % 28 else '는') + f' {c}!') if out else ('은' if (ord(b[-1]) - 0xac00) % 28 else '는') + tail[1:])
+        c = out and out[2]
+        small = nums[:10]
+        alt = [text] + [join(x, op, b, c) for x in small if x != a] + [join(a, op, x, c) for x in small if x != b] + [join(a, x, b, c) for x in ('더하기', '빼기', '곱하기') if x != op]
+        alt += [join(a, op, b, x) for x in nums if x != c] if out else []
+        x = librosa.resample(wav, orig_sr=SR, target_sr=16000)
+        f = self.w.feature_extractor(np.pad(x, 4000))
+        enc = self.w.encode(pad_or_trim(f))
+        tok = Tokenizer(self.w.hf_tokenizer, True, task='transcribe', language='ko')
+        ids = [tok.encode(t) for t in alt]
+        e = np.asarray(enc)
+        res = [self.w.model.align(ctranslate2.StorageView.from_array(np.ascontiguousarray(np.repeat(e, len(g), 0))), tok.sot_sequence, g, [f.shape[-1]] * len(g)) for g in (ids[i:i + 12] for i in range(0, len(ids), 12))]
+        score = [np.log(np.maximum(r.text_token_probs, 1e-9)).sum() for g in res for r in g]
+        return alt[int(np.argmax(score))]
+
     def one(self, wav, text):
         """0~1. 받아쓴 글이 문장과 얼마나 같은지"""
         heard = self.hear(wav)
+        if self.ko and MATH.search(text):
+            b = text if letters(heard) == letters(text) else self.nearest(wav, text)
+            return (1, heard) if b == text else (0, f'{heard} → {b}')
         if MATH.search(text) and maths(heard) != maths(text):
             return 0, heard
         like = lambda a, b: difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
@@ -301,7 +328,9 @@ def save(a, path, rate='40k'):
 
 
 def remake(who, want):
-    """한국어 친구: 원본(CACHE/master)으로 게임에 쓸 mp3를 만든다"""
+    """한국어 친구: 원본(CACHE/master)으로 게임에 쓸 mp3를 만든다. 셈 문장은 점검을 통과한 것만 쓴다"""
+    good = {x['text'] for x in map(json.loads, (CACHE / f'{who}.jsonl').read_text().splitlines()) if x['score'] >= .85}
+    want = {h: t for h, t in want.items() if not MATH.search(t) or t in good}
     d = OUT / who
     d.mkdir(parents=True, exist_ok=True)
     have = [p for p in (CACHE / 'master' / who).glob('*.mp3') if p.stem in want]
