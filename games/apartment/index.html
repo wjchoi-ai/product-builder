@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>아파트 쌓기</title>
   <style>
-    * { box-sizing: border-box; margin: 0; }
+    /* manipulation: 연달아 누를 때 사파리가 두 번 탭으로 알고 화면을 확대하지 않게 한다 (두 손가락 확대는 됨) */
+    * { box-sizing: border-box; margin: 0; touch-action: manipulation; }
 
     body {
       height: 100vh;
@@ -96,6 +97,10 @@
       border-radius: 999px;
       white-space: nowrap;
       cursor: pointer;
+      /* 두 엄지로 번갈아 눌러도 확대되거나 글자가 선택되지 않게 한다 */
+      touch-action: pan-x pan-y;
+      -webkit-user-select: none;
+      user-select: none;
       background: linear-gradient(135deg, #ff3cac, #784ba0);
       box-shadow: 0 10px 30px rgba(255, 60, 172, .55), inset 0 -3px 0 rgba(0, 0, 0, .15);
       transition: transform .15s ease, box-shadow .15s ease;
@@ -334,7 +339,7 @@
     /* 휴대폰: 배너를 위로 작게 올리고, 아래 남은 공간 전체를 건물에 준다 */
     @media (max-width: 640px) {
       body { flex-direction: column-reverse; }
-      .scene { flex: 1 1 0; max-width: none; padding: 8px 12px 28px 40px; }
+      .scene { flex: 1 1 0; max-width: none; padding: 8px 12px 28px 40px; overflow-x: clip; /* 산처럼 넓은 그림이 페이지 폭을 늘리지 않게 */ }
       .stage { flex: none; padding: 12px 12px 0; }
       .card { width: 100%; padding: 14px 16px; border-radius: 22px; }
       h1 { font-size: 30px; margin-bottom: 8px; }
@@ -369,6 +374,8 @@
     canvas {
       position: fixed;
       inset: 0;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
       z-index: 2;
     }
