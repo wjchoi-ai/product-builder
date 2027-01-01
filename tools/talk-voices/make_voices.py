@@ -30,6 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 import librosa
 import numpy as np
 import parselmouth
+import parselmouth.praat
 import soundfile as sf
 import torch
 
@@ -40,7 +41,9 @@ CACHE = pathlib.Path(os.environ.get('VOICE_CACHE', pathlib.Path.home() / '.cache
 VOICES = ['tori', 'tohee', 'gangi', 'mimi']
 KO = {'mimi'}   # 한국어로 말하는 친구
 REF_TEXT = "I'm great! What's the best thing about your school? I love tall buildings. How many floors does your apartment have?"
-REF_KO = '안녕! 나는 미미야. 폭신폭신한 분홍 토끼야. 오늘은 뭐 하고 놀았어? 우와, 정말 재밌었겠다! 어, 방금 뿡 소리 들었어? 히히, 나 아니야!'
+REF_KO = '우와, 정말 재밌었겠다! 폭신폭신한 분홍 토끼야. 어, 방금 뿡 소리 들었어?'      # 사용자가 고른 샘플에서 밝게 말한 세 문장. 차분한 문장이 섞이면 녹음 전체가 낮은 어른 목소리로 가라앉는다
+HZ = {'mimi': 310}      # 이 기준 음성으로 읽힌 문장들의 보통 높이 (샘플은 332)
+LIFT = {'mimi': 0}      # 원본을 mp3로 만들 때 높이를 올리는 정도 (반음)
 SR = 24000
 BATCH = 48
 TRIES = 5
@@ -131,28 +134,6 @@ def pitch_off(a, ref):
     return over(mid, .71, 1.3) + over(min(parts), .545, 9) + over(max(parts), 0, 1.51) + max(0, max(parts) / min(parts) - 1.95)
 
 
-LEAD = '내가 천천히 말해 볼게. '      # ref/mimi-calm.wav는 기준 음성 끝에 이 말을 이어 붙인 것. 차분한 문장으로 끝나야 다음 말이 낮은 어른 목소리로 튀지 않는다
-
-
-def tiny(t):
-    """네 글자까지의 짧은 한국어 (곰!, 강아지?). 하나만 읽히면 소리가 뭉개지거나 목소리가 낮아져서, LEAD 뒤에 여럿을 이어 읽히고 잘라 쓴다"""
-    return korean(said(t)) and len(re.sub('[^가-힣]', '', said(t))) <= 4
-
-
-GROUP = 5
-
-
-def cut(a, n):
-    """LEAD와 말 n개를 이어 읽은 소리를 쉬는 자리(약 1초)에서 잘라 n개로 나눈다. 개수가 맞지 않으면 None"""
-    w = SR // 100
-    e = np.sqrt(np.mean(a[:len(a) // w * w].reshape(-1, w) ** 2, axis=1))
-    on = np.where(e > e.max() * .04)[0]
-    parts = np.split(on, np.where(np.diff(on) > 50)[0] + 1)
-    if len(parts) != n + 1 or min(map(len, parts)) < 8:
-        return None
-    return [a[max(0, p[0] - 5) * w: (p[-1] + 6) * w] for p in parts[1:]]
-
-
 def load(path):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32)
@@ -174,13 +155,9 @@ class Recorder:
         tok.decode = short
 
     def record(self, who, texts, seed):
-        # LEAD를 붙여 읽힐 때는 LEAD로 끝나지 않는 기준 음성을 쓴다 (같은 말로 끝나면 이미 한 말로 알고 건너뛴다)
-        calm = who in KO and not texts[0].startswith(LEAD)
-        key = (who, calm)
-        if key not in self.prompts:
-            self.prompts[key] = self.m.create_voice_clone_prompt(ref_audio=str(HERE / f"ref/{who}{'-calm' if calm else ''}.wav"),
-                                                                 ref_text=(REF_KO + (' ' + LEAD.strip() if calm else '')) if who in KO else REF_TEXT)
-        p = self.prompts[key]
+        if who not in self.prompts:
+            self.prompts[who] = self.m.create_voice_clone_prompt(ref_audio=str(HERE / f'ref/{who}.wav'), ref_text=REF_KO if who in KO else REF_TEXT)
+        p = self.prompts[who]
         self.ref_len = int(p[0].ref_code.shape[0])
         torch.manual_seed(seed)
         longest = max(len(said(t)) for t in texts)
@@ -245,17 +222,6 @@ class Checker:
             return like(letters(heard), letters(text)), heard
         return max(max(like(letters(heard), letters(t)) for t in (text, said(text))), like(self.sound(heard), self.sound(said(text)))), heard
 
-    def shares(self, heard, texts):
-        """이어 읽은 말마다 받아쓴 글에서 맞게 들린 비율"""
-        want, at, out = [letters(t) for t in texts], 0, []
-        hit = np.zeros(sum(map(len, want)), bool)
-        for b in difflib.SequenceMatcher(None, ''.join(want), letters(heard), autojunk=False).get_matching_blocks():
-            hit[b.a:b.a + b.size] = True
-        for x in want:
-            out.append(float(hit[at:at + len(x)].mean()) if x else 0)
-            at += len(x)
-        return out
-
     def scores(self, items):
         """[(문장, 소리)] → [(점수, 받아쓴 글)]. 25초쯤씩 이어 붙여 한꺼번에 받아쓰고, 어긋난 것만 하나씩 다시 듣는다"""
         out, groups, sec = [None] * len(items), [[]], 0
@@ -283,8 +249,34 @@ class Checker:
         return out
 
 
-def save(a, path):
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '40k', str(path)], input=a.tobytes(), check=True)
+def save(a, path, rate='40k'):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, str(path)], input=a.tobytes(), check=True)
+
+
+def lift(a, semitones):
+    """높이만 조금 올린다 (PSOLA). 말 빠르기와 음색은 그대로다"""
+    if not semitones:
+        return a
+    call = parselmouth.praat.call
+    man = call(parselmouth.Sound(a.astype(np.float64), SR), 'To Manipulation', .01, 90, 700)
+    tier = call(man, 'Extract pitch tier')
+    call(tier, 'Multiply frequencies', 0, 1e9, 2 ** (semitones / 12))
+    call([tier, man], 'Replace pitch tier')
+    return call(man, 'Get resynthesis (overlap-add)').values[0].astype(np.float32)
+
+
+def remake(who, want):
+    """한국어 친구: 원본(CACHE/master)으로 게임에 쓸 mp3를 만든다"""
+    d = OUT / who
+    d.mkdir(parents=True, exist_ok=True)
+    have = [p for p in (CACHE / 'master' / who).glob('*.mp3') if p.stem in want]
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(lambda p: save(lift(load(p), LIFT[who]), d / p.name), have))
+    for old in d.glob('*.mp3'):
+        if old.stem not in want:
+            old.unlink()
+    write_list()
+    print(f'[{who}] 원본 {len(have)}개로 mp3를 만듦', flush=True)
 
 
 def write_list():
@@ -299,6 +291,7 @@ def main():
     ap.add_argument('--only', help='이 파일(json 배열)에 있는 문장만')
     ap.add_argument('--pitch', action='store_true', help='이미 있는 녹음 가운데 높이가 튀는 것도 다시 녹음한다')
     ap.add_argument('--again', action='store_true', help='녹음 기록에서 점검을 통과하지 못한 문장만 모아 한 번 더 녹음하고, 나아졌으면 바꾼다')
+    ap.add_argument('--make', action='store_true', help='녹음하지 않고, 한국어 원본에서 높이(LIFT)를 맞춘 mp3만 만든다')
     a = ap.parse_args()
     t0 = time.time()
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -306,9 +299,12 @@ def main():
     lines_ko = json.loads((HERE / 'lines_ko.json').read_text())
     rec = chk = None
     for who in a.who or VOICES:
-        d = OUT / who
+        d = CACHE / 'master' / who if who in KO else OUT / who      # 한국어는 원본을 따로 두고 --make로 mp3를 만든다
         d.mkdir(parents=True, exist_ok=True)
         want = {fnv(t): t for t in (lines_ko[who] if who in KO else lines['friend'] + lines['own'].get(who, []))}
+        if a.make:
+            remake(who, want)
+            continue
         if chk and chk.ko != (who in KO):
             chk = None
         for old in d.glob('*.mp3'):
@@ -316,7 +312,7 @@ def main():
                 old.unlink()
         only = set(json.loads(pathlib.Path(a.only).read_text())) if a.only else None
         log = CACHE / f'{who}.jsonl'
-        ref = pitches(sf.read(HERE / f'ref/{who}.wav')[0])[0]
+        ref = HZ.get(who) or pitches(sf.read(HERE / f'ref/{who}.wav')[0])[0]
         old_off, old = {}, {}
         if a.pitch:
             # 이미 다시 녹음해 본 문장은 또 하지 않는다
@@ -332,47 +328,11 @@ def main():
                 n[t] = n.get(t, 0) + 1
                 old[t] = max(old.get(t, rank), rank)
             old = {t: k for t, k in old.items() if (k[0] < 1 or k[1] < -.02) and n[t] < TRIES and fnv(t) in want}
-        todo = sorted((t for h, t in want.items() if (not (d / f'{h}.mp3').exists() or old_off.get(t) or t in old) and (not only or t in only)), key=lambda t: (tiny(t), len(t)))
+        todo = sorted((t for h, t in want.items() if (not (d / f'{h}.mp3').exists() or old_off.get(t) or t in old) and (not only or t in only)), key=len)
         print(f'[{who}] {len(want)}개 중 {len(todo)}개 새로 녹음', flush=True)
-        def keep(t, s, heard, w, off, log):
-            """전보다 나으면 저장하고, 기록은 늘 남긴다"""
-            rank = (s >= .85, -off, s)
-            if t not in old or rank > old[t]:
-                save(w, d / f'{fnv(t)}.mp3')
-            log.write(json.dumps({'text': t, 'score': round(s, 2), 'heard': heard, 'sec': round(len(w) / SR, 2), 'off': round(off, 2)}) + '\n')
-
-        if who in KO:
-            # 짧은 말은 다섯 개씩 이어 읽히고 나눈다. 묶음은 돌릴 때마다 달라진다
-            # 다시 녹음할 때(--again)는 긴 말도 세 개씩 같은 방법으로 읽힌다. LEAD 뒤에서는 높이가 가장 고르다
-            short = sorted((t for t in todo if tiny(t) or a.again), key=lambda t: (not tiny(t), 0 if tiny(t) else len(t) // 6, t[-1], fnv(f'{t}{int(t0)}')))
-            todo = [t for t in todo if t not in short]
-            few = sum(map(tiny, short))
-            groups = [short[i:min(i + GROUP, few)] for i in range(0, few, GROUP)] + [short[i:i + 3] for i in range(few, len(short), 3)]
-            for i in range(0, len(groups), 12):
-                if time.time() - t0 > a.minutes * 60:
-                    write_list()
-                    raise SystemExit(3)
-                rec, chk = rec or Recorder(), chk or Checker(True)
-                some, bad = groups[i:i + 12], []
-                wavs = rec.record(who, [LEAD + ' '.join(g) for g in some], int(time.time()))
-                with log.open('a') as f:
-                    for g, w in zip(some, wavs):
-                        w = tidy(np.asarray(w, np.float32))
-                        parts = cut(w, len(g))
-                        if parts is None:
-                            bad += g
-                            continue
-                        heard = chk.hear(w)
-                        for t, x, s in zip(g, map(tidy, parts), chk.shares(heard, [LEAD] + g)[1:]):
-                            off = pitch_off(x, ref)
-                            keep(t, s, heard, x, off, f)
-                            if s < .85 or off > .02:
-                                bad.append(t)
-                print(f'[{who}] 짧은 말 {sum(map(len, groups[:i + 12]))}/{len(short)}  {time.time() - t0:.0f}초  다시 들어 볼 것 {bad}', flush=True)
-        size = BATCH
-        if who in KO:       # 한국어는 글자마다 소리가 길어서 긴 문장을 48개씩 묶으면 메모리(16GB)가 모자란다
-            size = BATCH if len(todo) and len(todo[0]) < 15 else 24
-        for i in range(0, len(todo), size):
+        # 한국어는 글자마다 소리가 길어서 긴 문장을 48개씩 묶으면 메모리(16GB)가 모자란다
+        n48 = sum(len(t) < 13 for t in todo) if who in KO else len(todo)
+        for i, size in [(i, BATCH) for i in range(0, n48, BATCH)] + [(i, 24) for i in range(-(-n48 // BATCH) * BATCH, len(todo), 24)]:
             if time.time() - t0 > a.minutes * 60:
                 write_list()
                 raise SystemExit(3)   # 시간이 되어 멈춤. 다시 돌리면 이어서 한다
@@ -394,7 +354,7 @@ def main():
                     if t in old_off and (s < .85 or -rank[1] >= old_off[t]):
                         s, heard, rank = s, '(예전 녹음을 그대로 둠)', (0, -old_off[t])
                     elif t not in old or rank > old[t]:
-                        save(w, d / f'{fnv(t)}.mp3')
+                        save(w, d / f'{fnv(t)}.mp3', '128k' if who in KO else '40k')
                     f.write(json.dumps({'text': t, 'score': round(s, 2), 'heard': heard, 'sec': round(len(w) / SR, 2), 'off': round(-rank[1], 2)}) + '\n')
             print(f'[{who}] {min(i + size, len(todo))}/{len(todo)}  {time.time() - t0:.0f}초  다시 들어 볼 것 {left}', flush=True)
     write_list()
