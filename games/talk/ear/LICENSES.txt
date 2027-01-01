@@ -1,0 +1,26 @@
+enc.*.bin, dec.*.bin, words.json
+  Moonshine base (English), ONNX q8: https://huggingface.co/onnx-community/moonshine-base-ONNX
+  MIT License, Copyright (c) 2024 Useful Sensors Inc.
+  (split into 20 MB parts; words.json is the vocabulary taken from tokenizer.json)
+
+ko2/net.*.bin, ko2/info.json
+  SenseVoice Small (FunASR), ONNX int8: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+  converted by https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+  Copyright (C) 2023 Alibaba Group. FunASR Model Open Source License Agreement 1.1:
+  https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+  (changed: only the Korean part of the output vocabulary is kept, gzipped and split into 20 MB parts by tools/talk-ear/make_ko.py)
+
+ko/enc.*.bin, ko/dec.0.bin, ko/join.0.bin, ko/words.json
+  Zipformer transducer (Korean), ONNX int8: https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24
+  converted from https://huggingface.co/johnBamma/icefall-asr-ksponspeech-zipformer-2024-06-24
+  Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+  (split into 20 MB parts; words.json is the vocabulary taken from tokens.txt)
+
+ort.js, ort-wasm-simd.wasm
+  ONNX Runtime Web 1.18.0: https://github.com/microsoft/onnxruntime
+  MIT License, Copyright (c) Microsoft Corporation
+
+MIT License
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -22,30 +22,33 @@ COLLECT = r"""
   const cleanText = s => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...')
     .replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
   const split = s => cleanText(s).split(/(?<=[.!?])\s+/).filter(Boolean);
-  const code = [...document.scripts].map(s => s.textContent).join('\n');
+  const code = window.gameCode;
   const ast = acorn.parse(code, { ecmaVersion: 'latest' });
-  const strings = [];
-  (function walk(n) {
+  // FRIENDS 안에 적은 말은 그 친구만 하므로 친구별로 모은다
+  const strings = [];   // [말, 친구 이름(모두 쓰는 말은 null)]
+  (function walk(n, who) {
     if (!n || typeof n !== 'object') return;
-    if (Array.isArray(n)) return n.forEach(walk);
-    if (n.type === 'Literal' && typeof n.value === 'string') strings.push(n.value);
-    if (n.type === 'TemplateLiteral') n.quasis.forEach(q => strings.push(q.value.cooked + (q.tail ? '' : '\u0000')));
-    for (const k in n) if (k !== 'type' && n[k] && typeof n[k] === 'object') walk(n[k]);
-  })(ast);
-  const out = new Set();
-  for (const s of strings) {
+    if (Array.isArray(n)) return n.forEach(x => walk(x, who));
+    if (n.type === 'VariableDeclarator' && n.id.name === 'FRIENDS') return n.init.properties.forEach(p => walk(p.value, p.key.name || p.key.value));
+    if (n.type === 'Literal' && typeof n.value === 'string') strings.push([n.value, who]);
+    if (n.type === 'TemplateLiteral') n.quasis.forEach(q => strings.push([q.value.cooked + (q.tail ? '' : '\u0000'), who]));
+    for (const k in n) if (k !== 'type' && n[k] && typeof n[k] === 'object') walk(n[k], who);
+  })(ast, null);
+  const out = new Set(), own = {};
+  for (const [s, who] of strings) {
     if (/[가-힣<>=\\|^$]/.test(s) || !/[a-z]/i.test(s)) continue;          // 한글, HTML, 정규식 조각은 뺀다
-    if (!/^[A-Z"'0-9]/.test(s.trim())) continue;                            // 대문자로 시작하는 말만
+    if (!/^[A-Z"'0-9{]/.test(s.trim())) continue;                            // 대문자로 시작하는 말만
     if (!/[.!?]$/.test(s.trim()) && !/[.!?]\s/.test(s)) continue;           // 문장 부호가 있는 말만
     for (const t of split(s)) {
       if (/[{}\u0000]/.test(t) || !/[.!?]$/.test(t) || !/[a-z]/i.test(t)) continue;  // 틀 글자가 남은 문장은 뺀다
-      out.add(t);
+      (who ? own[who] ||= new Set() : out).add(t);
     }
   }
   const v = window.voiceLines();
   const friend = new Set([...out, ...v.friend.flatMap(split)]);
   const kid = new Set(v.kid.flatMap(split));
-  return { friend: [...friend].sort(), kid: [...kid].sort() };
+  const only = Object.fromEntries(Object.entries(own).map(([k, v]) => [k, [...v].filter(t => !friend.has(t)).sort()]));
+  return { friend: [...friend].sort(), own: only, kid: [...kid].sort() };
 }
 """
 
@@ -54,9 +57,10 @@ with sync_playwright() as p:
     page = b.new_page()
     page.add_init_script("Object.defineProperty(window,'speechSynthesis',{value:undefined});")
     page.goto(URL)
+    page.evaluate("window.gameCode = [...document.scripts].map(s => s.textContent).join('\\n')")   # acorn을 넣기 전에 읽는다
     page.add_script_tag(path=str(HERE / 'node_modules/acorn/dist/acorn.js'))
     lines = page.evaluate(COLLECT)
     b.close()
 
 (HERE / 'lines.json').write_text(json.dumps(lines, ensure_ascii=False, indent=1))
-print(f"친구 문장 {len(lines['friend'])}개, 아이 문장 {len(lines['kid'])}개 → {HERE / 'lines.json'}")
+print(f"모든 친구 {len(lines['friend'])}개, 친구별 { {k: len(v) for k, v in lines['own'].items()} }, 아이 문장 {len(lines['kid'])}개 → {HERE / 'lines.json'}")
