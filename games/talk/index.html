@@ -511,6 +511,7 @@
   <script src="toot.js"></script>
   <script src="korean.js"></script>
   <script src="mimi.js"></script>
+  <script src="maths.js"></script>
   <script src="ear/ear.js"></script>
   <script>
     // ───────────────────────── 캐릭터 그림 ─────────────────────────
@@ -762,7 +763,7 @@
     const ORD_EN = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
     // ───────────────────────── 자주 쓰는 말 알아듣기 ─────────────────────────
-    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY, TOOT = window.TALK_TOOT, KO = window.TALK_KO, MIMI = window.TALK_MIMI;
+    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY, TOOT = window.TALK_TOOT, KO = window.TALK_KO, MIMI = window.TALK_MIMI, MATH = window.TALK_MATH;
     KNOW.setup(norm);
     const RE = {
       yes: / (yes|yeah|yea|yep|yup|sure|of course|definitely|absolutely|let us|i do|i can|i have|i did|i am|i love|i like|ok|okay|uh huh|right|correct|totally|always|a lot) /,
@@ -1366,6 +1367,7 @@
     }
 
     const HANDLE = {
+      math: (t, q) => ({ ...mathMiss(q), strong: false }),
       name(t, q, raw) {
         const n = findName(t, raw) && (nameFixed ? userName : findName(t, raw));
         if (n) return { say: say('Nice to meet you, {name}! What a great name!', '만나서 반가워, {name}! 정말 멋진 이름이다!', { name: n }), strong: true, setName: n, hop: true };
@@ -1687,6 +1689,7 @@
     const FAMILY = '엄마,아빠,엄마랑,아빠랑,오빠랑,언니랑,누나랑,동생이랑,할머니,할아버지,친구,친구랑,친구들이랑,혼자'.split(',');
     function hintsKo() {
       if (!cur || ['name', 'petname'].includes(cur.type)) return [];
+      if (cur.type === 'math' && !cur.menu) return [...MATH.KO_WORDS, '몰라', '그만', '모르겠어'];
       if (cur.type === 'riddle') return [...new Set([...cur.sug.map(([, ko]) => KO.word(ko) || ko), '몰라', '아니', '알려 줘'])].filter(w => KO.bare(w).length < 9);
       const cats = [].concat(cur.cat || [], ...(cur.ans || []).map(a => (a.on && a.on.cats) || []));
       const sug = [cur.sug, cur.A && cur.A.sug].flatMap(l => l || []).map(([, ko]) => KO.word(ko) || ko.replace(/[.!?~]/g, '').trim()).filter(w => KO.bare(w).length < 9);
@@ -1726,6 +1729,7 @@
     }
     // 음성 인식 후보 가운데 하나를 고른다: 아는 낱말로 된 말 > 질문에 맞는 말 > 인식기가 앞세운 말
     function pickHeard(heard) {
+      if (cur && cur.type === 'math' && !cur.menu) return pickNumber(heard);
       if (isKo()) return pickHeardKo(heard);
       const texts = [...new Set(heard.map(surely))];
       const naming = cur && ['name', 'petname'].includes(cur.type);
@@ -1788,6 +1792,72 @@
       const re = wrong ? new RegExp(`\\b${esc(wrong)}\\b`, 'i') : (SOUNDS.find(([, to]) => to === right) || [])[0];
       return re && re.test(lastText) ? lastText.replace(re, right) : right;
     }
+    // ── 더하기·빼기·곱하기 퀴즈 ── 문제와 숫자 읽기는 maths.js. q.s = 이번 놀이 { op, lv, n, streak, asked }
+    // respond는 후보를 고르면서 여러 번 불리므로 여기서는 아무것도 바꾸지 않고, 바꿀 것은 apply에 담아 handleInput에서 한 번만 한다
+    const MATH_KEY = 'talk-math', MATH_SET = 5;
+    let numberUnsure = false;   // 마이크로 들은 숫자가 확실하지 않다
+    function mathLevel() {
+      const [g, lv] = (load(MATH_KEY) || '').split(',').map(Number);
+      return g === level && lv >= 1 && lv <= 7 ? lv : [1, 2, 2, 5, 5, 6, 6][level] || 1;
+    }
+    const mathNext = s => { const q = MATH.next(s.lv, s.op, s.asked); return { ...q, s }; };
+    function mathStart(op, hello = pick(MATH.LINES.start)) {
+      return { say: hello, then: 'next', follow: mathNext({ op, lv: mathLevel(), n: 0, streak: 0, asked: new Set() }), hop: true, strong: true };
+    }
+    function mathTurn(raw, t) {
+      const q = cur, ko = isKo(), b = KO.bare(raw), want = MATH.want(raw, t), M = MATH.LINES;
+      if (q.type !== 'math') return want && mathStart(want.op);
+      const stop = /그만|안할|싫어|재미없|다했/.test(b) || !ko && / (stop|no more|all done|no math|not now|enough|boring) /.test(t);
+      const stopped = { say: pick(M.stop), then: 'next', strong: true };
+      if (q.menu) {
+        if (stop || (ko ? /^(?:아니|아냐|싫)/.test(b) : RE.no.test(t) && !/ why not /.test(t))) return stopped;
+        if (want || (ko ? /^(?:응|어|네|그래|좋아|더|할래|해볼래|또|하자)/.test(b) : RE.yes.test(t) || / (more|again|why not) /.test(t))) return mathStart(want && want.op);
+        return null;
+      }
+      const s = q.s, step = (lv, dir) => MATH.step(lv, dir, s.op);
+      const go = (say, lv, right) => {
+        const n = s.n + 1, to = { ...s, n, lv, streak: !right ? 0 : lv > q.lv ? 0 : s.streak + 1, asked: new Set([...s.asked, q.mid]) };
+        return { say, then: 'next', strong: true, hop: right, solved: true, follow: n % MATH_SET ? mathNext(to) : MATH.MORE, apply: () => { if (!s.op) save(MATH_KEY, `${level},${lv}`); } };
+      };
+      const reveal = () => go(join(pick(M.learn), q.done), step(q.lv, -1), false);
+      const again = (say, apply, o) => ({ say: pick(say), then: 'same', strong: true, apply, ...o });
+      const got = numberUnsure ? null : MATH.read(raw, ko);
+      const dunno = /몰라|모르|글쎄|알려|도와|어려/.test(b) || !ko && (RE.dunno.test(t) || / (help|tell me|too hard|give up) /.test(t));
+      if (dunno) return q.wrong || q.seen ? reveal() : again(M.help, () => { q.seen = true; });
+      if (stop) return stopped;
+      if (got && !(MATH.twins(got.n, q.ans))) {
+        if (got.n === q.ans) {
+          const up = s.streak >= 1 && step(q.lv, 1) > q.lv, say = join(pick(M.right), q.done);
+          return go(up && (s.n + 1) % MATH_SET ? join(say, pick(M.up)) : say, up ? step(q.lv, 1) : q.lv, true);
+        }
+        return q.wrong ? { ...reveal(), wrong: true } : again(M.hint, () => { q.wrong++; q.seen = true; }, { wrong: true });
+      }
+      if (want) return mathStart(want.op);
+      if (got || numberUnsure) return mathMiss(q);
+      if (RE.bye.test(t) || RE.repeat.test(t) || KNOW.wantTopic(t) || DAILY.start(ko ? norm(KO.toEnglish(raw) || PLAIN) : t) || (ko ? /잘가|안녕|다시(?:말|들)|뭐라고|이야기|얘기/.test(b) || KO.isAsk(raw) || raw.trim().split(/\s+/).length > 3 : looksLikeQuestion(raw, t) || t.trim().split(' ').length > 3)) return null;
+      return mathMiss(q);
+    }
+    // 숫자를 못 알아들었다: 틀렸다고 하지 않고 다시 묻는다. 세 번째에는 답을 함께 알아보고 넘어간다
+    function mathMiss(q) {
+      if (q.menu) return { say: L.so2, then: 'next', loose: true };
+      if (q.miss >= 2) return { say: join(pick(MATH.LINES.learn), q.done), then: 'next', strong: true, solved: true, follow: mathNext({ ...q.s, asked: new Set([...q.s.asked, q.mid]) }) };
+      return { say: pick(q.miss ? MATH.LINES.tap : MATH.LINES.unclear), then: 'same', strong: true, retry: true, unheard: true, apply: () => { q.miss++; } };
+    }
+    // 들은 후보에서 숫자를 고른다. 정답이 무엇인지에 맞추지 않는다. 후보끼리 숫자가 다르고 그 가운데 정답이 있으면 확실하지 않은 것으로 본다
+    function pickNumber(heard) {
+      const ko = isKo(), texts = heard.map(s => s.trim()).filter(Boolean), reads = texts.map(s => MATH.read(s, ko));
+      let top = reads[0], other = reads.find(x => x && top && x.n !== top.n);
+      const word = n => ko ? String(n) : cap(NUM_EN[n] || String(n));
+      if (ko && heard.fixes) {
+        const all = heard.fixes.filter(f => f.all).map(f => ({ ...MATH.read(f.text, true), off: f.off })).filter(f => f.n !== undefined).sort((x, y) => x.off - y.off), best = all[0], next = best && all.find(f => f.n !== best.n);
+        const clear = best && best.off < 1.1 && (!next || next.off - best.off > .4);
+        if (!top && clear && (KO.bare(texts[0]).length < 3 || !KO.toEnglish(texts[0]))) top = { n: best.n, sure: true };
+        else if (top && best && best.n !== top.n && best.off < 1.1) { const mine = all.find(f => f.n === top.n); if (!mine || mine.off - best.off > .4) other = best; }
+      }
+      if (!top) return texts[0] || '';
+      if (other && (!top.sure || other.n === cur.ans || other.off !== undefined)) numberUnsure = true;
+      return numberUnsure ? texts[0] : reads[0] && reads[0].sure ? texts[0] : word(top.n);
+    }
     function respond(raw) {
       if (isKo()) return respondMimi(raw);
       const fixed = corrected(norm(raw));
@@ -1810,6 +1880,8 @@
       if (secret) return { say: secret, then: 'next', strong: true };
       // 이름을 묻지 않았을 때 "My name is …"라고 해도 이름으로 듣는다 (잘못 들은 이름을 말로 고칠 수 있게)
       if (!nameQ && / my name is [a-z]/.test(t)) return { ...HANDLE.name(t, q, raw), then: 'same', prefix: L.so };
+      const math = !nameQ && !isKo() && mathTurn(raw, t);
+      if (math) return math;
       const want = !nameQ && KNOW.wantTopic(t);
       if (want) return { say: KNOW.intro[want], then: 'next', theme: want, hop: true, strong: true };
       const wantDaily = !nameQ && DAILY.want(t, used);
@@ -1931,6 +2003,8 @@
       if (!b) return { say: pick(L.empty), then: 'same' };
       const cared = KNOW.care(t);
       if (cared) return { say: cared, then: 'next', strong: true, serious: true };
+      const math = !nameQ && mathTurn(raw, t);
+      if (math) return math;
       const ask = KO.isAsk(raw) && !/^(?:응|어|네|아니)[ ,.!]+[^?]{0,4}알려/.test(raw), about = KO.aboutFriend(raw);
       if (/농담|수수께끼|난센스|넌센스|웃긴(이야기|얘기|거|말)|웃겨(줘|봐)|재밌는(이야기|얘기|거)해/.test(b) && !['riddle', 'open'].includes(q.type)) {
         const r = pickFun('j_');
@@ -2473,6 +2547,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       }
       const some = shuffle(Object.values(KNOW.scenes).flat().filter(fits)).slice(0, 10);
       const rest = shuffle([...general.slice(0, 14), ...some, ...daily, ASK_FIRST, ASK_FIRST]);
+      rest.splice(Math.min(rest.length, 5 + Math.floor(Math.random() * 4)), 0, MATH.OFFER);
       const quiz = rest.findIndex(q => q.type === 'quiz');
       if (first && quiz > 1) rest.splice(1, 0, rest.splice(quiz, 1)[0]);
       return first ? [...FIRST.filter(k => !(k === 'name' && userName)).map(k => forBand(Q[k])), ...rest] : rest;
@@ -2490,7 +2565,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           queue = buildQueue(false).filter(q => !['age', 'grade'].includes(q.key));
         }
         const q = queue.shift();
-        if (!used.has(q.id) && !(DAILY.isFun(q.id) && !isKo() && !voicedQ(q))) return q;
+        if (!used.has(q.id) && !(DAILY.isFun(q.id) && !isKo() && !voicedQ(q)) && !(q.menu && !voiced([q.say, q.ko], ...MATH.voiceLines()))) return q;
       }
     }
     // 나중에 다시 꺼낼 말을 적어 둔다 (이번 대화 동안만)
@@ -2558,10 +2633,10 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (q.type === 'ask') { if (!q.sug) q = askQ(q); if (prefix === L.yourTurn) prefix = null; }
       if (prefix === L.so && isKo()) prefix = ['', '자!'];
       if (q !== cur) tries = 0;
-      if (q.type === 'daily' || q.type === 'riddle') used.add(q.id);
+      if (q.type === 'daily' || q.type === 'riddle' || q.menu) used.add(q.id);
       cur = q;
       const id = chatId;
-      propEl.innerHTML = q.prop ? PROPS[q.prop] : '';
+      propEl.innerHTML = q.mid ? MATH.picture(q, false, level > 2 && !q.seen) : q.prop ? PROPS[q.prop] : '';
       renderChoices(q.sug || []);
       setBusy(true);
       hintEl.textContent = '잘 들어 보세요 👂';
@@ -2636,6 +2711,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (r.theme) { chatTheme = r.theme; queue = buildQueue(false); }
       if (r.setName && !nameFixed) setName(isKo() ? 'ko' : 'en', r.setName, false);
       if (r.retry) tries++;
+      if (r.solved) propEl.innerHTML = MATH.picture(cur, true);
+      if (r.apply) r.apply();
+      numberUnsure = false;
       if (r.then === 'end') return farewell();
       if (r.hop) hop();
       // 대꾸하는 동안 다음에 할 만한 질문의 녹음을 받아 둔다
@@ -2675,7 +2753,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         if (i > 0) queue.unshift(queue.splice(i, 1)[0]);
       }
       if (r.mem) remember(r.mem);
-      if (r.defer) queue.splice(3, 0, cur);
+      if (r.defer && cur.type !== 'math') queue.splice(3, 0, cur);
       if (funTime(r, text)) {
         if (!r.follow) {
           const kind = isKo() || lastFun === 'g_' ? 'j_' : 'g_', fun = pickFun(kind) || pickFun(kind === 'g_' ? 'j_' : 'g_');
@@ -2706,7 +2784,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     // 이번 대답 뒤에 장난을 칠 때인지. 슬프거나 아프거나 진지한 이야기 중에는 하지 않는다
     function funTime(r, text) {
       if (r.serious) funAt = Infinity;
-      return answered >= funAt && !DAILY.isFun(cur.id) && !DAILY.isFun(r.follow && r.follow.id)
+      return answered >= funAt && cur.type !== 'math' && !(r.follow && r.follow.type === 'math') && !DAILY.isFun(cur.id) && !DAILY.isFun(r.follow && r.follow.id)
         && ![cur.id, r.follow && r.follow.id].some(id => SERIOUS.test(id || '')) && !RE.neg.test(isKo() ? ` ${KO.toEnglish(text)} ` : norm(text));
     }
     function puff() {
@@ -2792,7 +2870,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       for (const q of [WHY_Q, PETNAME_Q, PETKIND_Q, MORE_Q]) addSug(q);
       const more = KNOW.voiceLines(), day = DAILY.voiceLines();
       kid.add(ASK_SKIP[0]);
-      return { friend: [...friendSay, ...more.friend, ...day.friend], kid: [...kid, ...more.kid, ...day.kid] };
+      return { friend: [...friendSay, ...MATH.voiceLines().map(l => l[0]), ...more.friend, ...day.friend], kid: [...kid, ...more.kid, ...day.kid] };
     };
 
     // 한국어 친구가 할 말 가운데 자료와 틀에서 나오는 것 (코드에 적은 짝은 voice_lines_ko.py가 모은다)
@@ -2804,6 +2882,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       for (const q of Object.values(DAILY.nodes)) if (!/^[jg]_/.test(q.id)) q3(q);
       for (const r of [...DAILY.starts, ...DAILY.asks, ...DAILY.chats, ...DAILY.misc]) line(r.say);
       for (const l of [...DAILY.bridge, ...Object.values(KNOW.intro), ...KNOW.CARE.map(c => c.say), ...Object.values(FALLBACK.LINES).flat(), KNOW.LINES.noMore]) line(l);
+      MATH.voiceLines().forEach(line);
       const F = MIMI.friend, M = MIMI.lines;
       for (const l of [F.hello, F.welcome, F.bye, F.cant, ...Object.values(F.profile), ...Object.values(F.react), ...MIMI.openers, ...Object.values(M).flatMap(x => Array.isArray(x[0]) ? x : [x]), ...MIMI.asks.map(a => a[1]), ...MIMI.chats.map(a => a[1])]) line(l);
       for (const q of [...Object.values(F.own), ...MIMI.riddles, MIMI.again, MIMI.yours, MIMI.told]) q3(q);
@@ -2887,7 +2966,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     const EAR_LABEL = { open: '마이크 켜는 중…', listen: '지금 말해요!', hear: '알아듣는 중…' };
     const LOAD_NOTE = '처음 한 번만 준비해요. 그동안 글자로 쓰거나 예시를 눌러도 돼요.', loadNote = () => `${LOAD_NOTE} (약 ${EAR.size()}MB, 와이파이에서 받으세요)`;
     let earFails = 0, reasked = false, askedAgainAt = -9;
-    const lostKo = s => { if (['name', 'petname', 'riddle'].includes(cur.type)) return false; const r = respond(s); return !KO.isAsk(s) && (!r.strong || !!r.loose) && !KO.toEnglish(s); };
+    const lostKo = s => { if (['name', 'petname', 'riddle', 'math'].includes(cur.type)) return false; const r = respond(s); return !KO.isAsk(s) && (!r.strong || !!r.loose) && !KO.toEnglish(s); };
     async function sayAgainPlease(text, why) {
       EAR.note({ asked: cur.say, picked: text, reply: `(${why} 다시 물음) ${swapped(L.oncemore)[0]}` });
       stopWaiting();
@@ -2975,7 +3054,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           // 마이크가 켜지기 전에 말해 앞이 잘린 것 같고 뜻도 모르겠으면, 엉뚱하게 대답하지 않고 한 번만 다시 말해 달라고 한다
           if (r.clipped && !reasked && cur && !busy) {
             const a = respond(best);
-            if (!a.strong || a.loose || a.off) return sayAgainPlease(best, '앞이 잘린 것 같아');
+            if (!a.strong || a.loose || a.off || a.wrong || a.unheard) { numberUnsure = false; return sayAgainPlease(best, '앞이 잘린 것 같아'); }
           }
           // 미미: 한마디도 못 알아들었으면 아는 척하지 않고 한 번만 다시 묻는다. 바로 앞 질문에서도 되물었으면 그냥 넘어간다
           if (isKo() && !reasked && cur && !busy && answered - askedAgainAt > 1 && lostKo(best)) { askedAgainAt = answered; return sayAgainPlease(best, '못 알아들어'); }
