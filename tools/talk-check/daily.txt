@@ -108,3 +108,16 @@ k_when :: my mom reads to me => -
 ! nobody plays with me
 ! my dad can't play with me
 my mom is working => f_hug
+
+# 농담과 방귀 장난
+j_dino :: A dino snore => j_yours
+j_cow :: To the movies => j_yours
+j_clock :: It's a clock => j_yours
+j_comb :: A shark! => j_yours
+j_chair :: Buy a new chair => j_yours
+j_toot :: It's a fart => j_yours
+g_hear :: You farted! => -
+g_who :: Not me! => -
+g_who :: It was me! => -
+g_smell :: Pizza? => -
+j_yours :: No => -
