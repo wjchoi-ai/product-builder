@@ -61,7 +61,8 @@ ONE = {
         pivots=((540, 330), (965, 340)),
         # 한쪽 눈은 털에 가려 보이지 않아서, 두 눈 자리를 털로 덮고 토리·토희처럼 게임이 눈을 그린다
         eyes=((568, 466), (880, 439)), cover=(((566, 480), (640, 440), 36), ((887, 428), (840, 345), 34)),
-        nose_bottom=(745, 610), scale=.54, light=(.8, .4, 110), tint=(5, 5, -7), mouth=86),
+        nose_bottom=(745, 610), scale=.54, light=(.8, .4, 110), tint=(5, 5, -7), 
+        mouth=68, lip=21, bend=15, opening=(4, 21, 41)),      # 얼굴에 견준 입 크기를 토리·토희에 맞춘다
 }
 rng = np.random.default_rng(3)
 
@@ -292,8 +293,8 @@ def build_one(name):
     face, ha = turn(face), np.clip(turn(ha), 0, 1)
     nx, ny = pt(c['nose_bottom'])
     width = c.get('mouth', 112)
-    for i, op in enumerate((5, 34, 64)):
-        r, al = mouth(face, ha, (nx, ny + 30), width, 26, op)
+    for i, op in enumerate(c.get('opening', (5, 34, 64))):
+        r, al = mouth(face, ha, (nx, ny + c.get('lip', 30)), width, c.get('bend', 26), op)
         if i:                                   # 입 둘레만 남긴다
             box = np.zeros(shape, 'float32')
             cv2.rectangle(box, (int(nx - width - 6), int(ny - 4)), (int(nx + width + 6), int(ny + 210)), 1, -1)
