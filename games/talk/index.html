@@ -1699,6 +1699,7 @@
     // off는 글자 하나마다 덜 그럴듯한 정도다. 만든 목소리로 재 보니 맞는 낱말은 거의 1.1 아래, 다른 낱말은 거의 1.2 위였다
     function pickSpotted(texts, fixes) {
       const sure = s => { const r = respond(s); return r.strong && !r.loose; };
+      if (cur.type === 'riddle' && !cur.re) return texts.find(sure) || texts[0];   // "하나 더 할까?"에는 정답이 없다
       if (cur.type === 'riddle') return texts.find(s => cur.re.test(KO.bare(s))) || (fixes.find(f => f.off < 1.6 && cur.re.test(KO.bare(f.text))) || { text: texts[0] }).text;
       if (sure(texts[0])) return texts[0];
       const next = fixes.filter(f => f.all)[1], hit = fixes.find(f => (f.off < 1.1 || (f.all && f.off < 1.8 && f.word.length > 1 && (!next || next.off - f.off > .4))) && sure(f.text));
@@ -1714,7 +1715,8 @@
       if (yes) return yes;
       if (heard.fixes) return pickSpotted(texts, heard.fixes);
       if (cur.type === 'riddle') {
-        const hit = cur.re && texts.find(s => cur.re.test(KO.bare(s)));
+        if (!cur.re) return texts.find(s => { const r = respond(s); return r.strong && !r.loose; }) || texts[0];
+        const hit = texts.find(s => cur.re.test(KO.bare(s)));
         return hit || KO.near(texts[0], cur.sug.map(([, ko]) => [KO.bare(ko), ko]), .42) || texts[0];
       }
       let best = texts[0], top = -9;
@@ -1732,6 +1734,8 @@
       if (cur && cur.type === 'math' && !cur.menu) return pickNumber(heard);
       if (isKo()) return pickHeardKo(heard);
       const texts = [...new Set(heard.map(surely))];
+      // 층을 묻는 질문: "tenth floor"를 tinfoil, tad floor, tanned floor로 적는다
+      if (cur && / what floor /.test(norm(cur.say)) && !/ (\d+\w*|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\w+teenth|eleventh|twelfth|top|ground) /.test(norm(texts[0]))) texts[0] = texts[0].replace(/\btin ?foil\b|\b(?:t[aei]n|tad|tanned|tents?) (?:floor|four|for)\b/i, 'tenth floor');
       const naming = cur && ['name', 'petname'].includes(cur.type);
       let best = texts[0], low = Infinity;
       // 앞에 다른 소리가 섞였을 때를 위해 마지막 문장만으로도 견준다 ("Is it on now? A bunny!")
@@ -1749,8 +1753,9 @@
         if (cost < low) { low = cost; best = text; }
       });
       if (!cur || naming) return best;
-      const r = respond(best);
-      return ((!r.strong || r.loose) && nearAnswer(texts)) || best;
+      const r = respond(best), lost = !r.strong || r.loose;
+      // 뒤 후보를 골라도 질문에 맞는 대답이 아니면 바꿀 까닭이 없다 ("Yooo!" → "Yuck!")
+      return (lost && nearAnswer(texts)) || (lost ? texts[0] : best);
     }
     // 수를 묻는 질문에서 수로 들어야 할 낱말 ("What floor do you live on?"에 "Pen" → "Ten")
     const NUM_SOUNDS = [[/^(won|juan)$/, 'One'], [/^(to|too|do)$/, 'Two'], [/^(tree|free|three's)$/, 'Three'], [/^(for|four's|poor|full)$/, 'Four'], [/^(pie|fine|file|pipe|fire)$/, 'Five'], [/^(sick|sex|six's|seeks)$/, 'Six'], [/^(ate|eat|age)$/, 'Eight'], [/^(nice|line|mine|night)$/, 'Nine'], [/^(pen|penn|pan|tan|den|than|then|hen)$/, 'Ten']];
@@ -1975,7 +1980,7 @@
         if (o) return { ...o, say: back && o.back ? join(o.say, o.back) : o.say, then: 'next', follow: DAILY.follow(o.next, t, used), defer: q.type === 'topic', strong: true, off: true };
       }
       if (q.type === 'daily' && !back && !isQ) {
-        const plain = /^ (yes|yeah|yep|okay|ok|good|no|nope|nah)( thank you| thanks)? $/.test(t) && !q.ans.some(a => a.on && (a.on.yes || a.on.no));
+        const plain = /^ (yes|yeah|yep|okay|ok|good|no|nope|nah|nothing|nobody|no one|none|no thing)( thank you| thanks)? $/.test(t) && !q.ans.some(a => a.on && (a.on.yes || a.on.no));
         const small = !plain && DAILY.small(t);
         return { ...h, say: plain ? L.so2 : small || h.say, strong: !!small, then: 'next', follow: DAILY.follow(h.next, t, used), note: n >= 4 && !small };
       }
@@ -2069,7 +2074,7 @@
       if (q.id === 'j_again') {
         if (/내가|문제낼|낼래|나도/.test(b)) return next({ follow: MIMI.yours });
         if (no) return next({ say: MIMI.lines.riddleNo });
-        if (/^(?:응|어|네|그래|좋아|하나더|또|더|할래|해줘|수수께끼|농담|재밌)/.test(b)) { const r = pickFun('j_'); return next({ say: r ? pick(MIMI.openers) : MIMI.lines.riddleNo, follow: r }); }
+        if (/^(?:응|어|네|그래|좋아|또|더|할래|해줘|수수께끼|농담|재밌)|하나더|더해|더줘/.test(b)) { const r = pickFun('j_'); return next({ say: r ? pick(MIMI.openers) : MIMI.lines.riddleNo, follow: r }); }
         return next({ say: L.so2, loose: true });
       }
       if (q.id === 'j_yours') return no || /몰라|모르/.test(b) ? next({ say: MIMI.lines.noRiddle }) : next({ follow: MIMI.told });
@@ -2326,7 +2331,7 @@
     // 말이 끝나면 풀리는 Promise. 문장마다 녹음 파일이 있으면 그것을, 없으면 브라우저 음성을 쓴다
     // 끝 신호가 오지 않아도 글자 수에 맞춘 시간이 지나면 넘어간다
     // who: 녹음 폴더(tori, tohee, 아이가 누른 예시 답은 kid: 아직 녹음이 없어 소리 내지 않음), fallback: 녹음이 없을 때 브라우저 음성으로 읽을지
-    function speak(text, { who = null, voice = null, pitch = 1, rate = 1, talker = null, fallback = true } = {}) {
+    function speak(text, { who = null, voice = null, pitch = 1, rate = 1, talker = null, fallback = true, turn = false } = {}) {
       const id = ++speakId;
       return new Promise(resolve => {
         let done = false, i = 0;
@@ -2358,6 +2363,7 @@
             if (voice) u.voice = voice;
             u.pitch = pitch;
             u.rate = rate * .95;
+            u.onstart = hushOff;
             u.onend = u.onerror = next;
             keep.push(u);
             if (keep.length > 20) keep.shift();
@@ -2403,7 +2409,7 @@
               player.playbackRate = rate;
               player.preservesPitch = player.webkitPreservesPitch = true;
               const p = player.play();
-              if (p) p.catch(fail);
+              if (p) p.then(hushOff, fail);
             };
             start(ready.get(src) || src, true);
           } else if (!fallback || (clips && clips[who] && (isKo() ? s.length <= 9 : s.split(' ').length <= 3))) {
@@ -2412,6 +2418,9 @@
             tts(s);
           }
         }
+        // 다음이 아이 차례면 마지막 문장을 말하는 동안 소리 길 깨우는 소리를 미리 끈다. 마이크를 켜기 직전에 끄면 아이폰이 마이크를 1초쯤 늦게 켜는 듯하다
+        // (이 소리를 쓰기 전 기록은 0.22초, 쓴 뒤로는 1초 안팎)
+        const hushOff = () => { if (turn && i >= parts.length) setTimeout(() => { if (id === speakId && !done) hush.pause(); }, 300); };
         const begin = () => {
           if (id === speakId && talker) talker.classList.add('talking');
           next();
@@ -2521,7 +2530,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     const KO_FIX = new Map(MIMI.fix), fixKo = s => { for (const [a, b] of KO_FIX) s = s.replace(a, b); return s; };
     // 한국어로 말하는 친구는 두 줄 가운데 한국어만 쓴다
     const swapped = line => { if (isKo()) { const s = fixKo(line[1]); return [s, '']; } for (const [en, ko, en2, ko2] of friend.swap || []) if (line[0].includes(en)) line = [line[0].replace(en, en2), line[1].replace(ko, ko2)]; return line; };
-    const charSay = (line, slow) => { line = swapped(line); showLine(line[0], line[1]); return speak(line[0], friendVoice(slow)); };
+    const charSay = (line, slow, turn) => { line = swapped(line); showLine(line[0], line[1]); return speak(line[0], { ...friendVoice(slow), turn }); };
 
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     // 질문 순서: 이름 → 기분 → (나머지 섞기, 이 친구의 놀이 문제 하나는 앞쪽에)
@@ -2641,7 +2650,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       setBusy(true);
       hintEl.textContent = '잘 들어 보세요 👂';
       const line = prefix ? join(prefix, [q.say, q.ko]) : [q.say, q.ko];
-      const ok = await charSay(line, slow);
+      const ok = await charSay(line, slow, true);
       if (ok && id === chatId) { setBusy(false); startWaiting(); }
     }
 
@@ -2690,7 +2699,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       setBusy(true);
       meEl.textContent = text;
       hintEl.textContent = '';
-      const r = respond(text);
+      const r = safely(() => respond(text), { say: L.so2, then: 'next', loose: true });
       lastText = r.heardAs || text;
       // 아이가 누른 예시 문장을 아이 목소리로 한 번 읽어 준다 (따라 말하기). 녹음이 있는 문장만
       if (echo && !isKo() && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: rate(), fallback: false })) return;
@@ -2975,7 +2984,11 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const id = chatId;
       setBusy(true);
       heardEl.textContent = /앞이/.test(why) ? '‘딩’ 소리가 난 다음에 말해 주세요' : '';
-      if (await charSay(L.oncemore) && id === chatId) { setBusy(false); startWaiting(); }
+      if (await charSay(L.oncemore, false, true) && id === chatId) { setBusy(false); startWaiting(); }
+    }
+    // 고르거나 대답을 정하다 오류가 나도 대화가 멈추지 않게 한다. 까닭은 듣기 기록에 남긴다
+    function safely(run, otherwise) {
+      try { return run(); } catch (e) { console.error(e); numberUnsure = false; EAR.note({ why: `게임 오류 ${e.message}` }); return otherwise; }
     }
     function listen() {
       if (rec || !Rec || !cur) return;
@@ -3006,7 +3019,15 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           if (state === 'listen') watchDeaf(); else clearTimeout(deaf);
         };
         // 짧은 소음이나 잘 안 들린 말을 모델이 "You"로 적는 버릇이 있다. 질문에 맞는 대답일 때만 받는다
-        r.accept = texts => isKo() ? KO.bare(texts[0]).length > 1 || !!yesKo(texts[0]) || respond(texts[0]).strong : !/^(you|thank you)\W*$/i.test(texts[0]) || texts.some(a => respond(a).strong);
+        // 그래도 말소리가 또렷하거나 두 번째로 들린 것이면 아이가 정말 한 말로 보고 받는다 (선물을 묻는 질문에 "You!"라고 네 번 말한 기록)
+        const real = texts => isKo() ? KO.bare(texts[0]).length > 1 || !!yesKo(texts[0]) || respond(texts[0]).strong : !/^(you|thank you)\W*$/i.test(texts[0]) || texts.some(a => respond(a).strong);
+        let refused = 0;
+        r.accept = (texts, { loud, peak }) => {
+          let yes = true;
+          try { yes = real(texts) || refused > 0 || (loud >= 450 && peak >= .04); } catch (e) { console.error(e); }
+          if (!yes) { refused++; EAR.note({ asked: cur && (isKo() ? cur.ko : cur.say), picked: texts[0], reply: '(말이 아닌 소리로 보고 다시 들음)' }); }
+          return yes;
+        };
         r.hints = () => isKo() ? hintsKo() : [];
         r.onmiss = () => { heardEl.textContent = '잘 안 들렸어요. 한 번 더 말해 볼까요?'; };
         r.onlevel = v => micBtn.style.setProperty('--lv', v.toFixed(2));
@@ -3050,10 +3071,10 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         micBtn.classList.remove('listening');
         micLabel.textContent = micText();
         if (finalAlts && finalAlts[0]) {
-          const best = pickHeard(finalAlts), asked = cur && cur.say;
+          const best = safely(() => pickHeard(finalAlts), finalAlts[0]), asked = cur && cur.say;
           // 마이크가 켜지기 전에 말해 앞이 잘린 것 같고 뜻도 모르겠으면, 엉뚱하게 대답하지 않고 한 번만 다시 말해 달라고 한다
           if (r.clipped && !reasked && cur && !busy) {
-            const a = respond(best);
+            const a = safely(() => respond(best), {});
             if (!a.strong || a.loose || a.off || a.wrong || a.unheard) { numberUnsure = false; return sayAgainPlease(best, '앞이 잘린 것 같아'); }
           }
           // 미미: 한마디도 못 알아들었으면 아는 척하지 않고 한 번만 다시 묻는다. 바로 앞 질문에서도 되물었으면 그냥 넘어간다
