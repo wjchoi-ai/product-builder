@@ -35,6 +35,9 @@ window.TALK_DAILY = (() => {
   }
   parse(D.threads);
   parse(D.recall, { recall: true });
+  // 농담(j_)과 방귀 장난(g_)은 "I don't know"라고 해도 정답을 들려준다
+  const isFun = id => /^[jg]_/.test(id || '');
+  for (const q of Object.values(nodes)) if (isFun(q.id) && q.id !== 'j_yours') q.reveal = q.ans.at(-1).say;
   const rules = src => lines(src).map(l => {
     const [left, next] = cut(l, ' > '), [re, en, ko] = cut(left, ' ~ ');
     return { re: rx(re), not: / not |\bno\b/.test(re.replace(/\(\?!.*?\)/g, '')), say: Object.assign([en, ko], { next: next || null }), next: next || null };
@@ -112,5 +115,5 @@ window.TALK_DAILY = (() => {
     // '{X}!'는 단어 사전에서 따로 녹음한다
     return { friend: friend.map(s => s.replace(/^\{X\}! /, '')), kid };
   }
-  return { nodes, threads, after: D.after, feelings: D.feelings, activities: D.activities, bridge: D.bridge, starts, asks, chats, setup, reply, follow, start, answer, chat, small, secret, lonely, want, openers, recall, canRecall, voiceLines };
+  return { nodes, threads, isFun, after: D.after, feelings: D.feelings, activities: D.activities, bridge: D.bridge, starts, asks, chats, setup, reply, follow, start, answer, chat, small, secret, lonely, want, openers, recall, canRecall, voiceLines };
 })();

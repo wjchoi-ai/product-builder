@@ -136,6 +136,9 @@
       background: #ffe66d; box-shadow: 0 0 40px 10px rgba(255, 230, 109, .7);
     }
     .scene.room .sun { display: none; }
+    /* 방귀 구름 */
+    .puff { position: absolute; left: calc(50% + 54px); bottom: 7%; z-index: 3; font-size: 52px; font-style: normal; pointer-events: none; animation: puff 1.3s ease-out forwards; }
+    @keyframes puff { from { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } to { opacity: 0; transform: translate(70px, -36px) scale(1.5); } }
     /* 토리의 방: 별이 보이는 창문과 포근한 바닥 */
     .scene.room { background: linear-gradient(#c9d3ee, #dfe4f6 66%, #b99f8c 66%, #a98d79); }
     .scene .window { display: none; }
@@ -502,6 +505,7 @@
   <script src="topics.js"></script>
   <script src="daily-data.js"></script>
   <script src="daily.js"></script>
+  <script src="toot.js"></script>
   <script src="ear/ear.js"></script>
   <script>
     // ───────────────────────── 캐릭터 그림 ─────────────────────────
@@ -751,7 +755,7 @@
     const ORD_EN = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
     // ───────────────────────── 자주 쓰는 말 알아듣기 ─────────────────────────
-    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY;
+    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY, TOOT = window.TALK_TOOT;
     KNOW.setup(norm);
     const RE = {
       yes: / (yes|yeah|yea|yep|yup|sure|of course|definitely|absolutely|let us|i do|i can|i have|i did|i am|i love|i like|ok|okay|uh huh|right|correct|totally|always|a lot) /,
@@ -992,6 +996,10 @@
       raw: [['{Raw}! Cool! I didn\'t know about that!', '{raw}? 멋지다! 그건 처음 들어 봐!'], ['{Raw}! That sounds great!', '오, {raw}! 좋은데!']],
       why: [['That makes sense!', '그렇구나!'], ['Good reason!', '좋은 이유다!'], ['I see! I like how you think.', '그렇구나! 네 생각 좋다.']],
       sticker: ["You're a great English talker! Here's a sticker for you!", '너 영어로 정말 말 잘한다! 스티커 줄게!'],
+      // 이야기하다 갑자기 뀌는 방귀. 💨 자리에서 소리가 난다 (toot.js)
+      toots: [['💨 Oops! Excuse me! Hee hee!', '💨 앗! 실례했어! 히히!'], ['Uh-oh! 💨 That was my tummy!', '어라! 💨 내 배에서 난 소리야!'], ['Wait, wait! 💨 Ahh, much better!', '잠깐, 잠깐! 💨 아, 시원하다!'], ['💨 Shh! Nobody heard that!', '💨 쉿! 아무도 못 들었지!']],
+      eww: [['Eww! Ha ha! You are so silly!', '으악! 하하! 너 정말 웃기다!']],
+      tootBack: [['💨 Oops! You made me toot, too!', '💨 앗! 너 때문에 나도 뀌었어!'], ["Ha ha! Toots are so funny! 💨 Excuse me!", '하하! 방귀는 정말 웃겨! 💨 실례했어!']],
       jokes: [
         ['What do you call a sleeping dinosaur? A dino-snore!', '잠자는 공룡을 뭐라고 부를까? 다이노-스노어! (snore는 "코 골기")'],
         ['Why are fish so smart? Because they live in schools!', '물고기는 왜 똑똑할까? 학교에 살거든! (물고기 떼도 school이라고 해)'],
@@ -1004,7 +1012,9 @@
     // 아무 질문에서나 알아듣는 짧은 말. then 'same'이면 같은 질문을 다시 한다
     const SMALL = [
       { re: / (stupid|dumb|idiot|shut up|hate you|you are ugly|bad rabbit|bad bunny|bad dog|bad puppy) |^ go away $/, say: () => ['Oh... that makes me a little sad. Let\'s use kind words, okay?', '아… 조금 슬퍼. 우리 고운 말 쓰자, 알았지?'] },
-      { re: / (joke|something funny|make me laugh) /, say: () => pick(L.jokes), hop: true },
+      { re: / (joke|jokes|riddle|something funny|make me laugh) /, say: () => pick(L.jokes), hop: true, joke: true },
+      { re: /^(?!.* do you ).* (fart|farts|farted|farting|toot|tooted) /, say: () => pick(L.tootBack), lines: () => L.tootBack, hop: true },
+      { re: /^(?!.* (do you|dog|cat|puppy|baby) ).* (poop|poo poo|booger|boogers) /, say: () => L.eww[0], lines: () => L.eww, hop: true },
       { re: / i love you /, say: () => ['Aww! I love you too, my friend!', '아잉! 나도 너 정말 좋아해, 친구야!'], hop: true },
       { re: / you are (so |really |very )?(cute|nice|funny|cool|smart|the best|awesome|pretty|sweet|kind|my best friend|my friend) /, say: () => ['Thank you! You are so nice!', '고마워! 너 정말 다정하다!'], hop: true },
       { re: /^ (thank you|thanks|thank you so much|thanks a lot)( tori| tory| tohee| gangi| gangy| kangi)? $/, say: () => ["You're welcome!", '천만에!'] },
@@ -1732,7 +1742,7 @@
       const n = t.trim() ? t.trim().split(' ').length : 0;
       const nameQ = ['name', 'petname'].includes(q.type);
       const cared = KNOW.care(t);
-      if (cared) return { say: cared, then: 'next', strong: true };
+      if (cared) return { say: cared, then: 'next', strong: true, serious: true };
       const lonely = DAILY.lonely(t);
       if (lonely) return { say: lonely.say, then: 'next', follow: DAILY.follow(lonely.next, t, used), strong: true };
       if (/ (because of you|because you are here) $/.test(t)) return { say: ['Aww! You make me so happy!', '아잉! 정말 기뻐!'], then: 'next', hop: true, strong: true };
@@ -1748,8 +1758,10 @@
       if (!n) return { say: pick(L.empty), then: 'same' };
       if (RE.bye.test(t)) return { then: 'end', strong: true };
       if (n <= 7 && RE.repeat.test(t)) return { say: pick(L.again), then: 'same', slow: true, strong: true };
-      for (const s of SMALL) if (s.re.test(t) && !(s.play && q.type === 'yesno') && !['fr_new', 'fr_sorry', 'fam_love'].includes(q.id)) {
+      for (const s of SMALL) if (s.re.test(t) && !DAILY.isFun(q.id) && !(s.lines && !voiced(...s.lines())) && !(s.play && q.type === 'yesno') && !['fr_new', 'fr_sorry', 'fam_love'].includes(q.id)) {
         if (s.play) return { say: ["Yay! Let's play a game!", '야호! 놀이하자!'], then: 'next', play: true, hop: true, strong: true, off: true };
+        const riddle = s.joke && pickFun('j_');
+        if (riddle) return { say: pick(L.sure), then: 'next', follow: riddle, hop: true, strong: true, off: true };
         return { say: s.say(), then: 'same', prefix: L.so, hop: s.hop, strong: true, off: true };
       }
       if (lastFact && KNOW.wantMore(t)) {
@@ -1759,6 +1771,12 @@
       if (RE.dunno.test(t) && n <= 6) {
         if (q.reveal) return { say: q.reveal, then: 'next', strong: true };
         return { say: pick(L.dunno), then: 'next', strong: true };
+      }
+      // 농담과 방귀 장난에는 "Pizza?"처럼 물어도, 아이가 농담을 해도 그대로 대답으로 받는다
+      if (DAILY.isFun(q.id)) {
+        const h = HANDLE.daily(t, q);
+        const more = q.id === 'j_yours' && / (more|another|again) /.test(t) ? pickFun('j_') : null;
+        return { ...h, then: 'next', strong: true, loose: !h.strong, follow: more || DAILY.follow(h.next, t, used) };
       }
       const isQ = looksLikeQuestion(raw, t);
       const h = HANDLE[q.type](t, q, raw);
@@ -2042,7 +2060,7 @@
     }
     if (synth) { pickVoices(); synth.addEventListener?.('voiceschanged', pickVoices); }
 
-    let speakId = 0;
+    let speakId = 0, endedAt = -1e9;   // endedAt: 앞말이 끝난 때
     const keep = [];   // 크롬에서 참조가 없으면 끝 신호가 오지 않는 문제를 막는다
     // 곧 할 말의 녹음을 미리 받아 두면 문장 사이, 대꾸와 다음 질문 사이가 끊기지 않는다
     const ready = new Map();   // 녹음 주소 → 받아 둔 파일(blob URL), 받는 중이면 ''
@@ -2091,7 +2109,7 @@
       const id = ++speakId;
       return new Promise(resolve => {
         let done = false, i = 0;
-        const parts = sentences(text);
+        const parts = text.split('💨').flatMap((s, k) => [...(k ? ['💨'] : []), ...sentences(s)]);
         const est = Math.max(1200, cleanText(text).length * 80 / rate);
         const guard = setTimeout(() => finish(), est * 1.6 + 5000);
         function finish() {
@@ -2099,6 +2117,7 @@
           done = true;
           clearTimeout(guard);
           if (id === speakId) {
+            endedAt = performance.now();
             player.onended = player.onerror = null;
             hushTimer = setTimeout(closeSound, 1500);   // 바로 이어지는 말은 기다리지 않게 조금 더 틀어 둔다
           }
@@ -2130,6 +2149,16 @@
           if (done || id !== speakId) return finish();
           if (i >= parts.length) return finish();
           let s = parts[i++];
+          if (s === '💨') {
+            let over = false;
+            const go = () => { if (!over) { over = true; setTimeout(next, 250); } };
+            player.onended = player.onerror = go;
+            player.src = TOOT.url();
+            player.playbackRate = 1;
+            player.play().catch(go);
+            puff();
+            return;
+          }
           // 아이 이름은 녹음이 없으니 빼고 읽는다 ("Hi, Jiwoo!" → "Hi!")
           if (userName && s.includes(userName)) s = s.replace(new RegExp(`(,\\s*)?${esc(userName)}`), '').trim();
           if (!/[a-z]/i.test(s)) return next();
@@ -2167,7 +2196,8 @@
           next();
         };
         // 첫 인사는 누른 그 순간에 시작해야 아이폰에서 소리가 난다. 그 뒤로는 소리 길을 먼저 연다
-        if (soundOn) openSound().then(begin);
+        // 대꾸에 바로 이어지는 질문도 문장 사이만큼은 쉰다
+        if (soundOn) openSound().then(() => { const rest = 120 - (performance.now() - endedAt); rest > 0 ? setTimeout(begin, rest) : begin(); });
         else { soundOn = true; hush.play().catch(() => {}); begin(); }
       });
     }
@@ -2308,7 +2338,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           queue = buildQueue(false).filter(q => !['age', 'grade'].includes(q.key));
         }
         const q = queue.shift();
-        if (!used.has(q.id)) return q;
+        if (!used.has(q.id) && !(DAILY.isFun(q.id) && !voicedQ(q))) return q;
       }
     }
     // 나중에 다시 꺼낼 말을 적어 둔다 (이번 대화 동안만)
@@ -2337,6 +2367,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       meEl.textContent = '';
       heardEl.textContent = Rec ? '' : '이 브라우저는 말을 들을 수 없어요. 사파리나 크롬에서 열거나, 글자로 써 보세요.';
       answered = 0;
+      funAt = 3 + Math.floor(Math.random() * 3);
+      lastFun = '';
       gotSticker = false;
       chatTheme = theme;
       lastFact = null;
@@ -2474,8 +2506,44 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       }
       if (r.mem) remember(r.mem);
       if (r.defer) queue.splice(3, 0, cur);
+      if (funTime(r, text)) {
+        if (!r.follow) {
+          const kind = lastFun === 'g_' ? 'j_' : 'g_', fun = pickFun(kind) || pickFun(kind === 'g_' ? 'j_' : 'g_');
+          if (fun) { lastFun = fun.id.slice(0, 2); funGap(); return ask(fun); }
+        } else if (Math.random() < .5) {
+          const toots = L.toots.filter(l => voiced(l));
+          if (toots.length) { lastFun = 'g_'; funGap(); if (!await charSay(pick(toots))) return; }
+        }
+      }
       const ended = cur.type === 'daily' && !r.follow, q = r.follow || nextQ();
       ask(q, ended && !q.recall && q.type !== 'ask' && Math.random() < .3 ? pick(DAILY.bridge) : null);
+    }
+
+    // ── 농담과 방귀 장난 ── 자주 나오면 질리므로 몇 번 대답할 때마다 한 번씩만 깜짝 나온다
+    const SERIOUS = /^(f_(sad|better|angry|scared|sick|tired|rest|hungry)|b_rest|fr_sorry|r_(sad|tired))$/;
+    let funAt = 0, lastFun = '';
+    const funGap = () => { funAt = answered + 5 + Math.floor(Math.random() * 4); };
+    // 녹음이 없으면 갑자기 기기 음성이 나오므로 녹음된 대사만 쓴다
+    const voiced = (...lines) => !clips || !clips[friendKey] || lines.every(l => l[0].split('💨').flatMap(sentences).every(s => /[{}]/.test(s) || clipOf(friendKey, s)));
+    const voicedQ = q => voiced([q.say], ...q.ans.map(a => [a.say[0].replace(/^\{X\}! /, '')]));
+    function pickFun(kind) {
+      const all = Object.values(DAILY.nodes).filter(q => q.id.startsWith(kind) && q.id !== 'j_yours' && !used.has(q.id) && voicedQ(q));
+      return all.length ? pick(all) : null;
+    }
+    // 이번 대답 뒤에 장난을 칠 때인지. 슬프거나 아프거나 진지한 이야기 중에는 하지 않는다
+    function funTime(r, text) {
+      if (r.serious) funAt = Infinity;
+      return friend.lang !== 'ko' && answered >= funAt && !DAILY.isFun(cur.id) && !DAILY.isFun(r.follow && r.follow.id)
+        && ![cur.id, r.follow && r.follow.id].some(id => SERIOUS.test(id || '')) && !RE.neg.test(norm(text));
+    }
+    function puff() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const p = document.createElement('i');
+      p.className = 'puff';
+      p.textContent = '💨';
+      sceneEl.append(p);
+      hop();
+      setTimeout(() => p.remove(), 1400);
     }
 
     function hop() {

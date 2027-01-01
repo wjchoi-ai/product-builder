@@ -583,6 +583,58 @@ YES|every ~ It must be your best friend! ~ 정말 단짝이겠다! > t_name
 ? t_name ~ Does it have a name? ~ 이름이 있어? ~ Yes, it does!|응, 있어! ~ No, not yet.|아니, 아직.
 NO|yet ~ You can give it a name today! ~ 오늘 이름을 지어 줘! > fam_nice
 * ~ What a great name! ~ 정말 멋진 이름이다! > fam_nice
+
+= silly ~ fun ~ joke|jokes|riddle|riddles|funny things
+! j_dino ~ Joke time! What do you call a sleeping dinosaur? ~ 농담 시간! 잠자는 공룡을 뭐라고 할까? ~ A dino-snore!|다이노스노어! ~ A sleepy dino.|졸린 공룡.
+snore|snoring ~ Yes! A dino-snore! You got it! ~ 맞아! 다이노스노어! (snore는 코 골기) 맞혔어! > j_yours
+* ~ A dino-snore! Snore, snore! Ha ha ha! ~ 다이노스노어! (snore는 코 골기) 드르렁드르렁! 하하하! > j_yours
+! j_cow ~ Joke time! Where do cows go for fun? ~ 농담 시간! 소는 놀러 어디에 갈까? ~ To the farm?|농장? ~ To the moo-vies!|무우비관!
+moo|movie|movies|vies ~ Yes! To the moo-vies! You got it! ~ 맞아! 무우비관! (영화관 movies와 음매 moo) 맞혔어! > j_yours
+* ~ To the moo-vies! Moo, moo! Ha ha ha! ~ 무우비관! (영화관 movies와 음매 moo) 음매! 하하하! > j_yours
+! j_clock ~ Here is a riddle! What has two hands but can't clap? ~ 수수께끼야! 손은 두 개인데 손뼉을 못 치는 건? ~ A clock!|시계! ~ A robot?|로봇?
+clock|watch ~ Yes! A clock! You are so smart! ~ 맞아! 시계! (시곗바늘도 hand라고 해) 정말 똑똑하다! > j_yours
+* ~ It's a clock! Tick, tock! Hee hee! ~ 시계야! (시곗바늘도 hand라고 해) 똑딱똑딱! 히히! > j_yours
+! j_comb ~ Here is a riddle! What has many teeth but can't bite? ~ 수수께끼야! 이는 많은데 물지 못하는 건? ~ A comb!|빗! ~ A shark!|상어!
+comb|brush|hairbrush ~ Yes! A comb! You are so smart! ~ 맞아! 빗! 정말 똑똑하다! > j_yours
+shark|crocodile|dinosaur|lion|dog ~ Oh no, that one can bite! It's a comb! ~ 으악, 그건 물 수 있어! 정답은 빗이야! > j_yours
+* ~ It's a comb! It can't bite you! ~ 빗이야! 빗은 못 물어! > j_yours
+! j_towel ~ Here is a riddle! What gets wet when it makes you dry? ~ 수수께끼야! 너를 말려 주면서 자기는 젖는 건? ~ A towel!|수건! ~ A fish?|물고기?
+towel ~ Yes! A towel! You are so smart! ~ 맞아! 수건! 정말 똑똑하다! > j_yours
+* ~ It's a towel! Poor wet towel! ~ 수건이야! 불쌍한 젖은 수건! > j_yours
+! j_chair ~ Joke time! An elephant sits on your chair. What time is it? ~ 농담 시간! 코끼리가 네 의자에 앉았어. 무슨 시간일까? ~ Lunch time!|점심시간! ~ Time for a new chair!|새 의자를 살 시간!
+new|chair|buy|broken|fix ~ Yes! Time to get a new chair! Crash! ~ 맞아! 새 의자를 살 시간! 우당탕! > j_yours
+* ~ It's time to get a new chair! Crash! Ha ha ha! ~ 새 의자를 살 시간이야! 우당탕! 하하하! > j_yours
+! j_monkey ~ Joke time! What key can open a banana? ~ 농담 시간! 바나나를 까는 키는 무슨 키일까? ~ A monkey!|몽키! ~ A car key?|자동차 키?
+monkey ~ Yes! A mon-key! You got it! ~ 맞아! 몽키! (원숭이 monkey에 key가 들어 있어) 맞혔어! > j_yours
+* ~ A mon-key! Ooh ooh, ah ah! Ha ha ha! ~ 몽키! (원숭이 monkey에 key가 들어 있어) 우끼끼! 하하하! > j_yours
+! j_snow ~ Joke time! What does a snowman eat for breakfast? ~ 농담 시간! 눈사람은 아침으로 뭘 먹을까? ~ Ice cream!|아이스크림! ~ Snowflakes!|눈송이!
+snow|snowflake|flake ~ Yes! Snowflakes! You got it! ~ 맞아! 눈송이! (콘플레이크 같지?) 맞혔어! > j_yours
+ice|ice cream ~ Ooh, good idea! He eats snowflakes, too! ~ 오, 좋은 생각이야! 눈송이도 먹어! > j_yours
+* ~ Snowflakes! Crunch, crunch! Brrr! ~ 눈송이! (콘플레이크 같지?) 아삭아삭! 으, 추워! > j_yours
+! j_toot ~ Here is a riddle! You can hear it and smell it, but you can't see it. What is it? ~ 수수께끼야! 들리고 냄새도 나는데 안 보이는 건 뭘까? ~ A fart!|방귀! ~ Pizza?|피자?
+fart|toot|gas|fort ~ 💨 Yes! A toot! Pee-yew! You got it! ~ 💨 맞아! 방귀! 아이고 냄새! 맞혔어! > j_yours
+* ~ 💨 It's a toot! Pee-yew! Ha ha ha! ~ 💨 정답은 방귀! 아이고 냄새! 하하하! > j_yours
+? j_yours ~ Do you know a joke, too? ~ 너도 아는 농담 있어? ~ Yes! Listen!|응! 들어 봐! ~ No, tell me one more!|아니, 하나 더 해 줘! ~ Poop!|똥!
+more|another|again|you tell ~ Okay! I have so many jokes! Let me think of a new one. ~ 좋아! 나 농담 정말 많아! 새로 생각해 볼게. 
+poop|fart|toot|butt|pee ~ Ha ha ha! That's so silly! ~ 하하하! 정말 웃기다! 
+NO ~ That's okay! Making a funny face works, too! ~ 괜찮아! 웃긴 얼굴을 해도 돼! 
+* ~ Ha ha ha! You are so funny! ~ 하하하! 너 정말 웃기다! 
+? g_hear ~ 💨 Oops! Did you hear that? ~ 💨 앗! 너도 들었어? ~ You farted!|너 방귀 뀌었지! ~ Yes! Ha ha!|응! 하하! ~ No.|아니.
+not me ~ Okay, okay! It was me! Excuse me! ~ 알았어, 알았어! 나야! 실례했어! 
+you|fart|farted|toot|tooted|stinky|smell|stink ~ Hee hee! You got me! Excuse me! ~ 히히! 들켰다! 실례했어! 
+NO ~ Phew! It was a tiny, tiny toot! ~ 휴! 아주아주 작은 방귀였거든! 
+* ~ Hee hee! It was me! Everybody toots! ~ 히히! 나야! 누구나 방귀를 뀌어! 
+? g_who ~ 💨 Uh-oh! Who did that? ~ 💨 어라! 누가 뀌었지? ~ You did!|네가 그랬어! ~ Not me!|나 아니야! ~ It was me!|내가 그랬어!
+not me|not i|do not|NO ~ Hmm, was it the chair? Hee hee! Okay, it was me! ~ 음, 의자가 그랬나? 히히! 알았어, 나야! 
+you|tori|tohee|gangi ~ Hee hee! You got me! Excuse me! ~ 히히! 들켰다! 실례했어! 
+me|i|i did ~ You did? Ha ha! We are a toot team! ~ 너라고? 하하! 우리는 방귀 팀이네! 
+mom|dad|brother|sister|grandpa|grandma|baby ~ Ha ha ha! Don't tell them I said that! ~ 하하하! 내가 그랬다고 말하지 마! 
+* ~ It's a mystery! Hee hee! Okay, it was me! ~ 수수께끼네! 히히! 알았어, 나야! 
+? g_smell ~ 💨 Pee-yew! What is that smell? ~ 💨 아이고 냄새! 이게 무슨 냄새지? ~ It's your fart!|네 방귀야! ~ Stinky socks!|냄새나는 양말! ~ Pizza?|피자?
+fart|toot|farted|tooted|you|your ~ Hee hee! You got me! Excuse me! ~ 히히! 들켰다! 실례했어! 
+sock|feet|foot|shoe ~ Stinky socks? Ha ha! No, it was my toot! ~ 냄새나는 양말? 하하! 아니, 내 방귀였어! 
+@food ~ {X}! No, silly! It was my toot! ~ {x}? 아니야! 내 방귀였어! 
+* ~ It was my toot! Open the window! Hee hee! ~ 내 방귀였어! 창문 열어! 히히! 
 `,
 
   // 아이가 먼저 꺼내는 말 (norm을 거친 글에 맞는 정규식 ~ 대꾸 ~ 뜻 > 이어서 물을 질문). 위에서부터 맞는 것을 쓴다
