@@ -524,14 +524,14 @@
       // 강이는 눈도 그림 층(eyel, eyer)이다
       gangi: { size: [673, 985], pivots: [[181.6, 154.5], [525.6, 137.2]],
         box: { head: [165, 2, 385, 437], eyel: [195, 149, 36, 53], eyer: [444, 147, 39, 54], mouth1: [251, 371, 140, 83], mouth2: [251, 371, 140, 99], earl: [87, 119, 122, 251], earr: [493, 91, 123, 305], body: [1, 343, 670, 640] } },
-      mimi: { size: [520, 855], eyes: [[146.9, 148.3], [316.0, 148.5]], pivots: [[138.3, 73.8], [366.4, 99.2]],
-        box: { head: [103, 1, 274, 311], mouth1: [184, 230, 103, 97], mouth2: [184, 230, 103, 114], earl: [2, 42, 158, 518], earr: [328, 61, 190, 455], body: [59, 209, 423, 644] } }
+      mimi: { size: [520, 855], eyes: [[146.9, 148.3], [316.0, 148.5]], eyeSize: .7, pivots: [[138.3, 73.8], [366.4, 99.2]],
+        box: { head: [103, 1, 274, 311], mouth1: [193, 230, 85, 90], mouth2: [193, 230, 85, 101], earl: [2, 42, 158, 518], earr: [328, 61, 190, 455], body: [59, 209, 423, 644] } }
     };
     function bunnySVG(name) {
-      const { size: [W, H], eyes, pivots, box } = BUNNY[name];
+      const { size: [W, H], eyes, eyeSize = 1, pivots, box } = BUNNY[name];
       const layer = (k, cls = '') => { const [x, y, w, h] = box[k]; return `<image class="${cls}" href="img/${name}-${k}.webp" x="${x}" y="${y}" width="${w}" height="${h}"/>`; };
       const ear = (k, side, [x, y]) => `<g class="ear ${side}" style="transform-origin: ${x}px ${y}px">${layer(k)}</g>`;
-      const eye = ([x, y]) => `<g class="eye"><circle cx="${x}" cy="${y}" r="17.5" fill="#2b2229" opacity=".28"/><circle cx="${x}" cy="${y}" r="14.5" fill="#141016"/><circle cx="${x}" cy="${y + 4}" r="9.5" fill="#3b323c" opacity=".55"/><ellipse cx="${x - 4.5}" cy="${y - 5.5}" rx="4.6" ry="3.8" fill="#fff" opacity=".92"/></g>`;
+      const eye = ([x, y]) => `<g class="eye"><g transform="translate(${x} ${y}) scale(${eyeSize})"><circle r="17.5" fill="#2b2229" opacity=".28"/><circle r="14.5" fill="#141016"/><circle cy="4" r="9.5" fill="#3b323c" opacity=".55"/><ellipse cx="-4.5" cy="-5.5" rx="4.6" ry="3.8" fill="#fff" opacity=".92"/></g></g>`;
       return `
       <svg viewBox="0 0 ${W} ${H + 12}" preserveAspectRatio="xMidYMax meet" class="bunny" aria-hidden="true">
         <ellipse cx="${W / 2 - 10}" cy="${H - 14}" rx="${W * .3}" ry="22" fill="#2b2533" opacity=".16"/>
