@@ -12,6 +12,7 @@
 준비 (한 번만):
   uv venv -p 3.12 ~/qwen && VIRTUAL_ENV=~/qwen uv pip install qwen-tts faster-whisper praat-parselmouth phonemizer-fork espeakng-loader   (ffmpeg도 필요)
   HF_HUB_DISABLE_XET=1 ~/qwen/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir ~/qmodels/Base
+  (미미를 녹음할 때만) ... Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign --local-dir ~/qmodels/VD
 한국어로 말하는 친구(KO, 미미)는 lines_ko.json을 읽고, 기준 음성의 글과 받아쓰기·길이 기준만 따로 쓴다
 
 실행: ~/qwen/bin/python tools/talk-voices/make_voices.py [목소리 ...] [--minutes 분]   (4코어에서 문장 하나에 약 1초)
@@ -30,20 +31,21 @@ from concurrent.futures import ThreadPoolExecutor
 import librosa
 import numpy as np
 import parselmouth
-import parselmouth.praat
 import soundfile as sf
 import torch
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'games/talk/voice'
 MODEL = os.environ.get('QWEN_TTS_DIR', str(pathlib.Path.home() / 'qmodels/Base'))
+DESIGN = os.environ.get('QWEN_DESIGN_DIR', str(pathlib.Path.home() / 'qmodels/VD'))
 CACHE = pathlib.Path(os.environ.get('VOICE_CACHE', pathlib.Path.home() / '.cache/talk-voices'))   # 점검을 마친 녹음 기록
 VOICES = ['tori', 'tohee', 'gangi', 'mimi']
 KO = {'mimi'}   # 한국어로 말하는 친구
 REF_TEXT = "I'm great! What's the best thing about your school? I love tall buildings. How many floors does your apartment have?"
-REF_KO = '우와, 정말 재밌었겠다! 폭신폭신한 분홍 토끼야. 어, 방금 뿡 소리 들었어?'      # 사용자가 고른 샘플에서 밝게 말한 세 문장. 차분한 문장이 섞이면 녹음 전체가 낮은 어른 목소리로 가라앉는다
-HZ = {'mimi': 310}      # 이 기준 음성으로 읽힌 문장들의 보통 높이 (샘플은 332)
-LIFT = {'mimi': 0}      # 원본을 mp3로 만들 때 높이를 올리는 정도 (반음)
+REF_KO = '안녕! 나는 미미야. 폭신폭신한 분홍 토끼야. 오늘은 뭐 하고 놀았어? 우와, 정말 재밌었겠다! 어, 방금 뿡 소리 들었어?'
+# 사용자가 고른 샘플을 만든 설명문 그대로 (VoiceDesign). 바꾸면 다른 사람 목소리가 된다
+STYLE_KO = ('귀엽고 상냥한 스무 살 언니의 목소리. 달콤하고 포근한 음색, 차분하고 또박또박하게 유치원 동생에게 말한다.'
+            ' 한국어 원어민, 서울 표준말. 조용한 방에서 자연스럽게 말하는 일상 대화. 성우의 과장된 만화 목소리가 아님.')
 SR = 24000
 BATCH = 48
 TRIES = 5
@@ -121,7 +123,7 @@ def pitches(a):
     return (float(np.median(f[f > 0])) if (f > 0).any() else 0), [float(np.median(p[p > 0])) for p in parts if (p > 0).sum() >= 20]
 
 
-def pitch_off(a, ref):
+def pitch_off(a, ref, top=1.44):
     """0이면 괜찮음. 기준 음성의 높이(ref)에서 허용 범위를 얼마나 벗어났는지. 묻는 말은 끝이 올라가므로 구간은 넉넉하게 본다"""
     mid, parts = pitches(a)
     if not mid:
@@ -129,7 +131,7 @@ def pitch_off(a, ref):
     over = lambda x, lo, hi: max(0, lo - x / ref, x / ref - hi)
     if len(a) <= SR * 1.5:
         # 짧은 말은 높이가 넓게 움직인다. 1초가 넘으면 중간에 확 꺼지는지도 본다
-        return over(mid, .66, 1.44) + (over(min(parts), .5, 9) + max(0, max(parts) / min(parts) - 2.1) if len(a) > SR and parts else 0)
+        return over(mid, .66, top) + (over(min(parts), .5, 9) + max(0, max(parts) / min(parts) - 2.1) if len(a) > SR and parts else 0)
     parts = parts or [mid]
     return over(mid, .71, 1.3) + over(min(parts), .545, 9) + over(max(parts), 0, 1.51) + max(0, max(parts) / min(parts) - 1.95)
 
@@ -156,15 +158,43 @@ class Recorder:
 
     def record(self, who, texts, seed):
         if who not in self.prompts:
-            self.prompts[who] = self.m.create_voice_clone_prompt(ref_audio=str(HERE / f'ref/{who}.wav'), ref_text=REF_KO if who in KO else REF_TEXT)
+            self.prompts[who] = self.m.create_voice_clone_prompt(ref_audio=str(HERE / f'ref/{who}.wav'), ref_text=REF_TEXT)
         p = self.prompts[who]
         self.ref_len = int(p[0].ref_code.shape[0])
         torch.manual_seed(seed)
         longest = max(len(said(t)) for t in texts)
-        wavs, sr = self.m.generate_voice_clone(text=[said(t) for t in texts], language=['Korean' if who in KO else 'English'] * len(texts),
-                                               voice_clone_prompt=p, max_new_tokens=30 + longest * (4 if who in KO else 2), temperature=TEMP, subtalker_temperature=TEMP)
+        wavs, sr = self.m.generate_voice_clone(text=[said(t) for t in texts], language=['English'] * len(texts),
+                                               voice_clone_prompt=p, max_new_tokens=30 + longest * 2, temperature=TEMP, subtalker_temperature=TEMP)
         assert sr == SR
         return wavs
+
+
+class KoreanRecorder:
+    """한국어 친구. 샘플을 만든 VoiceDesign 모델에게 샘플의 소리를 앞말로 주고, 이어서 말하게 한다.
+    VoiceDesign만 쓰면 문장마다 다른 사람이 되고, Base 모델로 따라 읽히면 낮고 밋밋해져서 사용자가 거절했다 (2027-01-01)"""
+    def __init__(self):
+        from qwen_tts import Qwen3TTSModel
+        self.g = Qwen3TTSModel.from_pretrained(DESIGN, device_map='cpu', dtype=torch.bfloat16)
+        self.g.model.generate_speaker_prompt = lambda p: [None] * len(p['ref_code'])      # 이 모델에는 목소리 벡터가 없다
+        self.refs = {}
+
+    @torch.no_grad()
+    def record(self, who, texts, seed):
+        g, m, n = self.g, self.g.model, len(texts)
+        if who not in self.refs:
+            a, sr = sf.read(HERE / f'ref/{who}.wav', dtype='float32')
+            self.refs[who] = m.speech_tokenizer.encode([a], sr=sr).audio_codes[0], g._tokenize_texts([g._build_ref_text(REF_KO)])[0]
+        code, ref_id = self.refs[who]
+        torch.manual_seed(seed)
+        style = g._tokenize_texts([g._build_instruct_text(STYLE_KO)])[0]
+        out, _ = m.generate(input_ids=g._tokenize_texts([g._build_assistant_text(said(t)) for t in texts]), instruct_ids=[style] * n, languages=['Korean'] * n,
+                            voice_clone_prompt=dict(ref_code=[code] * n, ref_spk_embedding=[None] * n, x_vector_only_mode=[False] * n, icl_mode=[True] * n),
+                            ref_ids=[ref_id] * n, non_streaming_mode=False,
+                            **g._merge_generate_kwargs(max_new_tokens=15 + max(len(said(t)) for t in texts) * 3, temperature=.7, subtalker_temperature=.7))
+        # 바로 앞 8프레임(0.6초)만 문맥으로 붙여 소리로 풀고, 그만큼 잘라 낸다
+        wavs, sr = m.speech_tokenizer.decode([{'audio_codes': torch.cat([code[-8:].to(c.device), c])} for c in out])
+        assert sr == SR
+        return [w[8 * 1920:] for w in wavs]
 
 
 ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
@@ -253,25 +283,13 @@ def save(a, path, rate='40k'):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, str(path)], input=a.tobytes(), check=True)
 
 
-def lift(a, semitones):
-    """높이만 조금 올린다 (PSOLA). 말 빠르기와 음색은 그대로다"""
-    if not semitones:
-        return a
-    call = parselmouth.praat.call
-    man = call(parselmouth.Sound(a.astype(np.float64), SR), 'To Manipulation', .01, 90, 700)
-    tier = call(man, 'Extract pitch tier')
-    call(tier, 'Multiply frequencies', 0, 1e9, 2 ** (semitones / 12))
-    call([tier, man], 'Replace pitch tier')
-    return call(man, 'Get resynthesis (overlap-add)').values[0].astype(np.float32)
-
-
 def remake(who, want):
     """한국어 친구: 원본(CACHE/master)으로 게임에 쓸 mp3를 만든다"""
     d = OUT / who
     d.mkdir(parents=True, exist_ok=True)
     have = [p for p in (CACHE / 'master' / who).glob('*.mp3') if p.stem in want]
     with ThreadPoolExecutor(4) as ex:
-        list(ex.map(lambda p: save(lift(load(p), LIFT[who]), d / p.name), have))
+        list(ex.map(lambda p: save(load(p), d / p.name), have))
     for old in d.glob('*.mp3'):
         if old.stem not in want:
             old.unlink()
@@ -291,7 +309,7 @@ def main():
     ap.add_argument('--only', help='이 파일(json 배열)에 있는 문장만')
     ap.add_argument('--pitch', action='store_true', help='이미 있는 녹음 가운데 높이가 튀는 것도 다시 녹음한다')
     ap.add_argument('--again', action='store_true', help='녹음 기록에서 점검을 통과하지 못한 문장만 모아 한 번 더 녹음하고, 나아졌으면 바꾼다')
-    ap.add_argument('--make', action='store_true', help='녹음하지 않고, 한국어 원본에서 높이(LIFT)를 맞춘 mp3만 만든다')
+    ap.add_argument('--make', action='store_true', help='녹음하지 않고, 한국어 원본(CACHE/master)으로 게임에 쓸 mp3만 만든다')
     a = ap.parse_args()
     t0 = time.time()
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -306,13 +324,13 @@ def main():
             remake(who, want)
             continue
         if chk and chk.ko != (who in KO):
-            chk = None
+            rec = chk = None
         for old in d.glob('*.mp3'):
             if old.stem not in want:
                 old.unlink()
         only = set(json.loads(pathlib.Path(a.only).read_text())) if a.only else None
         log = CACHE / f'{who}.jsonl'
-        ref = HZ.get(who) or pitches(sf.read(HERE / f'ref/{who}.wav')[0])[0]
+        ref = pitches(sf.read(HERE / f'ref/{who}.wav')[0])[0]
         old_off, old = {}, {}
         if a.pitch:
             # 이미 다시 녹음해 본 문장은 또 하지 않는다
@@ -336,13 +354,13 @@ def main():
             if time.time() - t0 > a.minutes * 60:
                 write_list()
                 raise SystemExit(3)   # 시간이 되어 멈춤. 다시 돌리면 이어서 한다
-            rec, chk = rec or Recorder(), chk or Checker(who in KO)
+            rec, chk = rec or (KoreanRecorder() if who in KO else Recorder()), chk or Checker(who in KO)
             left, best = todo[i:i + size], {}
             for k in range(1 if who in KO else TRIES):
                 wavs = [tidy(np.asarray(w, np.float32)) for w in rec.record(who, left, 1 + k + (int(time.time()) if a.again else 0))]
                 marks = chk.scores(list(zip(left, wavs)))
                 for t, w, (s, heard) in zip(left, wavs, marks):
-                    off = pitch_off(w, ref)
+                    off = pitch_off(w, ref, 1.65 if who in KO else 1.44)      # 미미는 샘플에서도 짧게 외치는 말이 높다
                     rank = (s >= .85, -off, s)      # 글이 맞는 것 중에서 높이가 고른 것
                     if t not in best or rank > best[t][3]:
                         best[t] = (s, heard, w, rank)
