@@ -276,7 +276,7 @@ window.EAR = (() => {
       if (this.over) return;
       if (why) return this.fail('model', why);
       const said = texts.filter(t => /[a-z0-9가-힣]/i.test(t));
-      if (!said.length || (this.accept && !this.accept(said))) {   // 말이 아니었으면 이어서 듣는다
+      if (!said.length || (this.accept && !this.accept(said, { loud, peak }))) {   // 말이 아니었으면 이어서 듣는다
         this.onmiss?.();
         return this.open().catch(e => this.fail('audio-capture', `${e.name} ${e.message}`));
       }
