@@ -14,7 +14,13 @@ window.EAR = (() => {
   // ── 모델 ──
   let worker = null, loading = null, ready = false, pct = 0, nextId = 1, lang = 'en', drop = null;
   const waiting = new Map(), watchers = new Set();
-  // 듣는 말을 고른다 (en: worker.js, ko: worker-ko.js). 메모리를 아끼려고 모델은 하나만 띄운다. 받은 파일은 기기에 남아 있다
+  // 한국어는 worker-ko2.js(더 정확함, 약 155MB)가 듣는다. 읽어 들이다 화면이 꺼졌거나(메모리 부족) 오류가 난 기기에서는 작은 worker-ko.js를 쓴다
+  // 읽는 동안 TRY_KEY를 켜 두고 끝나면 지운다. 두 번 이어서 켜진 채로 남아 있으면 그 기기에는 무리인 것이다
+  const TRY_KEY = 'talk-ear-ko2', tries = () => { try { return +localStorage.getItem(TRY_KEY) || 0; } catch (e) { return 0; } };
+  const mark = n => { try { if (n) localStorage.setItem(TRY_KEY, n); else localStorage.removeItem(TRY_KEY); } catch (e) { /* 무시 */ } };
+  const canBig = () => typeof DecompressionStream === 'function' && tries() < 2;
+  let big = false;
+  // 듣는 말을 고른다 (en: worker.js, ko: worker-ko2.js). 메모리를 아끼려고 모델은 하나만 띄운다. 받은 파일은 기기에 남아 있다
   function use(next) {
     if (next === lang) return;
     lang = next;
@@ -33,11 +39,13 @@ window.EAR = (() => {
         reject(new Error(why));
       };
       drop = fail;
-      worker = new Worker(lang === 'ko' ? 'ear/worker-ko.js' : 'ear/worker.js');
+      big = lang === 'ko' && canBig();
+      worker = new Worker(lang !== 'ko' ? 'ear/worker.js' : big ? 'ear/worker-ko2.js' : 'ear/worker-ko.js');
       worker.onerror = e => fail(e.message || 'worker');
       worker.onmessage = ({ data }) => {
-        if (data.type === 'progress') { pct = data.pct; for (const w of watchers) w(pct); }
-        else if (data.type === 'ready') { ready = true; resolve(); }
+        if (data.type === 'opening') mark(tries() + 1);   // 파일은 다 받았고 이제 메모리에 올린다
+        else if (data.type === 'progress') { pct = data.pct; for (const w of watchers) w(pct); }
+        else if (data.type === 'ready') { if (big) mark(0); ready = true; resolve(); }
         else if (data.type === 'failed') fail(data.why);
         else if (data.type === 'heard') { waiting.get(data.id)?.(data); waiting.delete(data.id); }
       };
@@ -45,7 +53,7 @@ window.EAR = (() => {
     });
     return loading;
   }
-  const hear = pcm => new Promise(resolve => {
+  const hear = (pcm, hints) => new Promise(resolve => {
     if (!ready) return resolve({ texts: [], why: 'worker', ms: 0 });
     const id = nextId++;
     // 20초가 지나도 답이 없으면 일꾼이 멈춘 것이니 새로 시작하게 한다
@@ -57,7 +65,7 @@ window.EAR = (() => {
       resolve({ texts: [], why: 'slow', ms: 20000 });
     }, 20000);
     waiting.set(id, data => { clearTimeout(slow); resolve(data); });
-    worker.postMessage({ type: 'hear', id, pcm }, [pcm.buffer]);
+    worker.postMessage({ type: 'hear', id, pcm, hints }, [pcm.buffer]);
   });
 
   // ── 기록 (부모님께 화면에 보여 준다. 이 기기에만 둔다) ──
@@ -262,9 +270,9 @@ window.EAR = (() => {
       this.loud = 0;
       this.set('hear');
       this.close();   // 토리가 대답하기 전에 마이크를 먼저 닫는다
-      const { texts: all, why, ms } = await hear(prepare(blocks, rate));
+      const { texts: all, fixes = [], why, ms } = await hear(prepare(blocks, rate), this.hints?.() || []);
       const texts = possible(all, loud), drop = all.filter(t => !texts.includes(t));
-      record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), loud: Math.round(loud), floor: +floor.toFixed(4), gap, gum, head, drop, text: texts[0] || '', more: texts.slice(1), why });
+      record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), loud: Math.round(loud), floor: +floor.toFixed(4), gap, gum, head, drop, text: texts[0] || '', more: texts.slice(1), near: fixes.slice(0, 3).map(f => `${f.text} ${f.off}`), why });
       if (this.over) return;
       if (why) return this.fail('model', why);
       const said = texts.filter(t => /[a-z0-9가-힣]/i.test(t));
@@ -272,7 +280,7 @@ window.EAR = (() => {
         this.onmiss?.();
         return this.open().catch(e => this.fail('audio-capture', `${e.name} ${e.message}`));
       }
-      this.onresult?.({ results: [Object.assign(said.map(transcript => ({ transcript })), { isFinal: true })] });
+      this.onresult?.({ results: [Object.assign(said.map(transcript => ({ transcript })), { isFinal: true, fixes })] });
       this.end();
     }
     stop() {
@@ -304,5 +312,5 @@ window.EAR = (() => {
       setTimeout(() => this.onend?.(), 0);
     }
   }
-  return { ok, use, load, Rec, list, note, clear, possible, isReady: () => ready };
+  return { ok, use, load, Rec, list, note, clear, possible, isReady: () => ready, size: () => lang === 'ko' && canBig() ? 165 : 85 };
 })();

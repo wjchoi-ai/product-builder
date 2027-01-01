@@ -616,7 +616,7 @@
         soup|수프, salad|샐러드, cheese|치즈, milk|우유, juice|주스, carrot|당근, broccoli|브로콜리, corn|옥수수,
         potato/potatoes|감자, sweet potato/sweet potatoes|고구마, tomato/tomatoes|토마토, popcorn|팝콘, yogurt/yoghurt|요거트, meat|고기,
         shrimp|새우, beef|소고기, pork|돼지고기, cucumber|오이, spinach|시금치, onion|양파, lollipop|막대사탕, hot chocolate|핫초코, fish|생선, bone|뼈다귀, acorn|도토리, nut|견과류, peanut|땅콩, honey|꿀, jelly/gummy/gummies/gummy bear|젤리,
-        mac and cheese|맥앤치즈, taco|타코, curry|카레, pork cutlet/tonkatsu/donkatsu|돈가스, jajangmyeon/jjajangmyeon/black bean noodle|짜장면,
+        mac and cheese|맥앤치즈, taco|타코, curry|카레, pork cutlet/tonkatsu/donkatsu|돈가스, omurice/omelette rice/omelet rice|오므라이스, jajangmyeon/jjajangmyeon/black bean noodle|짜장면,
         snack|과자, chips|과자, seaweed|김, tofu|두부, macaron|마카롱, pudding|푸딩, pie|파이, sausage|소시지, bacon|베이컨`,
       color: `sky blue/light blue|하늘색, red|빨간색, blue|파란색, yellow|노란색, green|초록색, pink|분홍색, purple/violet|보라색,
         orange|주황색, black|검은색, white|하얀색, brown|갈색, gray/grey|회색, gold|금색, silver|은색, rainbow|무지개색,
@@ -1682,11 +1682,34 @@
     const fits = (r, first) => r.miss ? -1 : !r.strong ? 0 : r.off && !first ? .1 : 2;
     // 한국어 후보 고르기: 뜻을 아는 말을 앞세우고, 모두 모르겠으면 이 질문의 예시 답이나 답이 될 낱말과 소리가 비슷한지 본다
     const yesKo = s => cur && (cur.sug || []).some(([, ko]) => /^응/.test(ko)) ? KO.yesLike(s) : null;
+    // 지금 질문에 나올 만한 말. 인식기(worker-ko2.js)가 들은 소리를 이 말들과도 견주어 본다
+    const FEELS = '기뻐,좋아,안 좋아,슬퍼,신나,행복해,졸려,배고파,피곤해,화나,심심해,무서워,아파,속상해,추워,더워'.split(','), OFTEN = '응,아니,몰라,싫어,좋아,둘 다'.split(',');
+    const FAMILY = '엄마,아빠,엄마랑,아빠랑,오빠랑,언니랑,누나랑,동생이랑,할머니,할아버지,친구,친구랑,친구들이랑,혼자'.split(',');
+    function hintsKo() {
+      if (!cur || ['name', 'petname'].includes(cur.type)) return [];
+      if (cur.type === 'riddle') return [...new Set([...cur.sug.map(([, ko]) => KO.word(ko) || ko), '몰라', '아니', '알려 줘'])].filter(w => KO.bare(w).length < 9);
+      const cats = [].concat(cur.cat || [], ...(cur.ans || []).map(a => (a.on && a.on.cats) || []));
+      const sug = [cur.sug, cur.A && cur.A.sug].flatMap(l => l || []).map(([, ko]) => KO.word(ko) || ko.replace(/[.!?~]/g, '').trim()).filter(w => KO.bare(w).length < 9);
+      return [...new Set([...sug, ...cats.flatMap(c => (DICT[c] || []).map(e => e.ko)), ...(cur.type === 'feel' ? FEELS : []), ...(/누구|누가/.test(cur.ko) ? FAMILY : []), ...(/먹|음식/.test(cur.ko) ? ['조금만', '조금', '많이', '잘 먹어', '안 먹어'] : []), ...OFTEN, ...ownWords])].filter(w => /[가-힣]/.test(w));
+    }
+    // 소리를 직접 견준 결과(fixes)가 있을 때: 가장 그럴듯한 말의 뜻을 알면 그대로 쓰고, 모를 때만 소리가 거의 같은 답으로 고쳐 듣는다
+    // off는 글자 하나마다 덜 그럴듯한 정도다. 만든 목소리로 재 보니 맞는 낱말은 거의 1.1 아래, 다른 낱말은 거의 1.2 위였다
+    function pickSpotted(texts, fixes) {
+      const sure = s => { const r = respond(s); return r.strong && !r.loose; };
+      if (cur.type === 'riddle') return texts.find(s => cur.re.test(KO.bare(s))) || (fixes.find(f => f.off < 1.6 && cur.re.test(KO.bare(f.text))) || { text: texts[0] }).text;
+      if (sure(texts[0])) return texts[0];
+      const next = fixes.filter(f => f.all)[1], hit = fixes.find(f => (f.off < 1.1 || (f.all && f.off < 1.8 && f.word.length > 1 && (!next || next.off - f.off > .4))) && sure(f.text));
+      if (hit) return hit.text;
+      const near = KO.near(texts[0], hintsKo().map(w => [KO.bare(w), w]), .25);
+      if (near && sure(near)) return near;
+      return (!KO.toEnglish(texts[0]) && texts.slice(1).find(sure)) || texts[0];
+    }
     function pickHeardKo(heard) {
       const texts = [...new Set(heard.map(s => s.trim()).filter(Boolean))].map(s => KO.withWords(s, ownWords));
       if (!cur || !texts.length || ['name', 'petname'].includes(cur.type)) return texts[0] || '';
       const yes = texts.slice(0, 2).map(yesKo).find(Boolean);
       if (yes) return yes;
+      if (heard.fixes) return pickSpotted(texts, heard.fixes);
       if (cur.type === 'riddle') {
         const hit = cur.re && texts.find(s => cur.re.test(KO.bare(s)));
         return hit || KO.near(texts[0], cur.sug.map(([, ko]) => [KO.bare(ko), ko]), .42) || texts[0];
@@ -1698,7 +1721,7 @@
       const cats = [].concat(cur.cat || [], ...(cur.ans || []).map(a => (a.on && a.on.cats) || []));
       const goals = [...(cur.sug || []).flatMap(([, ko]) => [[KO.bare(ko), ko], ...(KO.word(ko) ? [[KO.word(ko), ko]] : [])]), ...cats.flatMap(c => (DICT[c] || []).map(e => [KO.bare(e.ko), e.ko]))];
       if (cur.type === 'feel') for (const w of ['배고파', '졸려', '피곤해', '신나', '슬퍼', '화나', '심심해', '무서워', '아파', '행복해', '추워', '더워', '기분 좋아']) goals.push([KO.bare(w), w]);
-      for (const s of texts) { const hit = KO.near(s, goals, .4) || (KO.word(s) && KO.near(KO.word(s), goals, .34)); if (hit) return hit; }
+      for (const s of texts) { const hit = KO.near(s, goals, .3) || (KO.word(s) && KO.near(KO.word(s), goals, .34)); if (hit) return hit; }
       return best;
     }
     // 음성 인식 후보 가운데 하나를 고른다: 아는 낱말로 된 말 > 질문에 맞는 말 > 인식기가 앞세운 말
@@ -1897,6 +1920,12 @@
     let koRaw = '';   // 지금 알아듣는 중인 한국어
     const PLAIN = 'zzz';   // 규칙이 모르는 말
     function respondMimi(raw) {
+      // "지금은 기뻐. 왜냐면 오빠가 놀러 갔지"는 앞부분이 대답이다. 까닭만 말했으면 '왜냐면'만 뺀다 ('왜' 때문에 질문으로 알지 않게)
+      const why = raw.split(/왜냐(?:하면|면)(?:냐면)*/);
+      if (why.length > 1) {
+        if (!KNOW.care(norm(raw)) && KO.bare(why[0]).length > 1) { const r = respondMimi(why[0]); if (r.strong && !r.loose) return r; }
+        raw = why.join(' ').trim();
+      }
       koRaw = raw;
       const q = cur, t = norm(raw), b = KO.bare(raw), nameQ = ['name', 'petname'].includes(q.type);
       if (!b) return { say: pick(L.empty), then: 'same' };
@@ -2856,16 +2885,17 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       micLabel.textContent = micText();
     }
     const EAR_LABEL = { open: '마이크 켜는 중…', listen: '지금 말해요!', hear: '알아듣는 중…' };
-    const LOAD_NOTE = '처음 한 번만 준비해요 (약 80MB). 그동안 글자로 쓰거나 예시를 눌러도 돼요.';
-    let earFails = 0, reasked = false;
-    async function sayAgainPlease(text) {
-      EAR.note({ asked: cur.say, picked: text, reply: `(앞이 잘린 것 같아 다시 물음) ${L.oncemore[0]}` });
+    const LOAD_NOTE = '처음 한 번만 준비해요. 그동안 글자로 쓰거나 예시를 눌러도 돼요.', loadNote = () => `${LOAD_NOTE} (약 ${EAR.size()}MB, 와이파이에서 받으세요)`;
+    let earFails = 0, reasked = false, askedAgainAt = -9;
+    const lostKo = s => { if (['name', 'petname', 'riddle'].includes(cur.type)) return false; const r = respond(s); return !KO.isAsk(s) && (!r.strong || !!r.loose) && !KO.toEnglish(s); };
+    async function sayAgainPlease(text, why) {
+      EAR.note({ asked: cur.say, picked: text, reply: `(${why} 다시 물음) ${swapped(L.oncemore)[0]}` });
       stopWaiting();
       silent = 0;
       reasked = true;
       const id = chatId;
       setBusy(true);
-      heardEl.textContent = '‘딩’ 소리가 난 다음에 말해 주세요';
+      heardEl.textContent = /앞이/.test(why) ? '‘딩’ 소리가 난 다음에 말해 주세요' : '';
       if (await charSay(L.oncemore) && id === chatId) { setBusy(false); startWaiting(); }
     }
     function listen() {
@@ -2891,13 +2921,14 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         r.onstate = (state, pct) => {
           if (rec !== r) return;
           micLabel.textContent = state === 'load' ? `듣기 준비 중… ${pct}%` : EAR_LABEL[state];
-          if (state === 'load') heardEl.textContent = LOAD_NOTE;
-          else if (heardEl.textContent === LOAD_NOTE || state === 'hear') heardEl.textContent = '';
+          if (state === 'load') heardEl.textContent = loadNote();
+          else if (heardEl.textContent.startsWith(LOAD_NOTE) || state === 'hear') heardEl.textContent = '';
           micBtn.classList.toggle('listening', state === 'listen');
           if (state === 'listen') watchDeaf(); else clearTimeout(deaf);
         };
         // 짧은 소음이나 잘 안 들린 말을 모델이 "You"로 적는 버릇이 있다. 질문에 맞는 대답일 때만 받는다
         r.accept = texts => isKo() ? KO.bare(texts[0]).length > 1 || !!yesKo(texts[0]) || respond(texts[0]).strong : !/^(you|thank you)\W*$/i.test(texts[0]) || texts.some(a => respond(a).strong);
+        r.hints = () => isKo() ? hintsKo() : [];
         r.onmiss = () => { heardEl.textContent = '잘 안 들렸어요. 한 번 더 말해 볼까요?'; };
         r.onlevel = v => micBtn.style.setProperty('--lv', v.toFixed(2));
       } else watchDeaf();
@@ -2907,7 +2938,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         heardEl.textContent = `“${[...e.results].map(x => x[0].transcript).join(' ')}”`;
         if (waitEnd) waitEnd = Math.max(waitEnd, Date.now() + 4000);   // 말하는 중에는 시간이 끝나지 않게
         earFails = 0;
-        lastAlts = [...last].map(a => a.transcript);
+        lastAlts = Object.assign([...last].map(a => a.transcript), { fixes: last.fixes });
         if (last.isFinal) finalAlts = lastAlts;
         // 말이 1.5초(예비 1학년은 2초) 멈추면 브라우저가 끝낼 때까지 기다리지 않고 바로 대답한다
         clearTimeout(quiet);
@@ -2944,8 +2975,10 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           // 마이크가 켜지기 전에 말해 앞이 잘린 것 같고 뜻도 모르겠으면, 엉뚱하게 대답하지 않고 한 번만 다시 말해 달라고 한다
           if (r.clipped && !reasked && cur && !busy) {
             const a = respond(best);
-            if (!a.strong || a.loose || a.off) return sayAgainPlease(best);
+            if (!a.strong || a.loose || a.off) return sayAgainPlease(best, '앞이 잘린 것 같아');
           }
+          // 미미: 한마디도 못 알아들었으면 아는 척하지 않고 한 번만 다시 묻는다. 바로 앞 질문에서도 되물었으면 그냥 넘어간다
+          if (isKo() && !reasked && cur && !busy && answered - askedAgainAt > 1 && lostKo(best)) { askedAgainAt = answered; return sayAgainPlease(best, '못 알아들어'); }
           pendingNote = EAR_ON ? { asked, best } : null;
           heardEl.textContent = `“${best}” 👍`;
           handleInput(best, { echo: false });

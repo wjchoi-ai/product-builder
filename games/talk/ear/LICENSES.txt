@@ -3,6 +3,13 @@ enc.*.bin, dec.*.bin, words.json
   MIT License, Copyright (c) 2024 Useful Sensors Inc.
   (split into 20 MB parts; words.json is the vocabulary taken from tokenizer.json)
 
+ko2/net.*.bin, ko2/info.json
+  SenseVoice Small (FunASR), ONNX int8: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+  converted by https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+  Copyright (C) 2023 Alibaba Group. FunASR Model Open Source License Agreement 1.1:
+  https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+  (changed: only the Korean part of the output vocabulary is kept, gzipped and split into 20 MB parts by tools/talk-ear/make_ko.py)
+
 ko/enc.*.bin, ko/dec.0.bin, ko/join.0.bin, ko/words.json
   Zipformer transducer (Korean), ONNX int8: https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24
   converted from https://huggingface.co/johnBamma/icefall-asr-ksponspeech-zipformer-2024-06-24
