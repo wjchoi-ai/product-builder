@@ -33,7 +33,7 @@ const Drill = (() => {
   function mount(el, def, done) {
     const st = { i: 0, score: [], phase: 'ready', pos: null, tgt: null, raf: 0, drag: false, ctrl: false, moved: 0 };
     el.innerHTML = `<div class="dgame">
-      <div class="dhead"><p class="mute" id="d-no"></p><h2 id="d-say" class="say"></h2></div>
+      <div class="dhead"><p class="mute" id="d-no"></p><h2 id="d-say" class="say"></h2><p class="tw" id="d-tw"></p></div>
       <div class="cw" id="d-svg">${courtSVG('실전 연습 코트')}</div>
       <div class="dside">
         <p id="d-help" class="mute"></p>
@@ -51,7 +51,7 @@ const Drill = (() => {
     function scene(extra) {
       const b = B(), sc = Object.assign({}, b.s, extra || {});
       sc.p = (sc.p || b.s.p).map(q => q[0] === b.me ? [q[0], q[1], q[2], q[3], `나(${def.name})`, 'me'] : q);
-      if (b.k === 'pick' && st.phase === 'ready') sc.z = [...(sc.z || []), ...b.opts.filter(o => o.z).map(o => [...o.z, 'hint', o.t])];
+      if (b.k === 'pick' && st.phase === 'ready') sc.z = [...(sc.z || []), ...b.opts.filter(o => o.z).map(o => [...o.z, 'hint', o.zl || o.t])];
       return sc;
     }
     function dots() {
@@ -118,7 +118,7 @@ const Drill = (() => {
       drawScene(svg, scene());
       svg.querySelector('.tapmark').innerHTML = '';
       $('d-no').textContent = `${def.name} · 장면 ${st.i + 1} / ${def.beats.length}`;
-      $('d-say').textContent = b.say;
+      $('d-say').textContent = b.say; $('d-tw').innerHTML = termHelp(b.say, 2);
       $('d-res').innerHTML = ''; el.querySelector('.dside').classList.remove('picked');
       $('d-retry').classList.add('hide');
       $('d-bar').style.width = '100%';
@@ -140,7 +140,8 @@ const Drill = (() => {
     function showOpts() {
       const b = B();
       $('d-help').textContent = (b.opts.some(o => o.z) ? '보기를 누르거나 코트의 영역을 누르세요.' : '보기에서 고르세요.');
-      $('d-opts').innerHTML = b.opts.map((o, j) => `<button data-j="${j}">${e(o.t)}</button>`).join('');
+      // 정답이 늘 첫 줄에 오지 않게 화면 순서만 섞습니다(data-j는 원래 번호)
+      $('d-opts').innerHTML = optOrder(b.opts.length, b.say + b.opts[0].t).map(j => `<button data-j="${j}">${e(b.opts[j].t)}</button>`).join('');
       $('d-go').classList.add('hide');
     }
     function run() {
@@ -172,10 +173,10 @@ const Drill = (() => {
     function pick(j) {
       if (st.phase !== 'ready') return;
       const b = B(), o = b.opts[j];
-      el.querySelectorAll('#d-opts button').forEach((x, k) => { x.disabled = true; if (k === j) x.classList.add(o.ok === true ? 'right' : o.ok === 'meh' ? 'meh' : 'wrong'); });
+      el.querySelectorAll('#d-opts button').forEach(x => { x.disabled = true; if (+x.dataset.j === j) x.classList.add(o.ok === true ? 'right' : o.ok === 'meh' ? 'meh' : 'wrong'); });
       st.next = o.go; st.picked = o.t;
       el.querySelector('.dside').classList.add('picked');
-      const z = o.z ? [[...o.z, o.ok === true ? 'ok' : 'bad', o.t]] : [];
+      const z = o.z ? [[...o.z, o.ok === true ? 'ok' : 'bad', o.zl || o.t]] : [];
       finish(o.ok, o.fb, { p: livePlayers(), z, a: [], b: undefined });
       const seq = o.seq || (o.ball ? [{ b: o.ball }] : null);
       if (seq) play(seq);
@@ -206,7 +207,7 @@ const Drill = (() => {
       const played = st.score.filter(v => v !== undefined), r = played.reduce((a, b) => a + b, 0) / (played.length || 1);
       const stars = r >= .99 ? 3 : r >= .6 ? 2 : 1;
       $('d-no').textContent = `${def.name} · 연습 끝`;
-      $('d-say').textContent = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  ${Math.round(r * 100)}점`;
+      $('d-tw').innerHTML = ''; $('d-say').textContent = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  ${Math.round(r * 100)}점`;
       $('d-help').textContent = stars === 3 ? '완벽합니다. 다른 역할로도 해 보세요.' : '처음 시도한 결과로 점수를 매깁니다. 다시 하면 새로 매깁니다.';
       $('d-opts').innerHTML = ''; $('d-res').innerHTML = ''; $('d-tbar').classList.add('hide');
       $('d-go').classList.add('hide'); $('d-retry').classList.add('hide');

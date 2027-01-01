@@ -18,7 +18,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;word-break:keep-all;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip}
 a{color:var(--blue)}
 h1,h2{line-height:1.1;margin:0;font-weight:900;letter-spacing:-.01em}
 h1{font-size:clamp(36px,6vw,54px)}
@@ -59,12 +59,12 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .court .hatch line{stroke:rgba(255,140,100,.55);stroke-width:.12}
 .court .poly.op polygon{fill:rgba(183,124,255,.28);stroke:#d6b8ff}
 .court .poly.fan polygon{fill:rgba(220,245,58,.16);stroke:var(--ball);stroke-dasharray:.25 .15}
-.court .poly text,.court .note text{font:800 .62px "Noto Sans KR",sans-serif;fill:#fff;paint-order:stroke;stroke:#10243d;stroke-width:.16px;stroke-linejoin:round}
-.court .poly text{text-anchor:middle}
+.court .labs .pt,.court .note text{font:800 .62px "Noto Sans KR",sans-serif;fill:#fff;paint-order:stroke;stroke:#10243d;stroke-width:.16px;stroke-linejoin:round}
+.court .labs text{text-anchor:middle}
 .court .note rect{fill:rgba(12,22,36,.86);stroke:#fff;stroke-width:.05}
 .court .note.us rect{stroke:var(--us)}.court .note.op rect{stroke:var(--op)}
 .court .note text{stroke:none}
-.court .polys,.court .notes{animation:fade .45s .2s both}
+.court .polys,.court .labs,.court .notes{animation:fade .45s .2s both}
 .court .pl.live,.court .ball.live{transition:none}
 .court .pl.me .ring{stroke:var(--ball);stroke-width:.14;stroke-dasharray:.3 .18;fill:rgba(220,245,58,.12)}
 .court .pl text{font:800 .82px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.2px;stroke-linejoin:round}
@@ -79,7 +79,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:80px;margin-top:10px;
 .court .zone rect{fill:rgba(255,255,255,.13);stroke:#fff;stroke-width:.06;stroke-dasharray:.2 .14}
 .court .zone.ok rect{fill:rgba(220,245,58,.3);stroke:var(--ball);stroke-dasharray:none}
 .court .zone.bad rect{fill:rgba(255,106,61,.32);stroke:var(--us);stroke-dasharray:none}
-.court .zone text{font:800 .68px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.18px}
+.court .labs .zt{font:800 .68px "Noto Sans KR",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#10243d;stroke-width:.18px}
 .court .zones{animation:fade .4s both}
 .court .tap circle{fill:none;stroke:#fff;stroke-width:.16}
 .court .tap path{stroke:#fff;stroke-width:.1}
@@ -126,6 +126,11 @@ ol.lessons a:hover,ol.lessons a:focus-visible{background:var(--soft)}
 .ln.next{border-color:var(--us);color:var(--us)}
 .lt{font-weight:700}
 .lt small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.lt .lw{display:block;font-weight:500;font-size:14.5px;line-height:1.4;margin:2px 0 1px;color:var(--ink,#1c2b45)}
+.lt .lw::before{content:"🎾 "}
+.lwhen{margin:6px 0 0;font-size:15px;line-height:1.45;opacity:.95}
+.lwhen b{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;background:#ff7a3d;color:#fff;font-size:12.5px;vertical-align:1px}
+.nxw{margin:6px 0 0;font-size:14px}
 .ls{font-size:14px;color:var(--mute);text-align:right;white-space:nowrap}
 .soon{margin-top:12px;font-size:15px;color:var(--mute)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
@@ -156,10 +161,12 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .split{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,48px);align-items:start}
 @media(max-width:760px){.split{grid-template-columns:1fr}.split .cw .court{height:min(55svh,110vw,520px)}}
 .frames{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"court head" "court side";grid-template-rows:auto 1fr;gap:0 clamp(20px,4vw,48px);align-items:start}
-.frames .fh{grid-area:head}.frames .fs{grid-area:side}.frames .cw{grid-area:court}
+.frames .fh{grid-area:head}
+.vbtn{display:flex;align-items:center;gap:8px;width:100%;justify-content:center;margin:4px 0 10px;padding:12px 14px;border-radius:14px;border:0;background:linear-gradient(135deg,#ff6a3d,#ff9f5a);color:#fff;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 18px rgba(255,106,61,.35)}
+.vbtn small{font-size:11px;font-weight:700;background:rgba(255,255,255,.25);padding:2px 6px;border-radius:6px}.frames .fs{grid-area:side}.frames .cw{grid-area:court}
 @media(max-width:760px){
   .frames{display:flex;flex-direction:column;align-items:stretch;height:100vh;height:100svh;min-height:460px}
-  .frames .fh h2{display:none}.frames .fno{margin:0;font-size:13px}
+  .frames .fh h2{display:none}.frames .vbtn{margin:0 0 6px;padding:9px 12px;font-size:15px}.frames .fno{margin:0;font-size:13px}
   .frames .cap{min-height:0;margin:2px 0 8px;font-size:16px;line-height:1.5}
   .frames .cw{flex:1 1 0;min-height:200px;display:flex;justify-content:center}
   .frames .cw .court{width:100%;height:100%;max-width:none}
@@ -199,6 +206,10 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .q .opts button.right{background:var(--ok);border-color:#8aa526}
 .q .opts button.wrong{background:var(--bad);border-color:var(--us)}
 .hint{margin:0;color:var(--mute)}
+.tw{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px;font-size:13.5px;line-height:1.4;color:var(--mute)}
+.tw:empty{display:none}
+.tw span::before{content:"📖 ";font-size:12px}
+.tw b{color:var(--ink);font-weight:700;margin-right:2px}
 .ex{margin-top:10px;font-size:15px;padding:10px 12px;border-radius:10px;background:var(--soft)}
 .ex.good{background:var(--ok)}.ex.bad{background:var(--bad)}
 .ex b{margin-right:8px}
@@ -255,22 +266,115 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .rounds li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0}
 .rounds b.g{color:#6f8a12}.rounds b.r{color:var(--us)}
 @media(prefers-reduced-motion:reduce){.court .pl,.court .ball{transition:none}.court .ar,.court .zones{animation:none}}
+/* 2단계: 영상이 중심 */
+.vmain{margin:4px 0 14px}
+.vcard{position:relative;display:block;width:100%;min-height:0;padding:0;border:0;border-radius:18px;overflow:hidden;background:#0b1730;cursor:pointer;box-shadow:0 10px 28px rgba(11,23,48,.28)}
+.vcard:hover{border:0}
+.vposter{display:block;max-height:62vh;overflow:hidden;opacity:.55;filter:saturate(.8)}
+.vposter svg{display:block;width:100%;height:auto}
+.vposter .note{display:none}
+.vplay{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:50%;background:var(--us);color:#fff;font-size:34px;display:grid;place-items:center;padding-left:6px;box-shadow:0 8px 24px rgba(255,106,61,.5)}
+.vinfo{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(transparent,rgba(5,12,26,.92));color:#fff;text-align:left;display:flex;flex-direction:column;gap:2px}
+.vinfo b{font-size:20px}.vinfo small{font-size:13px;opacity:.85}
+.vtip{margin:8px 2px 0;font-size:14px}
+details.more{margin:6px 0 14px;border:1px solid var(--line);border-radius:14px;padding:4px 12px}
+details.more>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
+details.more .frames .fh h2{display:none}
+
+/* 첫 화면: 상황별 대응법 */
+.tband{background:var(--deep);color:#fff;padding-bottom:22px}
+.tband h1{margin:0;font-size:clamp(28px,6vw,44px);line-height:1.2}
+.tlead{font-size:16.5px;color:#dce7f5;margin:12px 0 14px;max-width:60ch}
+.tband .beta{font-size:13.5px;color:#c4d4ea;border-left:3px solid var(--ball);padding-left:10px;margin:0}
+.tlist-band{padding-top:8px}
+.tg{margin:18px 0 10px;font-size:20px}
+.tgs{margin:-4px 0 10px;font-size:14px}
+.tlist.rv .tn{background:var(--op)}
+.snote{font-size:14px;margin:12px 0 0}
+.snote a{color:inherit}
+.tlist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.tlist a{display:grid;grid-template-columns:40px minmax(0,1fr) 14px;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);text-decoration:none}
+.tlist a:hover{border-color:var(--us)}
+.tlist .tn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--us);color:#fff;font-weight:900;font-size:18px}
+.tlist b{display:block;font-size:17px;line-height:1.35}
+.tlist small{display:block;color:var(--mute);font-size:14px;line-height:1.45;margin-top:3px}
+.tlist i{color:var(--mute);font-style:normal}
+.learn{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:18px;border-radius:16px;background:var(--court);color:#fff;text-decoration:none}
+.learn b{display:block;font-size:18px}.learn small{display:block;color:#dce7f5;font-size:14px;margin-top:2px}
+.learn i{font-style:normal;font-size:22px}
+.toplink{display:table;color:#c4d4ea;margin-bottom:10px;font-size:15px}
+.sitw h1{margin:2px 0 10px;font-size:clamp(24px,5.4vw,36px);line-height:1.25}
+.sitw>a{display:inline-block;margin-bottom:6px}
+.sans{background:#fff3ec;border:2px solid var(--us);border-radius:14px;padding:12px 14px;font-size:17px;line-height:1.5;font-weight:600;color:#3b1d0e}
+.sans b{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:6px;background:var(--us);color:#fff;font-size:13px;vertical-align:2px}
+.sgrid{margin-top:14px}
+.sdo{margin:0 0 12px;padding-left:22px;display:grid;gap:8px;font-size:16px;line-height:1.55}
+.sbtns{display:flex;flex-wrap:wrap;gap:8px}
+.sh2{margin:22px 0 8px;font-size:19px}
+.ytl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:start}
+.ytf{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.ytf.p{aspect-ratio:9/16;max-width:300px;margin:0 auto}
+.ytf iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytc b{display:block;margin-top:10px;font-size:16px;line-height:1.45}.ytc p{margin:4px 0 6px;line-height:1.55}
+.ytr{margin:2px 0 10px}
+.ytc small{display:block;overflow-wrap:anywhere;color:var(--mute);line-height:1.5}
+.ytc a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.slinks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.slinks a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
+.slinks a b{display:block}.slinks a small{color:var(--mute)}
+@media(max-width:760px){.sitw .split .cw .court{height:min(64svh,120vw,540px)}}
 </style>
 </head>
 <body>
 
-<main id="home">
+<main id="top" class="hide">
+  <section class="band tband"><div class="wrap">
+    <span class="pill">복식 전술 가이드</span>
+    <h1>복식 상황별 대응법</h1>
+    <p class="tlead">경기 중에 자주 막히는 순간과 까다로운 상대, 그럴 때 어떻게 하면 되는지 먼저 봅니다. 하나를 누르면 코트 그림, 3D 영상, 실제 여자복식 경기 영상으로 자세히 보고, 더 배우고 싶으면 레슨으로 이어집니다.</p>
+    <p class="beta">상황은 경기 통계가 아니라 공식 코칭 자료를 바탕으로 고른 것입니다. 코치 검토는 아직 거치지 않았습니다.</p>
+  </div></section>
+  <section class="band tlist-band"><div class="wrap">
+    <h2 class="tg">경기 중 이럴 때</h2>
+    <ol class="tlist" id="tlist"></ol>
+    <h2 class="tg">상대가 이럴 때</h2>
+    <p class="mute tgs">상대 팀의 모양이나 치는 스타일에 따라 달라지는 대응입니다.</p>
+    <ol class="tlist rv" id="rlist"></ol>
+    <a class="learn" href="#learn"><span><b>체계적으로 배우기</b><small id="learn-sub">7단원 36개 레슨 · 3D 영상 · 그림 퀴즈 · 실전 연습</small></span><i aria-hidden="true">→</i></a>
+  </div></section>
+</main>
+
+<main id="sit" class="hide">
+  <div class="band"><div class="wrap sitw">
+    <a href="#">← 상황별 대응법</a>
+    <p class="mute" id="s-no"></p>
+    <h1 id="s-title"></h1>
+    <div class="sans"><b>이렇게 하세요</b><span id="s-ans"></span></div>
+    <div class="split sgrid"><div class="cw" id="s-cw"></div><div>
+      <ol class="sdo" id="s-do"></ol>
+      <div class="sbtns" id="s-btns"></div>
+    </div></div>
+    <p class="mute snote" id="s-note"></p>
+    <section id="s-yt"></section>
+    <h2 class="sh2">자세히 배우기</h2>
+    <ul class="slinks" id="s-les"></ul>
+    <div class="pnav" id="s-nav"></div>
+  </div></div>
+</main>
+
+<main id="home" class="hide">
   <section class="band" id="hero-band"><div class="wrap hero">
     <div>
-      <span class="pill">시범판 · 레슨 33개</span>
+      <a class="toplink" href="#">← 상황별 대응법</a>
+      <span class="pill">레슨 36개 · 3D 영상</span>
       <h1>복식 전술 가이드</h1>
-      <p>테니스 복식의 자리와 움직임을 코트 그림으로 배웁니다. 하루 한 레슨, 그림을 보고 푸는 퀴즈, 틀린 문제는 간격을 두고 다시 복습합니다.</p>
-      <p class="beta">테스트용 시범판입니다. 공식 코칭 자료를 바탕으로 정리했지만 코치 검토는 아직 거치지 않았습니다. 어색한 설명이나 불편한 점이 있으면 알려 주세요.</p>
+      <p>테니스 복식의 자리와 움직임을 3D 영상과 목소리 설명으로 배웁니다. 하루 한 레슨, 영상을 보고 그림 퀴즈를 풀고, 바로 실전 연습으로 해 봅니다. 틀린 문제는 간격을 두고 다시 복습합니다.</p>
+      <p class="beta">공식 코칭 자료를 바탕으로 정리했지만 코치 검토는 아직 거치지 않았습니다. 어색한 설명이나 불편한 점이 있으면 알려 주세요.</p>
       <div id="cta"></div>
       <div class="stats">
-        <div><b id="st-l">0 / 33</b><span>마친 레슨</span></div>
+        <div><b id="st-l">0 / 36</b><span>마친 레슨</span></div>
         <div><b id="st-r">0</b><span>오늘 복습</span></div>
-        <div><b id="st-g">0 / 66</b><span>별 셋 연습</span></div>
+        <div><b id="st-g">0 / 72</b><span>별 셋 연습</span></div>
       </div>
     </div>
     <div id="hero"></div>
@@ -280,7 +384,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
     <div>
       <h2>레슨</h2>
       <div class="units" id="units"></div>
-      <p class="soon">공식 자료에서 뽑은 복식 전술은 44개입니다(서브 10 · 리턴 10 · 네트 9 · 베이스라인 6 · 전환 5 · 소통 4). 이 44개를 7단원 33개 레슨에 모두 담았습니다(1단원 레슨은 여러 전술을 함께 다룹니다).</p>
+      <p class="soon">공식 자료에서 뽑은 복식 전술은 44개입니다(서브 10 · 리턴 10 · 네트 9 · 베이스라인 6 · 전환 5 · 소통 4). 이 44개를 7단원 레슨에 모두 담았고, 동호인 경기에서 자주 만나는 "상대 둘이 네트에 붙었을 때", "짧은 로브는 스매시로 끝내기", "40-40 결정 포인트(노애드)"를 따로 더해 레슨이 36개입니다(1단원 레슨은 여러 전술을 함께 다룹니다).</p>
     </div>
     <div>
       <h2>게임</h2>
@@ -304,9 +408,10 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 
 <main id="lesson" class="hide">
   <section class="band lhead"><div class="wrap">
-    <a href="#">← 목록</a>
+    <a href="#learn">← 레슨 목록</a>
     <div style="margin-top:14px"><small id="l-no"></small></div>
     <h1 id="l-title"></h1>
+    <p class="lwhen" id="l-when"></p>
     <ol class="steps" id="l-steps"></ol>
   </div></section>
   <section class="band"><div class="wrap" id="l-body"></div></section>
@@ -314,7 +419,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 
 <main id="review" class="hide">
   <section class="band lhead"><div class="wrap">
-    <a href="#">← 목록</a>
+    <a href="#learn">← 레슨 목록</a>
     <h1>오늘의 복습</h1>
   </div></section>
   <section class="band"><div class="wrap" id="r-body"></div></section>
@@ -322,7 +427,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 
 <main id="game" class="hide">
   <section class="band lhead"><div class="wrap">
-    <a href="#">← 목록</a>
+    <a href="#learn">← 레슨 목록</a>
     <h1>실전 연습 모음</h1>
     <p style="color:#dce7f5;max-width:60ch">레슨마다 두 역할로 연습할 수 있습니다. 내 선수를 직접 움직여 자리를 잡고, 서브·리턴·발리 방향을 고릅니다.</p>
   </div></section>
@@ -333,6 +438,9 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <script src="data/lessons.js"></script>
 <script src="data/u2-4.js"></script>
 <script src="data/u5-7.js"></script>
+<script src="data/terms.js"></script>
+<script src="data/top10.js"></script>
+<script src="data/matches.js"></script>
 <script src="drill.js"></script>
 <script src="app.js"></script>
 </body>
