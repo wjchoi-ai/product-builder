@@ -115,5 +115,5 @@ window.TALK_DAILY = (() => {
     // '{X}!'는 단어 사전에서 따로 녹음한다
     return { friend: friend.map(s => s.replace(/^\{X\}! /, '')), kid };
   }
-  return { nodes, threads, isFun, after: D.after, feelings: D.feelings, activities: D.activities, bridge: D.bridge, starts, asks, chats, setup, reply, follow, start, answer, chat, small, secret, lonely, want, openers, recall, canRecall, voiceLines };
+  return { nodes, threads, isFun, after: D.after, feelings: D.feelings, activities: D.activities, bridge: D.bridge, starts, asks, chats, misc, setup, reply, follow, start, answer, chat, small, secret, lonely, want, openers, recall, canRecall, voiceLines };
 })();

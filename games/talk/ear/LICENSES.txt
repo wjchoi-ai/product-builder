@@ -3,6 +3,12 @@ enc.*.bin, dec.*.bin, words.json
   MIT License, Copyright (c) 2024 Useful Sensors Inc.
   (split into 20 MB parts; words.json is the vocabulary taken from tokenizer.json)
 
+ko/enc.*.bin, ko/dec.0.bin, ko/join.0.bin, ko/words.json
+  Zipformer transducer (Korean), ONNX int8: https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-korean-2024-06-24
+  converted from https://huggingface.co/johnBamma/icefall-asr-ksponspeech-zipformer-2024-06-24
+  Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+  (split into 20 MB parts; words.json is the vocabulary taken from tokens.txt)
+
 ort.js, ort-wasm-simd.wasm
   ONNX Runtime Web 1.18.0: https://github.com/microsoft/onnxruntime
   MIT License, Copyright (c) Microsoft Corporation

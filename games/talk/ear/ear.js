@@ -12,8 +12,14 @@ window.EAR = (() => {
   const ok = !!(navigator.mediaDevices?.getUserMedia && Ctx && window.Worker && window.WebAssembly);
 
   // ── 모델 ──
-  let worker = null, loading = null, ready = false, pct = 0, nextId = 1;
+  let worker = null, loading = null, ready = false, pct = 0, nextId = 1, lang = 'en', drop = null;
   const waiting = new Map(), watchers = new Set();
+  // 듣는 말을 고른다 (en: worker.js, ko: worker-ko.js). 메모리를 아끼려고 모델은 하나만 띄운다. 받은 파일은 기기에 남아 있다
+  function use(next) {
+    if (next === lang) return;
+    lang = next;
+    if (loading) drop('language');
+  }
   function load() {
     if (loading) return loading;
     pct = 0;
@@ -26,7 +32,8 @@ window.EAR = (() => {
         waiting.clear();
         reject(new Error(why));
       };
-      worker = new Worker('ear/worker.js');
+      drop = fail;
+      worker = new Worker(lang === 'ko' ? 'ear/worker-ko.js' : 'ear/worker.js');
       worker.onerror = e => fail(e.message || 'worker');
       worker.onmessage = ({ data }) => {
         if (data.type === 'progress') { pct = data.pct; for (const w of watchers) w(pct); }
@@ -105,7 +112,9 @@ window.EAR = (() => {
   // 아이폰 기록: 소리 0.4초에 "I'm going to buy a shrimp on top of the house", 2.7초에 "5." 하나
   const MADE_UP = /thank(s| you)( very much)? for (watching|your time|listening)|transcript|subtitle|infected with/i;
   function possible(texts, loud) {
-    const count = t => t.trim().split(/\s+/).length, sec = loud / 1000;
+    const sec = loud / 1000;
+    if (lang === 'ko') return texts.filter(t => { const n = (t.match(/[가-힣]/g) || []).length; return n && n <= 3 + sec * 9 && !(sec > 2.5 && n < 3); });
+    const count = t => t.trim().split(/\s+/).length;
     const thanks = /^(thank you|thanks|you)\W*$/i, doubt = texts.some(t => MADE_UP.test(t));
     return texts.filter(t => !MADE_UP.test(t) && count(t) <= 1.5 + sec * 5 && !(sec > 2 && count(t) < 2) && !(doubt && thanks.test(t)));
   }
@@ -258,7 +267,7 @@ window.EAR = (() => {
       record({ sec: +sec.toFixed(1), ms, openMs, peak: +peak.toFixed(3), loud: Math.round(loud), floor: +floor.toFixed(4), gap, gum, head, drop, text: texts[0] || '', more: texts.slice(1), why });
       if (this.over) return;
       if (why) return this.fail('model', why);
-      const said = texts.filter(t => /[a-z0-9]/i.test(t));
+      const said = texts.filter(t => /[a-z0-9가-힣]/i.test(t));
       if (!said.length || (this.accept && !this.accept(said))) {   // 말이 아니었으면 이어서 듣는다
         this.onmiss?.();
         return this.open().catch(e => this.fail('audio-capture', `${e.name} ${e.message}`));
@@ -295,5 +304,5 @@ window.EAR = (() => {
       setTimeout(() => this.onend?.(), 0);
     }
   }
-  return { ok, load, Rec, list, note, clear, possible, isReady: () => ready };
+  return { ok, use, load, Rec, list, note, clear, possible, isReady: () => ready };
 })();

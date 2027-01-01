@@ -209,6 +209,8 @@
     .say-again:hover { background: #e4dcf5; }
     .say-again:disabled { opacity: .4; cursor: default; }
     body.no-ko .ko { display: none; }
+    .ko-chat .bubble .ko, .ko-chat .choice .ko { display: none; }   /* 한국어 친구는 한국어 한 줄만 */
+    .pill[hidden] { display: none; }
 
     /* 캐릭터 */
     .actor {
@@ -404,7 +406,7 @@
       .mic { padding: 10px 20px; font-size: 16px; }
       .type input { padding: 9px 14px; font-size: 16px; }
       .hint { font-size: 13px; }
-      .friends { display: grid; grid-template-columns: repeat(3, minmax(0, 130px)); gap: 10px; }
+      .friends { display: grid; grid-template-columns: repeat(2, minmax(0, 158px)); gap: 10px; }
       .themes { flex-wrap: nowrap; justify-content: flex-start; width: 100vw; max-width: 100vw; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
       .themes button { flex: none; }
       .levels { flex-wrap: nowrap; gap: 5px; font-size: 15px; }
@@ -426,7 +428,7 @@
 <body>
   <header class="top">
     <a class="pill" href="../../">← 게임 목록</a>
-    <h1>동물 친구와 영어 대화</h1>
+    <h1 id="title">동물 친구와 영어 대화</h1>
     <button class="pill" id="koToggle" type="button" aria-pressed="true">한글 뜻 보기</button>
   </header>
 
@@ -438,8 +440,9 @@
       <p class="level-note" id="levelNote"></p>
       <label class="auto"><input type="checkbox" id="autoOn" checked> 🎤 저절로 듣기 (15초 기다린 뒤 다음 이야기)</label>
       <label class="kid-name">아이 이름 <input id="kidName" type="text" lang="en" maxlength="20" placeholder="영어로 (예: Alex)" autocomplete="off" autocapitalize="words" spellcheck="false">
+        <input id="kidNameKo" type="text" lang="ko" maxlength="10" placeholder="한글로 (예: 민준)" aria-label="아이 이름 한글로" autocomplete="off" spellcheck="false">
         <small id="nameNote" hidden>대화에서 들은 이름이에요. 틀렸으면 눌러서 고쳐 주세요.</small></label>
-      <label class="kid-name">자주 하는 말 <input id="kidWords" class="wide" type="text" lang="en" maxlength="300" placeholder="영어로, 쉼표로 나눠 적기" autocomplete="off" autocapitalize="words" spellcheck="false">
+      <label class="kid-name">자주 하는 말 <input id="kidWords" class="wide" type="text" lang="en" maxlength="300" placeholder="쉼표로 나눠 적기 (미미가 들을 말은 한글로)" autocomplete="off" autocapitalize="words" spellcheck="false">
         <small>좋아하는 만화, 사는 아파트, 친구 이름을 적어 두면 더 잘 알아들어요. 이 기기에만 저장돼요.</small></label>
     </div>
     <div class="friends" id="friends"></div>
@@ -506,6 +509,8 @@
   <script src="daily-data.js"></script>
   <script src="daily.js"></script>
   <script src="toot.js"></script>
+  <script src="korean.js"></script>
+  <script src="mimi.js"></script>
   <script src="ear/ear.js"></script>
   <script>
     // ───────────────────────── 캐릭터 그림 ─────────────────────────
@@ -535,13 +540,15 @@
         ${layer('mouth1', 'm1')}${layer('mouth2', 'm2')}
       </svg>`;
     }
-    const TORI_SVG = bunnySVG('tori'), TOHEE_SVG = bunnySVG('tohee'), GANGI_SVG = bunnySVG('gangi');
+    const TORI_SVG = bunnySVG('tori'), TOHEE_SVG = bunnySVG('tohee'), GANGI_SVG = bunnySVG('gangi'), MIMI_SVG = bunnySVG('mimi');
 
     // 문제에 쓰는 소품
     const BLUEBERRY = '<g><circle r="16" fill="#5468c4" stroke="#3b4c9c" stroke-width="2"/><path d="M0 -10 L3 -5 L8 -5 L5 -1 L6 4 L0 1.5 L-6 4 L-5 -1 L-8 -5 L-3 -5Z" fill="#2f3d80"/><circle cx="-8" cy="6" r="3" fill="#fff" opacity=".45"/></g>';
     const CARROT = '<g transform="rotate(14)"><path d="M0 -8 Q-9 -20 -7 -25 Q-2 -22 0 -14 Q0 -24 4 -28 Q8 -20 2 -8Z" fill="#4fa84a"/><path d="M-9 -7 Q0 -13 9 -7 Q8 10 0 25 Q-8 10 -9 -7Z" fill="#ff8c2e"/><path d="M-7 1 H-1 M7 7 H2" stroke="#d96a10" stroke-width="2" stroke-linecap="round"/></g>';
     const BONE = '<g transform="rotate(-24)" fill="#fffaf0" stroke="#d8c7a6" stroke-width="2"><path d="M-13 -5 H13 A7 7 0 1 1 22 0 A7 7 0 1 1 13 5 H-13 A7 7 0 1 1 -22 0 A7 7 0 1 1 -13 -5Z" stroke-linejoin="round"/></g>';
+    const BERRY = '<g><path d="M0 22 Q-20 4 -15 -9 Q0 -17 15 -9 Q20 4 0 22Z" fill="#f2404f" stroke="#c9283a" stroke-width="2" stroke-linejoin="round"/><path d="M0 -8 L-13 -10 L-6 -14 L-8 -20 L0 -15 L8 -20 L6 -14 L13 -10Z" fill="#4fa84a"/><g fill="#ffe08a"><circle cx="-7" cy="-2" r="1.6"/><circle cx="1" cy="0" r="1.6"/><circle cx="8" cy="-2" r="1.6"/><circle cx="-4" cy="7" r="1.6"/><circle cx="5" cy="7" r="1.6"/><circle cx="0" cy="14" r="1.6"/></g></g>';
     const PROPS = {
+      berries: `<svg viewBox="0 0 120 92" class="two-rows" aria-label="빨간 딸기 다섯 개">${[[20, 23], [60, 23], [100, 23], [40, 67], [80, 67]].map(([x, y]) => `<g transform="translate(${x} ${y})">${BERRY}</g>`).join('')}</svg>`,
       ball: '<svg viewBox="0 0 80 80" aria-label="빨간 공"><circle cx="40" cy="40" r="34" fill="#f0453f" stroke="#c52f2a" stroke-width="3"/><path d="M12 26 Q40 46 68 26 M12 54 Q40 34 68 54" fill="none" stroke="#c52f2a" stroke-width="3" opacity=".55"/><ellipse cx="28" cy="24" rx="9" ry="6" fill="#fff" opacity=".55"/></svg>',
       bones: `<svg viewBox="0 0 128 104" class="two-rows" aria-label="뼈다귀 네 개">${[[34, 28], [94, 28], [34, 78], [94, 78]].map(([x, y]) => `<g transform="translate(${x} ${y})">${BONE}</g>`).join('')}</svg>`,
       moon: '<svg viewBox="0 0 80 80" aria-label="노란 달"><circle cx="40" cy="40" r="35" fill="#ffdc3d" stroke="#efb800" stroke-width="3"/><g fill="#f2bf1d" opacity=".6"><circle cx="28" cy="28" r="7"/><circle cx="52" cy="46" r="9"/><circle cx="30" cy="55" r="5"/></g></svg>',
@@ -755,7 +762,7 @@
     const ORD_EN = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
     // ───────────────────────── 자주 쓰는 말 알아듣기 ─────────────────────────
-    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY, TOOT = window.TALK_TOOT;
+    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY, TOOT = window.TALK_TOOT, KO = window.TALK_KO, MIMI = window.TALK_MIMI;
     KNOW.setup(norm);
     const RE = {
       yes: / (yes|yeah|yea|yep|yup|sure|of course|definitely|absolutely|let us|i do|i can|i have|i did|i am|i love|i like|ok|okay|uh huh|right|correct|totally|always|a lot) /,
@@ -1315,8 +1322,12 @@
           ['Woof, woof! Dogs love to play!', '멍멍! 강아지는 노는 걸 좋아해!', 'Woof, woof! Dogs like me love to play!', '멍멍! 나 같은 강아지는 노는 걸 좋아해!'],
           ['Yes! Look at me! Hop, hop!', '응! 나 좀 봐! 폴짝폴짝!', 'Yes! Look at me! Jump, jump!', '응! 나 좀 봐! 폴짝폴짝!']
         ]
-      }
+      },
+      // 한국어로만 이야기하는 친구. 대사는 mimi.js, 아이의 한국어를 알아듣는 것은 korean.js
+      mimi: { ...MIMI.friend, svg: MIMI_SVG }
     };
+    const isKo = () => !!friend && friend.lang === 'ko';
+    KO.setup(DICT);
 
     // ───────────────────────── 대답 알아듣기 ─────────────────────────
     // 각 함수는 { say: [영어, 한국어], strong: 제대로 알아들었는지, ... }를 돌려준다
@@ -1325,6 +1336,7 @@
       Object.keys(NUMS).join(' ')).split(' '));
     const capWords = s => s.replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase());
     function findName(t, raw) {
+      if (isKo()) return KO.findName(koRaw);
       if (/[가-힣]/.test(raw)) {
         const k = raw.replace(/[^가-힣a-zA-Z ]/g, ' ').trim().split(/\s+/).pop()
           .replace(/(이에요|예요|입니다|이야|야|이고|이요|요)$/, '');
@@ -1386,10 +1398,11 @@
         const notLike = / (do not|never) (like|love|want|have|eat|play|know) | hate /.test(t);
         if (e) {
           const v = { x: display(e), raw: e.ko };
+          if (notLike && isKo()) return { say: ['', '아, 그건 별로구나? 괜찮아! 좋아하는 건 다 다르니까.'], strong: true };
           if (notLike) return { say: [`Oh, you don't like it? Okay! Everybody likes different things.`, `아, ${josa(e.ko, '은')} 별로구나? 괜찮아! 좋아하는 건 다 다르니까.`], strong: true };
           const r = reactOf(e) || e.reply || pick((q.tpl || L.raw).filter((x, i, all) => e.en !== 'dolls' || i !== all.length - 1 || !/good at it/.test(x[0])));   // 인형에게는 "잘해?"라고 묻지 않는다
           const out = { say: [fill(r[0], { x: v.x, raw: v.x }), fill(r[1], { x: e.ko, raw: e.ko })], strong: true, mem: [e.cat, e], next: e.cat === 'activity' ? DAILY.activities[e.en] : null };
-          if (q.why && Math.random() < WHY_P[band()]) out.follow = { ...WHY_Q, ko: `${josa(e.ko, '이')} 왜 좋아?` };
+          if (q.why && Math.random() < WHY_P[band()]) out.follow = { ...WHY_Q, ko: isKo() ? '그게 왜 좋아?' : `${josa(e.ko, '이')} 왜 좋아?` };
           return out;
         }
         if (RE.no.test(t) || notLike) return { say: q.neg || ['Oh, okay! That\'s fine.', '아, 그렇구나! 괜찮아.'], strong: true };
@@ -1428,7 +1441,7 @@
           const x = display(e);
           const r = reactOf(e);
           return { say: r || [`${cap(x)}! How cute!`, `${e.ko}! 정말 귀엽겠다!`], strong: true, hop: true,
-            follow: { ...PETNAME_Q, ko: `너의 ${e.ko} 이름은 뭐야?` } };
+            follow: { ...PETNAME_Q, ko: isKo() ? '이름이 뭐야?' : `너의 ${e.ko} 이름은 뭐야?` } };
         }
         if (RE.no.test(t)) return { say: ["That's okay! I can be your animal friend!", '괜찮아! 내가 너의 동물 친구가 되어 줄게!'], strong: true };
         if (RE.yes.test(t)) return { say: ['Cool!', '멋지다!'], strong: true, follow: PETKIND_Q };
@@ -1484,6 +1497,7 @@
     const reactOf = e => friend.react[e.cat + ':' + e.en] || friend.react[e.en];
     // 질문과 다른 종류의 단어라도 사전에 있으면 한글 뜻을 붙여 대꾸한다 (pink → 분홍색)
     function rawSay(c) {
+      if (isKo()) { const w = KO.word(koRaw), r = w && pick(MIMI.lines.raw); return r ? [fill(r[1], { raw: w }), fill(r[1], { raw: w })] : pick(L.open.mid); }
       const r = pick(L.raw), e = findEntity(' ' + c + ' ', Object.keys(DICT));
       return [fill(r[0], { raw: e ? display(e) : c }), fill(r[1], { raw: e ? e.ko : c })];
     }
@@ -1666,8 +1680,30 @@
     }
     // 대꾸가 질문에 맞는 정도. 묻지도 않은 낱말 하나를 알아들은 것(off)은 후보를 앞세울 까닭이 못 된다 ("Nothing else" → "Nutting owls")
     const fits = (r, first) => r.miss ? -1 : !r.strong ? 0 : r.off && !first ? .1 : 2;
+    // 한국어 후보 고르기: 뜻을 아는 말을 앞세우고, 모두 모르겠으면 이 질문의 예시 답이나 답이 될 낱말과 소리가 비슷한지 본다
+    const yesKo = s => cur && (cur.sug || []).some(([, ko]) => /^응/.test(ko)) ? KO.yesLike(s) : null;
+    function pickHeardKo(heard) {
+      const texts = [...new Set(heard.map(s => s.trim()).filter(Boolean))].map(s => KO.withWords(s, ownWords));
+      if (!cur || !texts.length || ['name', 'petname'].includes(cur.type)) return texts[0] || '';
+      const yes = texts.slice(0, 2).map(yesKo).find(Boolean);
+      if (yes) return yes;
+      if (cur.type === 'riddle') {
+        const hit = cur.re && texts.find(s => cur.re.test(KO.bare(s)));
+        return hit || KO.near(texts[0], cur.sug.map(([, ko]) => [KO.bare(ko), ko]), .42) || texts[0];
+      }
+      let best = texts[0], top = -9;
+      texts.forEach((s, i) => { const v = fits(respond(s), !i) - i * .25; if (v > top) { top = v; best = s; } });
+      const r = respond(best);
+      if (r.strong && !r.loose) return best;
+      const cats = [].concat(cur.cat || [], ...(cur.ans || []).map(a => (a.on && a.on.cats) || []));
+      const goals = [...(cur.sug || []).flatMap(([, ko]) => [[KO.bare(ko), ko], ...(KO.word(ko) ? [[KO.word(ko), ko]] : [])]), ...cats.flatMap(c => (DICT[c] || []).map(e => [KO.bare(e.ko), e.ko]))];
+      if (cur.type === 'feel') for (const w of ['배고파', '졸려', '피곤해', '신나', '슬퍼', '화나', '심심해', '무서워', '아파', '행복해', '추워', '더워', '기분 좋아']) goals.push([KO.bare(w), w]);
+      for (const s of texts) { const hit = KO.near(s, goals, .4) || (KO.word(s) && KO.near(KO.word(s), goals, .34)); if (hit) return hit; }
+      return best;
+    }
     // 음성 인식 후보 가운데 하나를 고른다: 아는 낱말로 된 말 > 질문에 맞는 말 > 인식기가 앞세운 말
     function pickHeard(heard) {
+      if (isKo()) return pickHeardKo(heard);
       const texts = [...new Set(heard.map(surely))];
       const naming = cur && ['name', 'petname'].includes(cur.type);
       let best = texts[0], low = Infinity;
@@ -1730,6 +1766,7 @@
       return re && re.test(lastText) ? lastText.replace(re, right) : right;
     }
     function respond(raw) {
+      if (isKo()) return respondMimi(raw);
       const fixed = corrected(norm(raw));
       if (fixed) {
         const r = answerTo(fixed);
@@ -1855,6 +1892,87 @@
       if (h.retry) return { ...h, then: 'same' };
       if (h.quizDone) return { ...h, then: 'next' };
       return { ...h, then: 'next', ai: n >= 3, note: n >= 2 };
+    }
+    // ── 한국어로 이야기하는 친구(미미) ── 아이의 말을 규칙이 아는 쉬운 영어로 바꿔(korean.js) 위의 answerTo에 맡긴다. 대답은 한국어 쪽을 말한다
+    let koRaw = '';   // 지금 알아듣는 중인 한국어
+    const PLAIN = 'zzz';   // 규칙이 모르는 말
+    function respondMimi(raw) {
+      koRaw = raw;
+      const q = cur, t = norm(raw), b = KO.bare(raw), nameQ = ['name', 'petname'].includes(q.type);
+      if (!b) return { say: pick(L.empty), then: 'same' };
+      const cared = KNOW.care(t);
+      if (cared) return { say: cared, then: 'next', strong: true, serious: true };
+      const ask = KO.isAsk(raw) && !/^(?:응|어|네|아니)[ ,.!]+[^?]{0,4}알려/.test(raw), about = KO.aboutFriend(raw);
+      if (/농담|수수께끼|난센스|넌센스|웃긴(이야기|얘기|거|말)|웃겨(줘|봐)|재밌는(이야기|얘기|거)해/.test(b) && !['riddle', 'open'].includes(q.type)) {
+        const r = pickFun('j_');
+        if (r) return { say: pick(MIMI.openers), then: 'next', follow: r, hop: true, strong: true, off: true };
+      }
+      if (q.type === 'riddle') return riddle(q, raw, b);
+      // 방귀와 똥 이야기. 방귀 장난(g_)에 대한 대답은 아래 규칙이 맡는다
+      if (/방귀|방구|빵구|빵꾸|뿡|똥|응가|뿌지직/.test(b) && !DAILY.isFun(q.id)) {
+        const own = ask && MIMI.asks.find(([re]) => re.test(raw));
+        if (own) return { say: own[1], then: 'same', prefix: L.yourTurn, strong: true };
+        const say = /뀌어|껴|해봐|해줘|한번더|또/.test(b) ? MIMI.lines.tootOn : /똥|응가|뿌지직/.test(b) ? MIMI.lines.poop : MIMI.lines.tootBack;
+        return { say: pick(say), then: 'same', prefix: L.so, hop: true, strong: true, off: true };
+      }
+      // 보여 준 예시 그대로면 짝이 되는 영어를 쓴다
+      const same = [q.sug, q.A && q.A.sug, q.C && q.C.sug].flatMap(l => l || []).find(([, ko]) => KO.bare(ko) === b);
+      if (same) return answerTo(same[0]);
+      // "나는 피자 좋아해. 너는?"
+      const back = /^(.*?)[\s.,!?]*(?:그럼 |근데 |그런데 )?(?:너|넌|미미)(?:는|도|야)?[\s?.!]*$/.exec(raw);
+      if (back && /(?:는|도|넌)[\s?.!]*$/.test(raw)) return answerTo(`${back[1].trim() ? KO.toEnglish(back[1]) || PLAIN : ''} and you?`.trim());
+      if (lastFact && /^(?:더|더알려줘|더해줘|또|계속|그리고|그래서|진짜|정말|왜)$/.test(b)) return answerTo('tell me more');
+      const call = KO.isCall(raw), sure = /^(?:몰라|모르|글쎄)|뭐라고|다시 ?말/.test(raw.trim());
+      if ((ask || call) && !sure) {
+        const want = KNOW.wantTopic(t);
+        if (want && !call) return { say: KNOW.intro[want], then: 'next', theme: want, hop: true, strong: true };
+        const sum = KNOW.math(KO.sum(raw) || raw, t);
+        if (sum) return { say: sum, then: 'same', prefix: L.yourTurn, strong: true };
+        const own = MIMI.asks.find(([re]) => re.test(raw));
+        if (own) return { say: own[1], then: 'same', prefix: L.yourTurn, hop: true, strong: true };
+        const words = /왜|뭐|무엇|무슨|어떻|어떡|어때|어떤|누가|누구|언제|어디|얼마|몇|알려/.test(raw);
+        // "빨간색?"처럼 끝만 올린 대답
+        if (!words && !about && !call) { const r = answerTo(optionOf(q, b) || KO.toEnglish(raw) || PLAIN); if (r.strong && !r.loose) return r; }
+        const known = KNOW.find(about ? t.replace(/ (?:너|넌|네|니|미미)(?:는|도|네|의)?(?= )/g, ' 토끼 ') : t, { last: lastFact });
+        const en = KO.toQuestion(raw);
+        if (known.hit && (!en || !about)) return tellFact(known.hit);
+        if (en) { const r = answerTo(en + '?'); if (r.strong) return r; }
+        const mine = friend.profile[q.key];
+        if (mine && about && b.length <= 8) return { say: mine, then: 'same', prefix: L.yourTurn, strong: true };
+        const f = known.ents.length && known.near && !said.has(known.near) ? known.near : null;
+        return { say: null, miss: { text: raw, asked: q.ko, isQuestion: true, toFriend: about, related: f && KNOW.lineOf(f, band() > 0) }, fact: f, then: 'same', prefix: L.yourTurn };
+      }
+      // "공룡 이야기 하자", "엄마 이야기 할래"
+      if (/이야기|얘기/.test(b) && /하자|할래|하고싶|해볼까/.test(b)) {
+        const want = KNOW.wantTopic(t);
+        if (want) return { say: KNOW.intro[want], then: 'next', theme: want, hop: true, strong: true };
+        const r = answerTo('let us talk about ' + KO.nouns(KO.clean(raw)).found.map(f => f.en).filter(w => w !== 'story').join(' '));
+        if (r.follow) return r;
+      }
+      const chat = !['topic', 'quiz', 'yesno'].includes(q.type) && MIMI.chats.find(([re]) => re.test(raw.trim()));
+      if (chat) return { say: chat[1], then: 'same', prefix: L.so, hop: true, strong: true, off: true };
+      const r = answerTo(optionOf(q, b) || (nameQ && !/몰라|모르|잘 ?가/.test(raw) ? PLAIN : KO.toEnglish(raw)) || PLAIN);
+      return nameQ && !r.strong && !KO.findName(raw) ? { ...r, then: 'next' } : r;
+    }
+    // 퀴즈나 고르기에서 예시 답의 알맹이가 들어 있는 말이면 그 답으로 본다 ("내 생각엔 기린 같아" → 기린)
+    function optionOf(q, b) {
+      if (!['topic', 'choice', 'quiz'].includes(q.type) || /아니|말고|안|못|싫|몰라|모르/.test(b)) return null;
+      const hit = (q.sug || []).filter(([, ko]) => { const w = KO.bare(KO.word(ko) || ko); return w.length > 1 && b.includes(w); });
+      return hit.length === 1 ? hit[0][0] : null;
+    }
+    // 수수께끼: 맞히면 함께 웃고, 틀리거나 모르겠다고 하면 바로 답을 알려 준다
+    function riddle(q, raw, b) {
+      const no = /^(?:아니|아냐|싫|안해|안할|그만|다른|없어|생각안)|안알려/.test(b), next = o => ({ then: 'next', strong: true, ...o });
+      if (q.id === 'j_again') {
+        if (/내가|문제낼|낼래|나도/.test(b)) return next({ follow: MIMI.yours });
+        if (no) return next({ say: MIMI.lines.riddleNo });
+        if (/^(?:응|어|네|그래|좋아|하나더|또|더|할래|해줘|수수께끼|농담|재밌)/.test(b)) { const r = pickFun('j_'); return next({ say: r ? pick(MIMI.openers) : MIMI.lines.riddleNo, follow: r }); }
+        return next({ say: L.so2, loose: true });
+      }
+      if (q.id === 'j_yours') return no || /몰라|모르/.test(b) ? next({ say: MIMI.lines.noRiddle }) : next({ follow: MIMI.told });
+      if (q.id === 'j_told') return next({ say: no ? MIMI.lines.noSecret : pick(MIMI.lines.riddleGood), hop: !no });
+      if (q.re.test(b)) return next({ say: q.right, hop: true, follow: MIMI.again });
+      return next({ say: q.reveal, hop: true, follow: MIMI.again, loose: true });
     }
     // 친구의 질문을 그대로 되묻는 말인지 ("What did you eat?"). 뜻이 있는 낱말이 모두 질문에 있어야 한다
     const echoes = (t, q) => { const s = norm(q.say); return t.trim().split(' ').every(w => /^(what|how|who|where|when|is|are|do|does|did|you|your|yours|the|a|to|and|about)$/.test(w) || s.includes(` ${w} `)); };
@@ -2018,7 +2136,7 @@
     }
     const cleanText = s => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...')
       .replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
-    const sentences = s => cleanText(s).split(/(?<=[.!?])\s+/).filter(Boolean);
+    const sentences = s => isKo() ? KO.sentences(s) : cleanText(s).split(/(?<=[.!?])\s+/).filter(Boolean);
     function clipOf(who, s) {
       if (!clips || !clips[who]) return null;
       const h = fnv(s);
@@ -2032,8 +2150,8 @@
     //  - 애플의 장난감 목소리(Bells, Zarvox 등)나 오래된 Eloquence 목소리는 피한다
     const synth = window.speechSynthesis;
     const BAD_VOICE = /compact|eloquence|albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|jester|organ|superstar|trinoids|whisper|zarvox|fred|junior|kathy|ralph|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley|good news|hysterical|deranged|novelty/i;
-    function voiceScore(v, prefer) {
-      if (!/^en([-_]|$)/i.test(v.lang)) return -1e9;
+    function voiceScore(v, prefer, lang) {
+      if (!(lang === 'ko' ? /^ko([-_]|$)/i : /^en([-_]|$)/i).test(v.lang)) return -1e9;
       let s = /en[-_]US/i.test(v.lang) ? 40 : /en[-_](CA|GB|AU|IE|NZ)/i.test(v.lang) ? 12 : 0;
       const n = v.name;
       if (/natural|neural/i.test(n)) s += 60;
@@ -2049,14 +2167,14 @@
       return s;
     }
     const voices = {};
-    function bestVoice(prefer) {
+    function bestVoice(prefer, lang) {
       if (!synth) return null;
       let best = null, bs = -1e9;
-      for (const v of synth.getVoices()) { const s = voiceScore(v, prefer); if (s > bs) { bs = s; best = v; } }
+      for (const v of synth.getVoices()) { const s = voiceScore(v, prefer, lang); if (s > bs) { bs = s; best = v; } }
       return bs > -1e8 ? best : null;
     }
     function pickVoices() {
-      for (const [k, f] of Object.entries(FRIENDS)) voices[k] = bestVoice(f.voice.prefer);
+      for (const [k, f] of Object.entries(FRIENDS)) voices[k] = bestVoice(f.voice.prefer, f.lang);
     }
     if (synth) { pickVoices(); synth.addEventListener?.('voiceschanged', pickVoices); }
 
@@ -2110,7 +2228,7 @@
       return new Promise(resolve => {
         let done = false, i = 0;
         const parts = text.split('💨').flatMap((s, k) => [...(k ? ['💨'] : []), ...sentences(s)]);
-        const est = Math.max(1200, cleanText(text).length * 80 / rate);
+        const est = Math.max(1200, (isKo() ? text.length * 130 : cleanText(text).length * 80) / rate);
         const guard = setTimeout(() => finish(), est * 1.6 + 5000);
         function finish() {
           if (done) return;
@@ -2133,7 +2251,7 @@
           if (!synth) return setTimeout(next, Math.max(700, s.length * 80 / rate));
           try {
             const u = new SpeechSynthesisUtterance(s);
-            u.lang = voice?.lang || 'en-US';
+            u.lang = voice?.lang || (isKo() ? 'ko-KR' : 'en-US');
             if (voice) u.voice = voice;
             u.pitch = pitch;
             u.rate = rate * .95;
@@ -2161,7 +2279,7 @@
           }
           // 아이 이름은 녹음이 없으니 빼고 읽는다 ("Hi, Jiwoo!" → "Hi!")
           if (userName && s.includes(userName)) s = s.replace(new RegExp(`(,\\s*)?${esc(userName)}`), '').trim();
-          if (!/[a-z]/i.test(s)) return next();
+          if (!/[a-z가-힣]/i.test(s)) return next();
           const src = who && clipOf(who, s);
           if (src) {
             // 불러오지 못하면 한 번 더 해 보고, 그래도 안 될 때만 기기 음성으로 읽는다 (갑자기 다른 목소리가 나오지 않게)
@@ -2185,7 +2303,7 @@
               if (p) p.catch(fail);
             };
             start(ready.get(src) || src, true);
-          } else if (!fallback || (clips && clips[who] && s.split(' ').length <= 3)) {
+          } else if (!fallback || (clips && clips[who] && (isKo() ? s.length <= 9 : s.split(' ').length <= 3))) {
             next();
           } else {
             tts(s);
@@ -2248,31 +2366,34 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     let friend = null, friendKey = null, cur = null, busy = false, tries = 0;
     let queue = [], answered = 0, gotSticker = false, chatId = 0;
     let chatTheme = 'mix', lastFact = null, said = new Set(), words = new Set(), used = new Set(), memory = [];   // 이번 대화의 주제, 방금 한 이야기, 들려준 이야기, 따라 한 낱말, 물어본 일상 질문, 기억한 말
+    // 아이 이름은 영어와 한글을 따로 둔다. userName은 지금 이야기하는 친구가 부를 이름이다
     let userName = load(NAME_KEY, '') || '';
     // 만화나 아파트 이름처럼 집마다 다른 말은 코드에 넣지 않고 어른이 적어 둔다 (이 기기에만 저장). 비슷한 소리를 이 말로 알아듣는다
     const WORDS_KEY = 'talk-words', kidWords = $('kidWords');
     kidWords.value = load(WORDS_KEY, '') || '';
     let ownWords = [];
-    const readWords = () => { ownWords = kidWords.value.split(/[,\n]/).map(w => w.replace(/[^A-Za-z0-9' -]/g, '').trim()).filter(w => w.length > 1).slice(0, 40); };
+    const readWords = () => { ownWords = kidWords.value.split(/[,\n]/).map(w => w.replace(/[^A-Za-z0-9가-힣' -]/g, '').trim()).filter(w => w.length > 1 && /[가-힣]/.test(w) === isKo()).slice(0, 40); };
     readWords();
     kidWords.addEventListener('input', () => { readWords(); save(WORDS_KEY, kidWords.value); });
     // 음성 인식은 이름을 자주 잘못 적는다. 어른이 적어 두면 이름을 묻지 않고 그 이름으로 부른다 (이 기기에만 저장)
-    const kidName = $('kidName');
+    const kidName = $('kidName'), kidNameKo = $('kidNameKo');
+    const NAME = { en: [NAME_KEY, 'talk-name-set'], ko: ['talk-name-ko', 'talk-name-ko-set'] };
+    // 어른이 적은 이름은 음성 인식이 바꾸지 못한다. 대화에서 들은 이름이면 확인해 달라고 알려 준다
+    let nameFixed = false;
+    const nameOf = lang => load(NAME[lang][0], '') || '', fixedOf = lang => !!nameOf(lang) && load(NAME[lang][1], '0') === '1';
+    function useName() { const lang = isKo() ? 'ko' : 'en'; userName = nameOf(lang); nameFixed = fixedOf(lang); }
+    function setName(lang, n, fixed) { save(NAME[lang][0], n); save(NAME[lang][1], n && fixed ? '1' : '0'); useName(); }
     kidName.addEventListener('input', () => {
       const n = kidName.value.replace(/[^A-Za-z' -]/g, '').replace(/\s+/g, ' ').trim();
-      userName = n && n[0].toUpperCase() + n.slice(1);
-      save(NAME_KEY, userName);
-      nameFixed = !!userName;
-      save(FIXED_KEY, nameFixed ? '1' : '0');
+      setName('en', n && n[0].toUpperCase() + n.slice(1), true);
       nameNote();
     });
-    // 어른이 적은 이름은 음성 인식이 바꾸지 못한다. 대화에서 들은 이름이면 확인해 달라고 알려 준다
-    const FIXED_KEY = 'talk-name-set';
-    let nameFixed = !!userName && load(FIXED_KEY, '0') === '1';
-    function nameNote() { $('nameNote').hidden = !userName || nameFixed; }
+    kidNameKo.addEventListener('input', () => { setName('ko', kidNameKo.value.replace(/[^가-힣]/g, ''), true); nameNote(); });
+    function nameNote() { $('nameNote').hidden = !['en', 'ko'].some(l => nameOf(l) && !fixedOf(l)); }
 
     function renderPick() {
-      kidName.value = userName;
+      kidName.value = nameOf('en');
+      kidNameKo.value = nameOf('ko');
       nameNote();
       const got = stickers();
       const box = $('friends');
@@ -2294,7 +2415,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       void bubbleEl.offsetWidth;          // 말풍선 등장 애니메이션 다시 재생
       bubbleEl.style.animation = '';
     }
-    const swapped = line => { for (const [en, ko, en2, ko2] of friend.swap || []) if (line[0].includes(en)) line = [line[0].replace(en, en2), line[1].replace(ko, ko2)]; return line; };
+    const KO_FIX = new Map(MIMI.fix), fixKo = s => { for (const [a, b] of KO_FIX) s = s.replace(a, b); return s; };
+    // 한국어로 말하는 친구는 두 줄 가운데 한국어만 쓴다
+    const swapped = line => { if (isKo()) { const s = fixKo(line[1]); return [s, '']; } for (const [en, ko, en2, ko2] of friend.swap || []) if (line[0].includes(en)) line = [line[0].replace(en, en2), line[1].replace(ko, ko2)]; return line; };
     const charSay = (line, slow) => { line = swapped(line); showLine(line[0], line[1]); return speak(line[0], friendVoice(slow)); };
 
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -2304,7 +2427,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const own = Object.values(friend.own);
       const general = shuffle([...Object.keys(Q).filter(k => !FIRST.includes(k) && (level || PRE.has(k))).map(k => Q[k]), ...own].filter(inBand).map(forBand));
       const fits = q => q.lv <= sceneLv();
-      const daily = shuffle(DAILY.openers(used));
+      const daily = shuffle(DAILY.openers(used).filter(q => !(isKo() && DAILY.isFun(q.id))).concat(isKo() ? shuffle(MIMI.riddles.filter(q => !used.has(q.id))).slice(0, 2) : []));
       if (chatTheme === 'daily') {
         const rest = shuffle([...daily, ...general.slice(0, 5), ASK_FIRST]);
         return first ? [...FIRST.filter(k => !(k === 'name' && userName)).map(k => forBand(Q[k])), ...rest] : rest;
@@ -2338,7 +2461,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           queue = buildQueue(false).filter(q => !['age', 'grade'].includes(q.key));
         }
         const q = queue.shift();
-        if (!used.has(q.id) && !(DAILY.isFun(q.id) && !voicedQ(q))) return q;
+        if (!used.has(q.id) && !(DAILY.isFun(q.id) && !isKo() && !voicedQ(q))) return q;
       }
     }
     // 나중에 다시 꺼낼 말을 적어 둔다 (이번 대화 동안만)
@@ -2346,14 +2469,31 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (DAILY.canRecall(kind, value) && !memory.some(x => x.kind === kind)) memory.push({ kind, value, at: answered });
     }
 
+    // 친구가 쓰는 말에 맞춰 화면의 안내를 바꾼다
+    const micText = () => isKo() ? '눌러서 말하기' : '영어로 말하기';
+    function setLang() {
+      const ko = isKo();
+      document.body.classList.toggle('ko-chat', ko);
+      koToggle.hidden = ko;
+      $('title').textContent = ko ? '미미와 한국말 대화' : '동물 친구와 영어 대화';
+      micLabel.textContent = micText();
+      typeIn.placeholder = ko ? '여기에 써도 돼요' : '영어로 써 보세요';
+      typeIn.setAttribute('aria-label', ko ? '글자로 써서 말하기' : '영어로 써서 말하기');
+      typeIn.lang = ko ? 'ko' : 'en';
+      sayEn.lang = ko ? 'ko' : 'en';
+      byeBtn.textContent = ko ? '👋 안녕! (그만하기)' : '👋 Bye! (그만하기)';
+    }
     function startChat(key) {
       stopSpeaking();
-      if (EAR_ON) EAR.load().catch(() => {});   // 친구가 인사하는 동안 듣기를 준비한다
       stopWaiting();
       silent = 0;
       chatId++;
       friendKey = key;
       friend = FRIENDS[key];
+      if (EAR_ON) { EAR.use(isKo() ? 'ko' : 'en'); EAR.load().catch(() => {}); }   // 친구가 인사하는 동안 듣기를 준비한다
+      useName();
+      readWords();
+      setLang();
       pickEl.hidden = true;
       chatEl.hidden = false;
       for (const k of ['room', 'meadow', 'yard']) sceneEl.classList.toggle(k, friend.scene === k);
@@ -2387,8 +2527,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
 
     async function ask(q, prefix, slow) {
       if (q.type === 'ask') { if (!q.sug) q = askQ(q); if (prefix === L.yourTurn) prefix = null; }
+      if (prefix === L.so && isKo()) prefix = ['', '자!'];
       if (q !== cur) tries = 0;
-      if (q.type === 'daily') used.add(q.id);
+      if (q.type === 'daily' || q.type === 'riddle') used.add(q.id);
       cur = q;
       const id = chatId;
       propEl.innerHTML = q.prop ? PROPS[q.prop] : '';
@@ -2413,9 +2554,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         b.className = 'choice';
         b.type = 'button';
         b.innerHTML = '<span class="en"></span><span class="ko"></span>';
-        b.querySelector('.en').textContent = en;
-        b.querySelector('.ko').textContent = ko;
-        b.addEventListener('click', () => handleInput(en));
+        b.querySelector('.en').textContent = isKo() ? ko : en;
+        b.querySelector('.ko').textContent = isKo() ? '' : ko;
+        b.addEventListener('click', () => handleInput(isKo() ? ko : en));
         choicesEl.append(b);
       }
     }
@@ -2428,7 +2569,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       typeIn.disabled = typeGo.disabled = on;
       $('sayAgain').disabled = on;
       if (!on) {
-        hintEl.textContent = choicesEl.children.length ? '영어로 아무 말이나 해 보세요! 예를 들면:' : '영어로 아무 말이나 해 보세요!';
+        hintEl.textContent = (isKo() ? '아무 말이나 해 보세요!' : '영어로 아무 말이나 해 보세요!') + (choicesEl.children.length ? ' 예를 들면:' : '');
         if (!Rec && matchMedia('(hover: hover)').matches) typeIn.focus({ preventScroll: true });
       }
     }
@@ -2448,11 +2589,11 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const r = respond(text);
       lastText = r.heardAs || text;
       // 아이가 누른 예시 문장을 아이 목소리로 한 번 읽어 준다 (따라 말하기). 녹음이 있는 문장만
-      if (echo && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: rate(), fallback: false })) return;
-      const missed = r.miss || (r.note && { text, asked: cur.say });
+      if (echo && !isKo() && !/[가-힣]/.test(text) && !await speak(text, { who: 'kid', rate: rate(), fallback: false })) return;
+      const missed = r.miss || (r.note && { text, asked: isKo() ? cur.ko : cur.say });
       if (missed) FALLBACK.record(text, missed.asked);
       let byAI = false;
-      if (r.ai && aiOK) {
+      if (r.ai && aiOK && !isKo()) {
         hintEl.textContent = `${friend.name}가 생각하고 있어요… 🤔`;
         const a = await aiReply(text);
         if (id !== chatId) return;
@@ -2464,13 +2605,13 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         if (id !== chatId) return;
       }
       if (r.theme) { chatTheme = r.theme; queue = buildQueue(false); }
-      if (r.setName && !nameFixed) { userName = r.setName; save(NAME_KEY, userName); }
+      if (r.setName && !nameFixed) setName(isKo() ? 'ko' : 'en', r.setName, false);
       if (r.retry) tries++;
       if (r.then === 'end') return farewell();
       if (r.hop) hop();
       // 대꾸하는 동안 다음에 할 만한 질문의 녹음을 받아 둔다
-      for (const q of r.follow ? [r.follow] : r.then === 'same' ? [cur] : queue.slice(0, 3)) if (q.say) warm(friendKey, q.say);
-      if (pendingNote) { EAR.note({ asked: pendingNote.asked, picked: pendingNote.best, reply: r.then === 'end' ? '(작별)' : r.say ? r.say[0] : '' }); pendingNote = null; }
+      for (const q of r.follow ? [r.follow] : r.then === 'same' ? [cur] : queue.slice(0, 3)) if (q.say) warm(friendKey, swapped([q.say, q.ko])[0]);
+      if (pendingNote) { EAR.note({ asked: pendingNote.asked, picked: pendingNote.best, reply: r.then === 'end' ? '(작별)' : r.say ? swapped(r.say)[0] : '' }); pendingNote = null; }
       if (r.say && !await charSay(r.say)) return;
       if (r.then === 'next') {
         answered++;
@@ -2493,7 +2634,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         lastFact = r.fact;
         said.add(r.fact);
         const w = r.fact.word;
-        if (band() === 0 && w && !words.has(w[0]) && said.size % 2 === 1) { words.add(w[0]); return ask(KNOW.sayWord(r.fact)); }
+        if (band() === 0 && !isKo() && w && !words.has(w[0]) && said.size % 2 === 1) { words.add(w[0]); return ask(KNOW.sayWord(r.fact)); }
         return ask(pick(ASK_Q));
       }
       if (r.then === 'same') {
@@ -2509,32 +2650,34 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (funTime(r, text)) {
         if (!r.follow) {
           const kind = lastFun === 'g_' ? 'j_' : 'g_', fun = pickFun(kind) || pickFun(kind === 'g_' ? 'j_' : 'g_');
-          if (fun) { lastFun = fun.id.slice(0, 2); funGap(); return ask(fun); }
+          if (fun) { lastFun = fun.id.slice(0, 2); funGap(); return ask(fun, fun.re && fun.type === 'riddle' ? pick(MIMI.openers) : null); }
         } else if (Math.random() < .5) {
-          const toots = L.toots.filter(l => voiced(l));
+          const toots = (isKo() ? MIMI.lines.toots : L.toots).filter(l => voiced(l));
           if (toots.length) { lastFun = 'g_'; funGap(); if (!await charSay(pick(toots))) return; }
         }
       }
       const ended = cur.type === 'daily' && !r.follow, q = r.follow || nextQ();
+      if (q.re && q.type === 'riddle' && !r.say) return ask(q, pick(MIMI.openers));
       ask(q, ended && !q.recall && q.type !== 'ask' && Math.random() < .3 ? pick(DAILY.bridge) : null);
     }
 
     // ── 농담과 방귀 장난 ── 자주 나오면 질리므로 몇 번 대답할 때마다 한 번씩만 깜짝 나온다
     const SERIOUS = /^(f_(sad|better|angry|scared|sick|tired|rest|hungry)|b_rest|fr_sorry|r_(sad|tired))$/;
     let funAt = 0, lastFun = '';
-    const funGap = () => { funAt = answered + 5 + Math.floor(Math.random() * 4); };
+    const funGap = () => { funAt = answered + (isKo() ? 3 : 5) + Math.floor(Math.random() * 4); };   // 미미는 더 장난꾸러기다
     // 녹음이 없으면 갑자기 기기 음성이 나오므로 녹음된 대사만 쓴다
-    const voiced = (...lines) => !clips || !clips[friendKey] || lines.every(l => l[0].split('💨').flatMap(sentences).every(s => /[{}]/.test(s) || clipOf(friendKey, s)));
-    const voicedQ = q => voiced([q.say], ...q.ans.map(a => [a.say[0].replace(/^\{X\}! /, '')]));
+    const voiced = (...lines) => !clips || !clips[friendKey] || lines.every(l => swapped(l)[0].split('💨').flatMap(sentences).every(s => /[{}]/.test(s) || clipOf(friendKey, s)));
+    const voicedQ = q => q.type === 'riddle' ? voiced([q.say, q.ko], q.right, q.reveal) : voiced([q.say, q.ko], ...q.ans.map(a => a.say.map(s => s.replace(/^\{[Xx]\}[!?] /, ''))));
     function pickFun(kind) {
+      if (isKo() && kind === 'j_') { const l = MIMI.riddles.filter(q => !used.has(q.id)); return l.length ? pick(l) : null; }
       const all = Object.values(DAILY.nodes).filter(q => q.id.startsWith(kind) && q.id !== 'j_yours' && !used.has(q.id) && voicedQ(q));
       return all.length ? pick(all) : null;
     }
     // 이번 대답 뒤에 장난을 칠 때인지. 슬프거나 아프거나 진지한 이야기 중에는 하지 않는다
     function funTime(r, text) {
       if (r.serious) funAt = Infinity;
-      return friend.lang !== 'ko' && answered >= funAt && !DAILY.isFun(cur.id) && !DAILY.isFun(r.follow && r.follow.id)
-        && ![cur.id, r.follow && r.follow.id].some(id => SERIOUS.test(id || '')) && !RE.neg.test(norm(text));
+      return answered >= funAt && !DAILY.isFun(cur.id) && !DAILY.isFun(r.follow && r.follow.id)
+        && ![cur.id, r.follow && r.follow.id].some(id => SERIOUS.test(id || '')) && !RE.neg.test(isKo() ? ` ${KO.toEnglish(text)} ` : norm(text));
     }
     function puff() {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -2595,6 +2738,8 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       cur = null;
       chatEl.hidden = true;
       pickEl.hidden = false;
+      friend = null;
+      setLang();
       renderPick();
       renderMissed();
       renderEar();
@@ -2618,6 +2763,25 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       const more = KNOW.voiceLines(), day = DAILY.voiceLines();
       kid.add(ASK_SKIP[0]);
       return { friend: [...friendSay, ...more.friend, ...day.friend], kid: [...kid, ...more.kid, ...day.kid] };
+    };
+
+    // 한국어 친구가 할 말 가운데 자료와 틀에서 나오는 것 (코드에 적은 짝은 voice_lines_ko.py가 모은다)
+    window.voiceLinesKo = () => {
+      const out = new Set(), add = (...l) => l.forEach(s => typeof s === 'string' && out.add(s));
+      const line = l => l && add(l[1]), q3 = q => { add(q.ko); for (const k of ['right', 'wrong', 'hint', 'reveal', 'yes', 'no', 'etc', 'neg', 'both']) line(q[k]); for (const a of q.ans || []) line(Array.isArray(a) ? a[1] : a.say); };
+      for (const f of KNOW.FACTS) add(f.ko, f.koMore);
+      for (const q of Object.values(KNOW.scenes).flat()) q3(q);
+      for (const q of Object.values(DAILY.nodes)) if (!/^j_/.test(q.id)) q3(q);
+      for (const r of [...DAILY.starts, ...DAILY.asks, ...DAILY.chats, ...DAILY.misc]) line(r.say);
+      for (const l of [...DAILY.bridge, ...Object.values(KNOW.intro), ...KNOW.CARE.map(c => c.say), ...Object.values(FALLBACK.LINES).flat(), KNOW.LINES.noMore]) line(l);
+      const F = MIMI.friend, M = MIMI.lines;
+      for (const l of [F.hello, F.welcome, F.bye, F.cant, ...Object.values(F.profile), ...Object.values(F.react), ...MIMI.openers, ...Object.values(M).flatMap(x => Array.isArray(x[0]) ? x : [x]), ...MIMI.asks.map(a => a[1]), ...MIMI.chats.map(a => a[1])]) line(l);
+      for (const q of [...Object.values(F.own), ...MIMI.riddles, MIMI.again, MIMI.yours, MIMI.told]) q3(q);
+      for (const e of Object.values(DICT).flat()) { add(`${e.ko}!`, `${e.ko}?`); line(e.reply); if (e.cat === 'food') add(`아침으로 ${e.ko}?`); if (e.cat === 'season') add(`나도 ${e.ko} 좋아해!`); if (e.cat === 'job') add(`넌 훌륭한 ${josa(e.ko, '이')} 될 거야!`); }
+      for (let n = 1; n <= 20; n++) add(`${n}살!`, `${n}살?`, `${n}!`);
+      for (let n = 1; n <= 6; n++) add(`${n}학년!`);
+      add('자!', '셈은 재밌어!', '나보다 나이가 많네!', '정말 귀여운 이름이다!', '우와, 다 컸구나!', '아직 어린데 말을 정말 잘한다!', '안녕!', '만나서 반가워!', '응! 나는 토끼야!', '아니야! 나는 토끼야!', '정말 좋은 친구 같다!', '아, 그건 별로구나?', '괜찮아! 좋아하는 건 다 다르니까.', '늘 같이 놀 사람이 있잖아!', '좋겠다.');
+      return [...out].map(fixKo);
     };
 
     // ───────────────────────── 대답 기다리기 ─────────────────────────
@@ -2688,10 +2852,10 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       try { rec.abort(); } catch (e) {}
       rec = null;
       micBtn.classList.remove('listening');
-      micLabel.textContent = '영어로 말하기';
+      micLabel.textContent = micText();
     }
     const EAR_LABEL = { open: '마이크 켜는 중…', listen: '지금 말해요!', hear: '알아듣는 중…' };
-    const LOAD_NOTE = '처음 한 번만 준비해요 (약 75MB). 그동안 글자로 쓰거나 예시를 눌러도 돼요.';
+    const LOAD_NOTE = '처음 한 번만 준비해요 (약 80MB). 그동안 글자로 쓰거나 예시를 눌러도 돼요.';
     let earFails = 0, reasked = false;
     async function sayAgainPlease(text) {
       EAR.note({ asked: cur.say, picked: text, reply: `(앞이 잘린 것 같아 다시 물음) ${L.oncemore[0]}` });
@@ -2707,7 +2871,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (rec || !Rec || !cur) return;
       closeSound();
       const r = rec = new Rec();
-      r.lang = 'en-US';
+      r.lang = isKo() ? 'ko-KR' : 'en-US';
       r.interimResults = true;
       r.maxAlternatives = 5;
       let finalAlts = null, lastAlts = null, quiet = null;
@@ -2732,7 +2896,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           if (state === 'listen') watchDeaf(); else clearTimeout(deaf);
         };
         // 짧은 소음이나 잘 안 들린 말을 모델이 "You"로 적는 버릇이 있다. 질문에 맞는 대답일 때만 받는다
-        r.accept = texts => !/^(you|thank you)\W*$/i.test(texts[0]) || texts.some(a => respond(a).strong);
+        r.accept = texts => isKo() ? KO.bare(texts[0]).length > 1 || !!yesKo(texts[0]) || respond(texts[0]).strong : !/^(you|thank you)\W*$/i.test(texts[0]) || texts.some(a => respond(a).strong);
         r.onmiss = () => { heardEl.textContent = '잘 안 들렸어요. 한 번 더 말해 볼까요?'; };
         r.onlevel = v => micBtn.style.setProperty('--lv', v.toFixed(2));
       } else watchDeaf();
@@ -2773,7 +2937,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         if (!finalAlts && !r.aborted) finalAlts = lastAlts;   // 확정된 문장 없이 끝나면 마지막에 들은 말을 쓴다
         if (rec === r) rec = null;
         micBtn.classList.remove('listening');
-        micLabel.textContent = '영어로 말하기';
+        micLabel.textContent = micText();
         if (finalAlts && finalAlts[0]) {
           const best = pickHeard(finalAlts), asked = cur && cur.say;
           // 마이크가 켜지기 전에 말해 앞이 잘린 것 같고 뜻도 모르겠으면, 엉뚱하게 대답하지 않고 한 번만 다시 말해 달라고 한다
@@ -2790,7 +2954,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         // 아직 기다리는 중이면 다시 듣는다 (브라우저는 몇 초 조용하면 듣기를 끝낸다)
         if (waitTimer && !micBlocked && !r.userStopped && cur && !busy) setTimeout(() => { if (waitTimer && !rec) listen(); }, 250);
       };
-      try { r.start(); } catch (e) { rec = null; micBtn.classList.remove('listening'); micLabel.textContent = '영어로 말하기'; }
+      try { r.start(); } catch (e) { rec = null; micBtn.classList.remove('listening'); micLabel.textContent = micText(); }
     }
     if (Rec) {
       micBtn.addEventListener('click', () => {

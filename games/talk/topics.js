@@ -204,5 +204,5 @@ window.TALK_TOPICS = (() => {
     return t.includes(` ${w} `) || t.includes(` ${w}s `) || t.replace(/ /g, '').includes(w.replace(/ /g, '')) || t.trim().split(' ').some(x => near(x, w, w.length >= 5 ? 2 : 1) && x[0] === w[0]);
   };
 
-  return { FACTS, setup, scenes, topics, intro, LINES, find, more, isAsk, wantMore, askable, detect, lineOf, wantTopic, care, math, sayWord, saidWord, voiceLines, pick };
+  return { FACTS, CARE, setup, scenes, topics, intro, LINES, find, more, isAsk, wantMore, askable, detect, lineOf, wantTopic, care, math, sayWord, saidWord, voiceLines, pick };
 })();

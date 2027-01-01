@@ -1,55 +1,26 @@
 // 기기 안에서 영어 말소리를 글자로 바꾸는 일꾼 (Web Worker). 소리는 기기 밖으로 나가지 않는다
 // 모델: Moonshine base (Useful Sensors, MIT), 실행기: ONNX Runtime Web 1.18 (Microsoft, MIT)
-// 배포 서버의 파일 크기 제한(25MB) 때문에 모델은 20MB씩 나눠 두고 받아서 이어 붙인다
-importScripts('ort.js');
+importScripts('ort.js', 'files.js');
 
 const CACHE = 'talk-ear-1';   // 모델 파일을 바꾸면 숫자를 올린다
-const FILES = {
+const PARTS = {
   wasm: [['ort-wasm-simd.wasm'], 10595041],
   enc: [['enc.0.bin', 'enc.1.bin'], 20513063],
   dec: [['dec.0.bin', 'dec.1.bin', 'dec.2.bin'], 42498870],
   words: [['words.json'], 0],
 };
-const TOTAL = Object.values(FILES).reduce((n, [, size]) => n + size, 0);
+const TOTAL = Object.values(PARTS).reduce((n, [, size]) => n + size, 0);
 const LAYERS = 8, HEADS = 8, HEAD_DIM = 52, START = 1, END = 2;
-let enc, dec, words, got = 0, shown = -1;
+const fetchFile = self.FILES(CACHE, TOTAL);
+let enc, dec, words;
 
-async function fetchPart(name) {
-  let cache = null;
-  try { cache = await caches.open(CACHE); } catch (e) { /* 저장할 수 없는 창이면 매번 받는다 */ }
-  const hit = cache && await cache.match(name);
-  const res = hit || await fetch(name);
-  if (!res.ok) throw new Error(`${name} ${res.status}`);
-  const chunks = [];
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    got += value.length;
-    const pct = Math.min(99, Math.floor(got / TOTAL * 100));
-    if (pct !== shown) postMessage({ type: 'progress', pct: shown = pct });
-  }
-  const bytes = await new Blob(chunks).arrayBuffer();
-  if (cache && !hit) await cache.put(name, new Response(bytes)).catch(() => {});
-  return bytes;
-}
-async function fetchFile([parts, size]) {
-  const bufs = [];
-  for (const p of parts) bufs.push(new Uint8Array(await fetchPart(p)));
-  const all = new Uint8Array(bufs.reduce((n, b) => n + b.length, 0));
-  let at = 0;
-  for (const b of bufs) { all.set(b, at); at += b.length; }
-  if (size && all.length !== size) { await caches.delete(CACHE).catch(() => {}); throw new Error('size'); }
-  return all;
-}
 async function load() {
   ort.env.wasm.numThreads = 1;
-  ort.env.wasm.wasmBinary = (await fetchFile(FILES.wasm)).buffer;
+  ort.env.wasm.wasmBinary = (await fetchFile(PARTS.wasm)).buffer;
   const opt = { executionProviders: ['wasm'] };
-  words = JSON.parse(new TextDecoder().decode(await fetchFile(FILES.words)));
-  enc = await ort.InferenceSession.create(await fetchFile(FILES.enc), opt);
-  dec = await ort.InferenceSession.create(await fetchFile(FILES.dec), opt);
+  words = JSON.parse(new TextDecoder().decode(await fetchFile(PARTS.words)));
+  enc = await ort.InferenceSession.create(await fetchFile(PARTS.enc), opt);
+  dec = await ort.InferenceSession.create(await fetchFile(PARTS.dec), opt);
   await hear(new Float32Array(16000));   // 첫 실행은 느려서 미리 한 번 돌려 둔다
 }
 
