@@ -138,7 +138,7 @@
         desc: '토끼 토리·토희, 강아지 강이와 영어로 이야기해요. 학년을 고르고, 마이크로 말하거나 글자로 써 보세요.',
         meta() {
           const done = JSON.parse(localStorage.getItem('talk-stickers') || '{}');
-          const n = ['tori', 'tohee', 'gangi'].filter(k => done[k]).length;   // 지금 있는 친구만 센다
+          const n = ['tori', 'tohee', 'gangi', 'mimi'].filter(k => done[k]).length;   // 지금 있는 친구만 센다
           return n ? `친구 ${n}명에게 스티커를 받았어요 🏅` : '';
         }
       }
