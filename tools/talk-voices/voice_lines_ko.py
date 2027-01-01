@@ -21,7 +21,7 @@ COLLECT = r"""
   const ast = acorn.parse(window.gameCode, { ecmaVersion: 'latest' }), out = new Set(window.voiceLinesKo());
   // 틀(`${x}! 정말 귀여워!`)은 끼워 넣는 자리를 {}로 두어, 그 자리가 없는 문장만 남긴다
   const text = n => !n ? null : n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateLiteral' ? n.quasis.map(q => q.value.cooked).join('{}') : null;
-  const SKIP = new Set(['FRIENDS', 'LEX', 'DICT', 'KO_FIX', 'NAME', 'EAR_LABEL', 'ASK_SKIP', 'JOSA']);
+  const SKIP = new Set(['FRIENDS', 'QUIZ', 'LEX', 'DICT', 'KO_FIX', 'NAME', 'EAR_LABEL', 'ASK_SKIP', 'JOSA']);
   (function walk(n) {
     if (!n || typeof n !== 'object') return;
     if (Array.isArray(n)) return n.forEach(walk);
