@@ -150,6 +150,23 @@ window.EAR = (() => {
   }
 
   let tapFirst = false;
+  // 아이폰은 마이크를 1분 넘게 안 쓰면, 누르지 않고 켜는 것을 막는다. 한 번 막히면 누를 때까지 계속 막힌다
+  // (WebKit UserMediaPermissionRequestManagerProxy: 누른 순간에 켜면 괜찮다). 그래서 화면을 누른 그 순간에 잠깐 켰다가 끈다
+  const IDLE_MS = 45000;
+  let usedAt = 0, blocked = false, waking = null;
+  const needsWake = () => ok && (blocked || !usedAt || Date.now() - usedAt > IDLE_MS);
+  function wake() {
+    if (waking) return waking;
+    audioSession('play-and-record');
+    const t0 = performance.now();
+    return waking = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(async stream => {
+      await new Promise(r => setTimeout(r, 150));   // 켜졌다는 것을 브라우저가 알아챌 틈
+      stream.getTracks().forEach(t => t.stop());
+      usedAt = Date.now();
+      blocked = false;
+      return true;
+    }, e => { record({ why: `wake ${e.name} ${Math.round(performance.now() - t0)}ms` }); return false; }).finally(() => { waking = null; audioSession('playback'); });
+  }
   class Rec {
     constructor() {
       this.quietMs = 900;     // 말이 이만큼 멈추면 끝난 것으로 본다
@@ -178,12 +195,14 @@ window.EAR = (() => {
         }
         if (!this.over) await this.open();
       } catch (e) {
-        this.fail(e.name === 'NotAllowedError' ? 'not-allowed' : e.name === 'BlockedAgain' ? 'blocked-again' : 'audio-capture', `${e.name} ${e.message}`);
+        this.fail(e.name === 'NotAllowedError' ? 'not-allowed' : e.name === 'BlockedAgain' ? 'blocked-again' : 'audio-capture', e.name === 'BlockedAgain' ? `마이크를 ${e.idle}초 안 씀` : `${e.name} ${e.message}`);
       }
     }
     async open() {
       this.set('open');
-      const t0 = performance.now();
+      if (waking) await waking;
+      if (this.over) return;
+      const t0 = performance.now(), idle = usedAt ? Math.round((Date.now() - usedAt) / 1000) : -1;
       audioSession('play-and-record');
       // 통화용 소리 처리(echoCancellation)를 켜면 아이폰이 다른 소리를 줄이므로 끈다
       this.stuck = setTimeout(() => this.fail('audio-capture', 'open timeout'), 30000);
@@ -192,9 +211,11 @@ window.EAR = (() => {
         // 전에 잘 쓰던 마이크가 막히는 것은 화면을 오갈 때 잠깐 그런 것일 수 있다. 한 번만 다시 해 본다
         if (e.name !== 'NotAllowedError' || !list().some(x => x.sec !== undefined)) throw e;
         await new Promise(r => setTimeout(r, 700));
-        return ask().catch(e2 => { throw Object.assign(new Error(e2.message), { name: e2.name === 'NotAllowedError' ? 'BlockedAgain' : e2.name }); });
+        return ask().catch(e2 => { throw Object.assign(new Error(e2.message), { name: e2.name === 'NotAllowedError' ? 'BlockedAgain' : e2.name, idle }); });
       });
       clearTimeout(this.stuck);
+      blocked = false;
+      usedAt = Date.now();
       this.gumMs = Math.round(performance.now() - t0);
       this.stream = stream;
       if (this.over) return this.close();
@@ -292,6 +313,7 @@ window.EAR = (() => {
       clearTimeout(this.watch);
       clearTimeout(this.stuck);
       if (this.node) { this.node.onaudioprocess = null; this.node.disconnect(); this.source.disconnect(); }
+      if (this.stream) usedAt = Date.now();
       this.stream?.getTracks().forEach(t => t.stop());
       this.ctx?.close().catch(() => {});
       this.node = this.source = this.stream = this.ctx = null;
@@ -300,6 +322,7 @@ window.EAR = (() => {
     }
     fail(error, detail) {
       if (this.over) return;
+      if (error === 'blocked-again' || error === 'not-allowed') blocked = true;
       record({ why: `${error} ${detail || ''}`.trim() });
       this.onerror?.({ error });
       this.end();
@@ -312,5 +335,5 @@ window.EAR = (() => {
       setTimeout(() => this.onend?.(), 0);
     }
   }
-  return { ok, use, load, Rec, list, note, clear, possible, isReady: () => ready, size: () => lang === 'ko' && canBig() ? 165 : 85 };
+  return { ok, needsWake, wake, use, load, Rec, list, note, clear, possible, isReady: () => ready, size: () => lang === 'ko' && canBig() ? 165 : 85 };
 })();

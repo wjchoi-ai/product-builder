@@ -312,6 +312,7 @@
       background: linear-gradient(135deg, #ff3cac, #784ba0);
       box-shadow: 0 10px 24px rgba(255, 60, 172, .45);
     }
+    .mic.tap-me { animation: listen .7s ease-in-out infinite; box-shadow: 0 0 0 6px #ffe066; }
     .mic:disabled { opacity: .5; cursor: default; }
     .mic { --lv: 0; outline: calc(var(--lv) * 14px) solid rgba(255, 255, 255, .45); }   /* 목소리 크기만큼 테두리가 커진다 */
     .mic.listening { background: linear-gradient(135deg, #ff4d4d, #ff9a3c); animation: listen 1s ease-in-out infinite; }
@@ -1709,7 +1710,12 @@
       return (!KO.toEnglish(texts[0]) && texts.slice(1).find(sure)) || texts[0];
     }
     function pickHeardKo(heard) {
-      const texts = [...new Set(heard.map(s => s.trim()).filter(Boolean))].map(s => KO.withWords(s, ownWords));
+      let texts = [...new Set(heard.map(s => s.trim()).filter(Boolean))].map(s => KO.withWords(s, ownWords));
+      if (cur && /^j_(yours|again|more)$/.test(cur.id)) {
+        // "뭐게?"를 "먹게"로 적는 일이 많다. 아는 문제로 들리는 후보가 있으면 그것을 쓴다
+        texts = texts.map(s => s.replace(/(먹|모|머|무)게([?!. ]*)$/, '뭐게$2'));
+        if (cur.id === 'j_yours' || MIMI.isRiddle(texts[0])) return texts.find(s => MIMI.guess(s)) || texts[0];
+      }
       if (!cur || !texts.length || ['name', 'petname'].includes(cur.type)) return texts[0] || '';
       const yes = texts.slice(0, 2).map(yesKo).find(Boolean);
       if (yes) return yes;
@@ -2016,6 +2022,7 @@
         if (r) return { say: pick(MIMI.openers), then: 'next', follow: r, hop: true, strong: true, off: true };
       }
       if (q.type === 'riddle') return riddle(q, raw, b);
+      if (!nameQ && /(?:뭐|누구)게[\s?!.]*$/.test(raw)) { const g = MIMI.guess(raw); return { then: 'next', strong: true, hop: true, follow: g && voiced([g.say, g.ko]) ? g : MIMI.told }; }   // 아이가 갑자기 문제를 냈다
       // 방귀와 똥 이야기. 아이가 꺼내면 대꾸만 하고 미미는 뀌지 않는다
       if (/방귀|방구|빵구|빵꾸|뿡|똥|응가|뿌지직/.test(b)) {
         const own = ask && MIMI.asks.find(([re]) => re.test(raw));
@@ -2073,14 +2080,45 @@
       const no = /^(?:아니|아냐|싫|안해|안할|그만|다른|없어|생각안)|안알려/.test(b), next = o => ({ then: 'next', strong: true, ...o });
       if (q.id === 'j_again') {
         if (/내가|문제낼|낼래|나도/.test(b)) return next({ follow: MIMI.yours });
+        if (MIMI.isRiddle(raw)) { const g = MIMI.guess(raw); return next({ follow: g && voiced([g.say, g.ko]) ? g : MIMI.told }); }   // 바로 문제를 냈다
         if (no) return next({ say: MIMI.lines.riddleNo });
         if (/^(?:응|어|네|그래|좋아|또|더|할래|해줘|수수께끼|농담|재밌)|하나더|더해|더줘/.test(b)) { const r = pickFun('j_'); return next({ say: r ? pick(MIMI.openers) : MIMI.lines.riddleNo, follow: r }); }
         return next({ say: L.so2, loose: true });
       }
-      if (q.id === 'j_yours') return no || /몰라|모르/.test(b) ? next({ say: MIMI.lines.noRiddle }) : next({ follow: MIMI.told });
-      if (q.id === 'j_told') return next({ say: no ? MIMI.lines.noSecret : pick(MIMI.lines.riddleGood), hop: !no });
+      // 아이가 내는 문제: 아는 문제면 맞혀 보고, 모르면 답을 묻는다. 새 대사는 녹음이 있을 때만 쓴다
+      const M = MIMI.lines, can = l => l.every(x => voiced(x)), heard = o => { const g = MIMI.guess(raw); return next(g && voiced([g.say, g.ko]) ? { follow: g } : { follow: MIMI.told, ...o }); };
+      const another = voiced([MIMI.more.say, MIMI.more.ko]) ? MIMI.more : null;
+      if (q.id === 'j_more') {
+        if (no) return next({ say: M.riddleNo });
+        if (/네가|니가|미미가|너가/.test(b)) { const r = pickFun('j_'); return next({ say: r ? pick(MIMI.openers) : M.riddleNo, follow: r }); }
+        return MIMI.isRiddle(raw) || b.length > 9 || !/^(?:응|어|네|그래|좋아|또|더|할래|낼)/.test(b) ? heard() : next({ follow: MIMI.yours });
+      }
+      if (q.id === 'j_yours') {
+        if (/^(?:무슨|어떤)문제|뭐라고|무슨말/.test(b) && b.length < 8) return { say: can(M.anyRiddle) ? pick(M.anyRiddle) : null, then: 'same', strong: true };
+        if (/생각안|없어|안할|안해|싫|그만|몰라|모르/.test(b) && !MIMI.isRiddle(raw)) return next({ say: M.noRiddle });
+        if (b.length < 4 && !MIMI.isRiddle(raw) && !tries) return { say: L.oncemore, then: 'same', retry: true, strong: true };
+        return heard();
+      }
+      if (q.id === 'j_guess') {
+        if (/^(?:응|어|네|맞|그래|정답|딩동|딩|예)/.test(b) && !/아니|틀/.test(b)) return next({ say: can(M.gotIt) ? pick(M.gotIt) : pick(M.riddleGood), hop: true, follow: another });
+        if (/^(?:아니|아냐|틀|땡|노)/.test(b) && b.length < 8 && !/정답/.test(b)) return next({ say: can(M.wrongGuess) ? pick(M.wrongGuess) : null, follow: MIMI.told });
+        return toldBy(raw, b, another);
+      }
+      if (q.id === 'j_told') return toldBy(raw, b, another);
       if (q.re.test(b)) return next({ say: q.right, hop: true, follow: MIMI.again });
       return next({ say: q.reveal, hop: true, follow: MIMI.again, loose: true });
+    }
+    // 아이가 알려 준 정답: 아는 낱말이나 친구 이름이면 따라 말한다
+    function toldBy(raw, b, another) {
+      const M = MIMI.lines, next = o => ({ then: 'next', strong: true, follow: another, ...o });
+      if (/안(?:알|날)려|[메매]롱|비밀|안가르/.test(b) && !/먹|베어/.test(b) || /^(?:아니|싫)/.test(b)) return next({ say: M.noSecret });
+      if (/^(?:몰라|모르)/.test(b)) return next({ say: M.noRiddle });
+      const f = MIMI.friends.find(([re]) => re.test(b));
+      if (f && voiced(f[1])) return next({ say: f[1], hop: true });
+      const good = pick(M.learned.every(x => voiced(x)) ? M.learned : M.riddleGood);
+      const noun = Object.values(DICT).flat().filter(e => e.ko.length > 1 && b.includes(KO.bare(e.ko))).sort((x, y) => y.ko.length - x.ko.length)[0];
+      const named = noun && [`${noun.ko}!`, `${noun.ko}!`];
+      return next({ say: named && voiced(named) ? join(named, good) : good, hop: true });
     }
     // 친구의 질문을 그대로 되묻는 말인지 ("What did you eat?"). 뜻이 있는 낱말이 모두 질문에 있어야 한다
     const echoes = (t, q) => { const s = norm(q.say); return t.trim().split(' ').every(w => /^(what|how|who|where|when|is|are|do|does|did|you|your|yours|the|a|to|and|about)$/.test(w) || s.includes(` ${w} `)); };
@@ -2596,7 +2634,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       sayEn.lang = ko ? 'ko' : 'en';
       byeBtn.textContent = ko ? '👋 안녕! (그만하기)' : '👋 Bye! (그만하기)';
     }
-    function startChat(key) {
+    async function startChat(key) {
       stopSpeaking();
       stopWaiting();
       silent = 0;
@@ -2634,7 +2672,25 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       updateDots();
       queue = buildQueue(true);
       const hi = userName ? say(friend.welcome[0], friend.welcome[1], { name: userName }) : friend.hello;
-      ask(queue.shift(), chatTheme === 'mix' ? hi : join(hi, KNOW.intro[chatTheme]));        // 첫 말은 클릭한 그 순간에 시작해야 아이폰에서도 소리가 난다
+      const first = () => ask(queue.shift(), chatTheme === 'mix' ? hi : join(hi, KNOW.intro[chatTheme]));
+      // 마이크를 한동안 쓰지 않았으면 인사하기 전에, 누른 그 순간에 마이크를 깨운다. 허락을 묻는 창도 이때 뜬다
+      // 깨우는 동안 기다렸다가 말하면 아이폰이 소리를 막으므로, 소리 낼 길도 누른 순간에 열어 둔다
+      if (autoOn && Rec && EAR_ON && EAR.needsWake()) {
+        const id = chatId;
+        setBusy(true);
+        showLine('…', '');
+        hintEl.textContent = '마이크를 준비하고 있어요 🎤';
+        player.onended = player.onerror = null;
+        player.src = hush.src;
+        player.play().catch(() => {});
+        hush.play().catch(() => {});
+        await EAR.wake();
+        soundOn = true;   // 마이크를 끈 직후이니 소리 길을 먼저 연 뒤 인사한다
+        if (id !== chatId) return;
+        player.pause();
+        earFails = 0;
+      }
+      first();        // 첫 말은 클릭한 그 순간에 시작해야 아이폰에서도 소리가 난다
     }
     function updateDots() { [...dotsEl.children].forEach((d, i) => d.classList.toggle('on', i < answered)); }
 
@@ -2727,7 +2783,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (r.hop) hop();
       // 대꾸하는 동안 다음에 할 만한 질문의 녹음을 받아 둔다
       for (const q of r.follow ? [r.follow] : r.then === 'same' ? [cur] : queue.slice(0, 3)) if (q.say) warm(friendKey, swapped([q.say, q.ko])[0]);
-      if (pendingNote) { EAR.note({ asked: pendingNote.asked, picked: pendingNote.best, reply: r.then === 'end' ? '(작별)' : r.say ? swapped(r.say)[0] : '' }); pendingNote = null; }
+      if (pendingNote) { EAR.note({ asked: pendingNote.asked, picked: pendingNote.best, reply: r.then === 'end' ? '(작별)' : r.say ? swapped(r.say)[0] : r.follow ? `(다음 질문) ${swapped([r.follow.say, r.follow.ko])[0]}` : '' }); pendingNote = null; }
       if (r.say && !await charSay(r.say)) return;
       if (r.then === 'next') {
         answered++;
@@ -2892,6 +2948,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       for (const r of [...DAILY.starts, ...DAILY.asks, ...DAILY.chats, ...DAILY.misc]) line(r.say);
       for (const l of [...DAILY.bridge, ...Object.values(KNOW.intro), ...KNOW.CARE.map(c => c.say), ...Object.values(FALLBACK.LINES).flat(), KNOW.LINES.noMore]) line(l);
       MATH.voiceLines().forEach(line);
+      add(...MIMI.riddleLines());
       const F = MIMI.friend, M = MIMI.lines;
       for (const l of [F.hello, F.welcome, F.bye, F.cant, ...Object.values(F.profile), ...Object.values(F.react), ...MIMI.openers, ...Object.values(M).flatMap(x => Array.isArray(x[0]) ? x : [x]), ...MIMI.asks.map(a => a[1]), ...MIMI.chats.map(a => a[1])]) line(l);
       for (const q of [...Object.values(F.own), ...MIMI.riddles, MIMI.again, MIMI.yours, MIMI.told]) q3(q);
@@ -2990,6 +3047,11 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     function safely(run, otherwise) {
       try { return run(); } catch (e) { console.error(e); numberUnsure = false; EAR.note({ why: `게임 오류 ${e.message}` }); return otherwise; }
     }
+    // 마이크가 막혔거나 한동안 쓰지 않았으면, 아이가 화면 어디든 누를 때 다시 깨운다 (🎤 버튼은 스스로 켠다)
+    if (EAR_ON) chatEl.addEventListener('click', e => {
+      if (rec || busy || !cur || e.target.closest('#mic, .bye') || !(earFails || EAR.needsWake()) || !autoOn) return;
+      EAR.wake().then(ok => { if (ok) { micBlocked = false; earFails = 0; micBtn.classList.remove('tap-me'); if (cur && !busy && !rec && e.target !== typeIn) startWaiting(); } });
+    }, true);
     function listen() {
       if (rec || !Rec || !cur) return;
       closeSound();
@@ -2998,6 +3060,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       r.interimResults = true;
       r.maxAlternatives = 5;
       let finalAlts = null, lastAlts = null, quiet = null;
+      micBtn.classList.remove('tap-me');
       micBtn.classList.add('listening');
       micBtn.disabled = false;
       micLabel.textContent = '듣고 있어요… 말해 보세요';
@@ -3053,6 +3116,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
         } else if (EAR_ON) {
           micBlocked = true;   // 바로 되풀이하지 않고, 🎤를 누르거나 다음 질문 때 다시 해 본다 (세 번까지)
           earFails++;
+          if (e.error === 'needs-tap' || e.error === 'blocked-again') micBtn.classList.add('tap-me');
           heardEl.textContent = e.error === 'model' ? '듣기 준비 파일을 받지 못했어요. 인터넷을 확인하고 🎤를 눌러 주세요.'
             : e.error === 'needs-tap' || e.error === 'blocked-again' ? '🎤를 한 번 눌러 주세요. 그러면 들을 수 있어요.'
             : '마이크에서 소리가 들어오지 않아요. 🎤를 눌러 다시 켜 보세요.';
