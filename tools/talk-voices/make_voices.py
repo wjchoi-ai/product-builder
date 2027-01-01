@@ -52,6 +52,7 @@ SAY = [
     (r'\bTohee\b', 'Toh-hee'), (r'\bTori\b', 'Tory'), (r'\btteokbokki\b', 'tuck-boh-key'), (r'\bTteokbokki\b', 'Tuck-boh-key'),
     (r'\bUlsan\b', 'Ool-sahn'), (r'\bChuseok\b', 'Choo-sock'), (r'\b[Jj]ajangmyeon\b', 'Jah-jahng-myun'), (r'^Seoul!', 'Soul!'),
     (r'T, O, H, E, E', 'Tee, oh, aitch, ee, ee'),
+    (r'\bmon-key\b', 'monkey'), (r'\bmoo-vies\b', 'moovies'), (r'\bPee-yew\b', 'Pee-yoo'),
     (r'\bLCT\b', 'L.C.T.'), (r'\bKTX\b', 'K.T.X.'), (r'\bLED\b', 'L.E.D.'),
     (r'\b1203\b', 'Twelve oh three'), (r'\b502\b', 'Five oh two'), (r'\bTaipei 101\b', 'Taipei one oh one'), (r'\bMerdeka 118\b', 'Merdeka one eighteen'),
     (r'\b119\b', 'one one nine'), (r'\b1885\b', 'eighteen eighty-five'), (r'\b1969\b', 'nineteen sixty-nine'),
@@ -124,7 +125,8 @@ def pitch_off(a, ref):
         return 0        # "Shh!"처럼 울림이 없는 소리
     over = lambda x, lo, hi: max(0, lo - x / ref, x / ref - hi)
     if len(a) <= SR * 1.5:
-        return over(mid, .66, 1.44)
+        # 짧은 말은 높이가 넓게 움직인다. 1초가 넘으면 중간에 확 꺼지는지도 본다
+        return over(mid, .66, 1.44) + (over(min(parts), .5, 9) + max(0, max(parts) / min(parts) - 2.1) if len(a) > SR and parts else 0)
     parts = parts or [mid]
     return over(mid, .71, 1.3) + over(min(parts), .545, 9) + over(max(parts), 0, 1.51) + max(0, max(parts) / min(parts) - 1.95)
 
@@ -311,8 +313,8 @@ def main():
         old_off, old = {}, {}
         if a.pitch:
             # 이미 다시 녹음해 본 문장은 또 하지 않는다
-            tried = {x['text'] for x in map(json.loads, log.read_text().splitlines()) if 'off' in x} if log.exists() else set()
-            have = [t for h, t in want.items() if (d / f'{h}.mp3').exists() and t not in tried]
+            tried = {x['text'] for x in map(json.loads, log.read_text().splitlines()) if 'off' in x} if log.exists() and not only else set()
+            have = [t for h, t in want.items() if (d / f'{h}.mp3').exists() and t not in tried and (not only or t in only)]
             with ThreadPoolExecutor(4) as ex:
                 old_off = dict(zip(have, ex.map(lambda t: pitch_off(load(d / f'{fnv(t)}.mp3'), ref), have)))
         if a.again:
