@@ -143,6 +143,16 @@
         }
       },
       {
+        href: 'games/balloon/',
+        icon: '🎈',
+        title: '풍선 톡톡',
+        desc: '별 줄을 쏘아 통통 튀는 풍선을 모두 터트려요. 서울, 파리, 두바이를 지나 달나라까지 가 봐요.',
+        meta() {
+          const s = (JSON.parse(localStorage.getItem('balloon-stars')) || []).filter(Boolean);
+          return s.length ? `12곳 중 ${s.length}곳 성공, 별 ${s.reduce((a, b) => a + b, 0)}개 ⭐` : '';
+        }
+      },
+      {
         href: 'games/blocks/',
         icon: '🧩',
         title: '건물 블록 맞추기',
