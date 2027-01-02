@@ -58,6 +58,7 @@ SAY = [
     (r'\bUlsan\b', 'Ool-sahn'), (r'\bChuseok\b', 'Choo-sock'), (r'\b[Jj]ajangmyeon\b', 'Jah-jahng-myun'), (r'^Seoul!', 'Soul!'),
     (r'T, O, H, E, E', 'Tee, oh, aitch, ee, ee'),
     (r'\bmon-key\b', 'monkey'), (r'\bmoo-vies\b', 'moovies'), (r'\bPee-yew\b', 'Pee-yoo'),
+    (r'\bUK\b', 'U.K.'), (r'\bUSA\b', 'U.S.A.'), (r'\bDC\b', 'D.C.'),
     (r'\bLCT\b', 'L.C.T.'), (r'\bKTX\b', 'K.T.X.'), (r'\bLED\b', 'L.E.D.'),
     (r'\b1203\b', 'Twelve oh three'), (r'\b502\b', 'Five oh two'), (r'\bTaipei 101\b', 'Taipei one oh one'), (r'\bMerdeka 118\b', 'Merdeka one eighteen'),
     (r'\b119\b', 'one one nine'), (r'\b1885\b', 'eighteen eighty-five'), (r'\b1969\b', 'nineteen sixty-nine'),
@@ -208,25 +209,41 @@ def num(n):
     return num(n // 1000) + 'thousand' + (num(n % 1000) if n % 1000 else '')
 
 
+NUMBERS = {num(n) for n in range(100)}
+
+
+def spell(t):
+    """받아쓰기가 기호로 적은 셈을 낱말로: 6 ÷ 2 = 3 → 6 divided by 2 is 3"""
+    for mark, word in (('[x×*]', 'times'), ('[-–−]', 'minus'), ('[÷/]', 'divided by')):
+        t = re.sub(r'(?<=\d) ?' + mark + r' ?(?=\d)', f' {word} ', t)
+    return t.replace('+', ' plus ').replace('=', ' is ')
+
+
 def letters(t):
     """받아쓴 글과 비교할 때 쓰는 꼴: 소문자 글자만, 숫자는 낱말로. 한국어는 자모로 푼다"""
-    if korean(t):
+    if re.search('[가-힣]', t) or korean(t) and not re.search('[÷+=]', t):
         return re.sub('[^ᄀ-ᇿ]', '', unicodedata.normalize('NFD', said(t)))
     t = re.sub(r'(?<=\d),(?=\d)', '', t.lower())
-    t = re.sub(r'(?<=\d) ?[x×*] ?(?=\d)', ' times ', re.sub(r'(?<=\d) ?[-–−] ?(?=\d)', ' minus ', t)).replace('+', ' plus ').replace('=', ' is ')   # "2 + 3 = 5"
+    t = spell(t)
     t = re.sub(r'\d+', lambda m: num(int(m[0])) if int(m[0]) < 10 ** 6 else m[0], t)
     return re.sub(r'[^a-z]', '', t)
 
 
-MATH = re.compile(r'\b(plus|minus|times)\b|더하기|빼기|곱하기')
+PLACE = re.compile(r'수도는|국기야|\b(capital|flag) of\b')     # 나라와 수도 이름은 아이가 그대로 배우므로 더 엄하게 본다
+MATH = re.compile(r'\b(plus|minus|times|divided by)\b|더하기|빼기|곱하기|나누기')
 
 
 def maths(t):
     """셈 문장에서 수와 셈만 차례로 뽑는다. 하나라도 다르면 아이가 잘못 배운다"""
-    t = re.sub(r'(?<=\d) ?[x×*] ?(?=\d)', ' times ', re.sub(r'(?<=\d) ?[-–−] ?(?=\d)', ' minus ', t.lower())).replace('+', ' plus ')
-    t = re.sub(r'\d+', lambda m: f' {num(int(m[0]))} ', t).replace('-', '')
+    t = re.sub(r'\d+', lambda m: f' {num(int(m[0]))} ', spell(t.lower()))
+    t = re.sub(rf"\b({'|'.join(TENS[2:])})[- ]({'|'.join(ONES[1:10])})\b", r'\1\2', t)      # twenty-four → twentyfour
     same = {'to': 'two', 'too': 'two', 'for': 'four', 'won': 'one', 'ate': 'eight', 'tin': 'ten'}
-    return [w for w in (same.get(w, w) for w in re.findall(r'[a-z]+', t)) if w in ONES + TENS + ['plus', 'minus', 'times'] or re.match(r'(twenty|thirty)', w)]
+    return [w for w in (same.get(w, w) for w in re.findall(r'[a-z]+', t)) if w in NUMBERS or w in ('plus', 'minus', 'times', 'divided')]
+
+
+def places(t):
+    """나라와 수도 이름. 긴 문장에서는 이름 하나를 잘못 읽어도 점수가 높아서 따로 견준다"""
+    return re.findall(r'\b(?:of|is) (?:the )?([A-Z][A-Za-z ]*?)(?= is |[!?])', t)
 
 
 class Checker:
@@ -261,15 +278,17 @@ class Checker:
         import ctranslate2
         from faster_whisper.tokenizer import Tokenizer
         from faster_whisper.audio import pad_or_trim
-        nums = ['일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'] + [a + '십' + b for a in ('', '이') for b in ('', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구')][1:]
+        D = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구']
+        name = lambda n: (D[n // 10] if n > 19 else '') + ('십' if n > 9 else '') + D[n % 10]
+        value = {name(n): n for n in range(1, 100)}
+        near = lambda w: [name(n) for n in range(1, 100) if n != value[w] and (n // 10 == value[w] // 10 or n % 10 == value[w] % 10)]   # 한 자리만 다른 수
         a, op, rest = text.split(' ', 2)
         b, tail = re.match(r'(.+?)([은는].*)', rest).groups()
         out = re.fullmatch(r'([은는]) (.+)!', tail)
         join = lambda a, op, b, c: f'{a} {op} {b}' + ((('은' if (ord(b[-1]) - 0xac00) % 28 else '는') + f' {c}!') if out else ('은' if (ord(b[-1]) - 0xac00) % 28 else '는') + tail[1:])
         c = out and out[2]
-        small = nums[:10]
-        alt = [text] + [join(x, op, b, c) for x in small if x != a] + [join(a, op, x, c) for x in small if x != b] + [join(a, x, b, c) for x in ('더하기', '빼기', '곱하기') if x != op]
-        alt += [join(a, op, b, x) for x in nums if x != c] if out else []
+        alt = [text] + [join(x, op, b, c) for x in near(a)] + [join(a, op, x, c) for x in near(b)] + [join(a, x, b, c) for x in ('더하기', '빼기', '곱하기', '나누기') if x != op]
+        alt += [join(a, op, b, x) for x in near(c)] if out else []
         x = librosa.resample(wav, orig_sr=SR, target_sr=16000)
         f = self.w.feature_extractor(np.pad(x, 4000))
         enc = self.w.encode(pad_or_trim(f))
@@ -284,13 +303,24 @@ class Checker:
         """0~1. 받아쓴 글이 문장과 얼마나 같은지"""
         heard = self.hear(wav)
         if self.ko and MATH.search(text):
-            b = text if letters(heard) == letters(text) else self.nearest(wav, text)
+            # "20배기 10은 10"처럼 셈 이름의 철자만 틀리고 수가 모두 맞으면 맞게 읽은 것
+            plain = re.sub(r'(?<=\d) ?[배빼] ?기', ' 빼기', heard)
+            b = text if letters(heard) == letters(text) or letters(plain) == letters(text) else self.nearest(wav, text)
             return (1, heard) if b == text else (0, f'{heard} → {b}')
         if MATH.search(text) and maths(heard) != maths(text):
             return 0, heard
         like = lambda a, b: difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
         if self.ko:
             return like(letters(heard), letters(text)), heard
+        if PLACE.search(text):
+            def near(name):
+                if letters(name) in letters(heard):
+                    return 1
+                a, b = self.sound(said(name)), self.sound(heard)
+                return max(like(a, b[i:i + n]) for n in range(max(1, len(a) - 1), len(a) + 2) for i in range(max(1, len(b) - n + 1)))
+            worst = min(map(near, places(text)), default=1)
+            if worst < .8:
+                return worst * .9, heard
         return max(max(like(letters(heard), letters(t)) for t in (text, said(text))), like(self.sound(heard), self.sound(said(text)))), heard
 
     def scores(self, items):
@@ -301,8 +331,8 @@ class Checker:
             if n > 1.6 + len(t) * (.3 if self.ko else .13) or n < .15 + len(t) * (.06 if self.ko else .025):
                 out[i] = (0, f'({n:.1f}초)')
                 continue
-            if MATH.search(t):
-                out[i] = self.one(w, t)     # 셈은 하나씩 따로 듣는다
+            if MATH.search(t) or not self.ko and PLACE.search(t):
+                out[i] = self.one(w, t)     # 셈과 나라 이름은 하나씩 따로 듣는다
                 continue
             if sec + n + .7 > 26:
                 groups.append([])
@@ -391,7 +421,7 @@ def main():
                 t, rank = x['text'], (x['score'] >= .85, -x['off'], x['score'])
                 n[t] = n.get(t, 0) + 1
                 old[t] = max(old.get(t, rank), rank)
-            old = {t: k for t, k in old.items() if (k[0] < 1 or k[1] < -.02) and n[t] < TRIES and fnv(t) in want}
+            old = {t: k for t, k in old.items() if (k[0] < 1 or k[1] < -.02 or (PLACE.search(t) and k[2] < .98)) and n[t] < TRIES and fnv(t) in want}
         todo = sorted((t for h, t in want.items() if (not (d / f'{h}.mp3').exists() or old_off.get(t) or t in old) and (not only or t in only)), key=len)
         print(f'[{who}] {len(want)}개 중 {len(todo)}개 새로 녹음', flush=True)
         # 한국어는 글자마다 소리가 길어서 긴 문장을 48개씩 묶으면 메모리(16GB)가 모자란다
