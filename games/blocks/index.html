@@ -115,6 +115,7 @@
     @keyframes sp { from { transform: none; opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(.3); opacity: 0; } }
     @media (max-width: 420px) { .tool i { display: none; } .tool { padding: 0 11px; } #name { font-size: 17px; } }
     .tool i { font-style: normal; }
+    @media (max-height: 720px) { #card { padding-block: 8px; gap: 8px; } #card p { font-size: 16.5px; line-height: 1.45; } #card h2 { font-size: 24px; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .sp { display: none; } }
   </style>
 </head>
@@ -519,7 +520,7 @@
       over = true; S.done[L.id] = 1; delete S.draft[L.id]; save(); SND.win();
       $('cname').textContent = L.name + ' 완성!'; $('cwhere').textContent = L.where; $('cfact').textContent = L.fact;
       const n = nextOf(L.id);
-      $('next').textContent = n ? `다음: ${n.name} →` : '모두 지었어요! 🎉';
+      $('next').textContent = n ? '다음 건물 →' : '모두 지었어요! 🎉';
       // 아래층부터 차례로 불이 켜진다
       for (const p of P) p.el.querySelectorAll('.w, .glow').forEach(w => { const b = w.getBBox(); w.style.transitionDelay = 1.1 + (L.h - p.pos[1] - b.y) * .13 + 's'; });
       setTimeout(() => {
