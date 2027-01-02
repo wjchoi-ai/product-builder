@@ -184,25 +184,35 @@
       { r: 26, h: .57, vx: 74, c: ['#ffe58a', '#ffb31a', '#d97a00'] },
       { r: 37, h: .72, vx: 66, c: ['#ff9d94', '#ff4d55', '#c21836'] }
     ];
-    const G = 460, WALK = 235, LINE = 620, PH = 78;   // 중력, 걷는 빠르기, 줄 빠르기, 친구 키
+    const G = 460, WALK = 340, LINE = 620, PH = 78;   // 중력, 걷는 빠르기, 줄 빠르기, 친구 키
 
-    // 단계. b: 풍선 [가로, 세로, 크기, 방향], p: 발판 [가운데 가로, 세로, 너비, 깨지면 1]. 모두 화면에 견준 비율
-    // 발판과 벽 사이를 비우려면 큰 풍선(지름 74)이 지나갈 만큼 비운다
+    // 단계. b: 풍선 [가로, 세로, 크기, 방향], p: 장애물 [가운데 가로, 세로, 너비, 깨지면 1, 좌우로 움직이는 폭]. 모두 화면에 견준 비율
+    // 깨지는 장애물에서는 선물이 나온다. 장애물과 벽 사이를 비우려면 큰 풍선(지름 74)이 지나갈 만큼 비운다
     const STAGES = [
-      { name: '우리 동네', fact: '아파트 한 층의 높이는 3미터쯤이에요. 10층이면 30미터쯤이지요!', b: [[.3, .35, 2, 1]] },
-      { name: '서울', fact: '서울타워는 남산 꼭대기에 있어요. 산 높이까지 더하면 480미터쯤이에요.', b: [[.3, .25, 3, 1]] },
-      { name: '부산', fact: '해운대 바닷가에는 101층 건물이 있어요. 높이가 411미터나 돼요!', b: [[.25, .35, 2, 1], [.75, .35, 2, -1]] },
-      { name: '파리', fact: '에펠탑은 쇠로 만든 탑이에요. 높이는 330미터, 나이는 백 살이 넘었어요.', b: [[.25, .22, 3, 1]], p: [[.5, .52, .28, 1]] },
-      { name: '이집트', fact: '가장 큰 피라미드는 4,500년 전쯤에 지은 왕의 무덤이에요.', b: [[.2, .3, 2, 1], [.5, .2, 2, -1], [.8, .3, 2, -1]] },
-      { name: '피사', fact: '피사의 탑은 땅이 물러서 기울어졌어요. 그래도 수백 년 동안 서 있어요!', b: [[.3, .2, 3, 1], [.8, .4, 1, -1]], p: [[.12, .5, .24, 0], [.88, .5, .24, 0]] },
-      { name: '런던', fact: '이 시계탑은 빅벤이라고 불러요. 빅벤은 원래 탑 안에 있는 큰 종의 이름이에요.', b: [[.25, .2, 3, 1], [.75, .35, 2, -1]] },
+      { name: '우리 동네', fact: '아파트 한 층의 높이는 3미터쯤이에요. 10층이면 30미터쯤이지요!', b: [[.3, .35, 2, 1]], p: [[.5, .3, .2, 1]] },
+      { name: '서울', fact: '서울타워는 남산 꼭대기에 있어요. 산 높이까지 더하면 480미터쯤이에요.', b: [[.3, .25, 3, 1]], p: [[.72, .42, .24, 1]] },
+      { name: '부산', fact: '해운대 바닷가에는 101층 건물이 있어요. 높이가 411미터나 돼요!', b: [[.25, .35, 2, 1], [.75, .35, 2, -1]], p: [[.5, .4, .26, 0, .17]] },
+      { name: '파리', fact: '에펠탑은 쇠로 만든 탑이에요. 높이는 330미터, 나이는 백 살이 넘었어요.', b: [[.25, .22, 3, 1]], p: [[.5, .52, .28, 1], [.12, .36, .24, 0], [.88, .36, .24, 0]] },
+      { name: '이집트', fact: '가장 큰 피라미드는 4,500년 전쯤에 지은 왕의 무덤이에요.', b: [[.2, .3, 2, 1], [.5, .2, 2, -1], [.8, .3, 2, -1]], p: [[.1, .5, .2, 1], [.5, .38, .2, 1], [.9, .5, .2, 1]] },
+      { name: '피사', fact: '피사의 탑은 땅이 물러서 기울어졌어요. 그래도 수백 년 동안 서 있어요!', b: [[.3, .2, 3, 1], [.8, .4, 1, -1]], p: [[.12, .5, .24, 0], [.88, .5, .24, 0], [.5, .34, .2, 1, .18]] },
+      { name: '런던', fact: '이 시계탑은 빅벤이라고 불러요. 빅벤은 원래 탑 안에 있는 큰 종의 이름이에요.', b: [[.25, .2, 3, 1], [.75, .35, 2, -1]], p: [[.5, .45, .24, 0], [.12, .32, .24, 1]] },
       { name: '인도', fact: '타지마할은 하얀 대리석으로 지었어요. 왕이 왕비를 그리며 만든 무덤이에요.', b: [[.2, .35, 2, 1], [.8, .35, 2, -1], [.5, .2, 2, 1]], p: [[.3, .55, .2, 1], [.7, .55, .2, 1]] },
-      { name: '뉴욕', fact: '엠파이어 스테이트 빌딩은 102층이에요. 1931년에 문을 열었어요.', b: [[.25, .2, 3, 1], [.75, .2, 3, -1]] },
-      { name: '시드니', fact: '오페라 하우스 지붕은 조개껍데기를 닮았어요. 타일이 백만 장도 넘게 붙어 있어요.', b: [[.15, .4, 1, 1], [.35, .4, 1, 1], [.65, .4, 1, -1], [.85, .4, 1, -1], [.5, .2, 2, 1]], p: [[.5, .5, .36, 1]] },
-      { name: '두바이', fact: '부르즈 할리파는 높이가 828미터, 163층이에요. 구름보다 높을 때도 있어요!', b: [[.3, .2, 3, 1], [.7, .2, 3, -1]], p: [[.12, .55, .24, 0], [.5, .42, .2, 1], [.88, .55, .24, 0]] },
-      { name: '달나라', fact: '달에서는 몸무게가 6분의 1로 줄어요. 그래서 통통 높이 뛸 수 있어요!', b: [[.2, .2, 3, 1], [.8, .2, 3, -1], [.5, .35, 2, 1]], p: [[.5, .55, .3, 1]] }
+      { name: '뉴욕', fact: '엠파이어 스테이트 빌딩은 102층이에요. 1931년에 문을 열었어요.', b: [[.25, .2, 3, 1], [.75, .2, 3, -1]], p: [[.5, .42, .3, 0, .14]] },
+      { name: '시드니', fact: '오페라 하우스 지붕은 조개껍데기를 닮았어요. 타일이 백만 장도 넘게 붙어 있어요.', b: [[.15, .4, 1, 1], [.35, .4, 1, 1], [.65, .4, 1, -1], [.85, .4, 1, -1], [.5, .2, 2, 1]], p: [[.5, .5, .36, 1], [.1, .62, .2, 0], [.9, .62, .2, 0]] },
+      { name: '두바이', fact: '부르즈 할리파는 높이가 828미터, 163층이에요. 구름보다 높을 때도 있어요!', b: [[.3, .2, 3, 1], [.7, .2, 3, -1]], p: [[.12, .55, .24, 0], [.5, .38, .24, 1, .14], [.88, .55, .24, 0]] },
+      { name: '달나라', fact: '달에서는 몸무게가 6분의 1로 줄어요. 그래서 통통 높이 뛸 수 있어요!', b: [[.2, .2, 3, 1], [.8, .2, 3, -1], [.5, .12, 2, 1]], p: [[.5, .56, .3, 1, .14], [.5, .33, .2, 0]] }
     ];
-    const ITEMS = { two: '두 줄 쏘기', shield: '비눗방울 방패', slow: '풍선이 느려져요', gem: '+100' };
+    // 화살. max: 한꺼번에 떠 있을 수 있는 수, gap: 다시 쏘기까지(초). 별 줄 말고는 선물로 받아 ARROW_T초 동안 쓴다
+    const ARROWS = {
+      star: { name: '별 줄', max: 1, gap: .18 },
+      two: { name: '두 줄', max: 2, gap: .18 },
+      hook: { name: '갈고리 줄', max: 2, gap: .18 },       // 천장이나 장애물에 걸려 3초 동안 남는다
+      gun: { name: '구슬 연발', max: 6, gap: .15 },
+      fan: { name: '세 갈래', max: 6, gap: .3 },
+      rocket: { name: '로켓', max: 2, gap: .35 }           // 풍선과 장애물을 모두 뚫고 간다
+    };
+    const ARROW_T = 15, GIFTS = Object.keys(ARROWS).slice(1);
+    const HELP = { shield: '비눗방울 방패', slow: '풍선이 느려져요', gem: '+100', heart: '하트 하나 더' };
 
     // ───────────── 상태 ─────────────
     let friend = load('friend', 'tori'), level = clamp(load('level', 0) | 0, 0, 2), mute = load('mute', false);
@@ -213,7 +223,7 @@
     let W = 400, H = 560, F = 530, view = { x: 0, y: 0, s: 1 }, bg = null;
     let balls = [], plats = [], lines = [], items = [], bits = [], notes = [];
     let me = { x: 200, dir: 0, step: 0, face: 1, safe: 0, throwT: 0 };
-    let hearts = 5, lost = 0, left = 0, two = 0, slow = 0, shield = false, wait = 0, combo = 0, comboT = 0, shake = 0, dropped = 0;
+    let hearts = 5, lost = 0, left = 0, arrow = 'star', arrowT = 0, pops = 0, lastGift = '', slow = 0, shield = false, wait = 0, combo = 0, comboT = 0, shake = 0, dropped = 0;
     const input = { l: false, r: false, fire: false, pad: 0, shoot: false, to: null };
 
     const IMG = {};
@@ -241,6 +251,7 @@
       pop: s => { const f = 900 - s * 170; tone(f * 1.7, f * .5, .1, { type: 'square', v: .07 }); tone(f, f * 2.2, .09, { v: .2 }); },
       brick: () => tone(240, 90, .14, { type: 'square', v: .08 }),
       item: () => [660, 880, 1320].forEach((f, i) => tone(f, f, .12, { v: .14, at: i * .07 })),
+      rocket: () => { tone(160, 620, .3, { type: 'sawtooth', v: .07 }); tone(90, 240, .25, { type: 'square', v: .05 }); },
       ouch: () => tone(420, 130, .35, { type: 'triangle', v: .25 }),
       clear: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, .18, { type: 'triangle', v: .18, at: i * .11 })),
       over: () => [440, 370, 330].forEach((f, i) => tone(f, f * .97, .28, { type: 'triangle', v: .16, at: i * .2 }))
@@ -422,10 +433,10 @@
       stage = n; mode = 'ready'; wait = 1.7; shape();
       const S = STAGES[n], L = LEVELS[level];
       balls = S.b.map(([x, y, s, d]) => mkBall(x * W, y * F, s, d));
-      plats = (S.p || []).map(([x, y, w, soft]) => ({ x: (x - w / 2) * W, y: y * F, w: w * W, h: 15, soft }));
+      plats = (S.p || []).map(([x, y, w, soft, go = 0]) => ({ x: (x - w / 2) * W, x0: (x - w / 2) * W, y: y * F, w: w * W, h: 15, soft, go: go * W, t: 0 }));
       lines = []; items = []; bits = []; notes = [];
       Object.assign(me, { x: W / 2, dir: 0, step: 0, safe: 1, throwT: 0, hurt: false });
-      hearts = L.hearts; left = L.time; lost = two = slow = combo = comboT = shake = dropped = 0; shield = false; score = score0;
+      hearts = L.hearts; left = L.time; lost = arrowT = pops = slow = combo = comboT = shake = dropped = 0; shield = false; arrow = 'star'; score = score0;
       release(); $('box').hidden = $('menu').hidden = true; $('hud').hidden = $('pads').hidden = false;
       $('place').textContent = `${n + 1}. ${S.name}`; document.activeElement?.blur(); hud();
     }
@@ -439,19 +450,30 @@
 
     // ───────────── 움직이기 ─────────────
     function shoot() {
-      if (mode !== 'play' || lines.length >= (two > 0 ? 2 : 1) || lines.some(l => l.age < .18)) return;
-      lines.push({ x: me.x, y: F - PH * .8, age: 0 }); me.throwT = .22; sfx.shoot();
+      const A = ARROWS[arrow], y = F - PH * .8;
+      // 걸려 있는 갈고리 때문에 못 쏘는 일이 없게 오래된 것을 치운다
+      if (mode === 'play' && lines.length >= A.max && lines[0].stuck) lines.shift();
+      if (mode !== 'play' || lines.length >= A.max || lines.some(l => l.age < A.gap)) return;
+      if (arrow === 'gun' || arrow === 'rocket') lines.push({ k: arrow, x: me.x, y, vx: 0, age: 0 });
+      else if (arrow === 'fan') for (const d of [-1, 0, 1]) lines.push({ k: 'fan', x: me.x, y, vx: d * 170, age: 0 });
+      else lines.push({ k: arrow, rope: true, x: me.x, y, vx: 0, age: 0 });
+      me.throwT = .22; sfx[arrow === 'rocket' ? 'rocket' : 'shoot']();
+    }
+    // 선물: 첫 번째는 꼭 화살이고, 같은 화살이 이어서 나오지 않게 한다
+    function gift(x, y) {
+      let k; do k = !dropped || Math.random() < .65 ? GIFTS[Math.random() * GIFTS.length | 0] : Object.keys(HELP)[Math.random() * 4 | 0]; while (k === lastGift || k === 'heart' && hearts >= LEVELS[level].hearts);
+      lastGift = k; dropped++; items.push({ x: clamp(x, 24, W - 24), y, k, t: 9 });
     }
     function burst(x, y, cols, n, v) { for (let i = 0; i < (calm ? n / 3 : n); i++) { const a = rnd(0, TAU), q = rnd(.3, 1) * v; bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 40, t: rnd(.35, .7), r: rnd(2, 4.5), c: cols[i % cols.length], a }); } if (bits.length > 260) bits.splice(0, bits.length - 260); }
     function pop(b) {
       balls.splice(balls.indexOf(b), 1); sfx.pop(b.s); burst(b.x, b.y, SIZE[b.s].c, 8 + b.s * 5, 130 + b.s * 40); bits.push({ ring: b.r, x: b.x, y: b.y, t: .25, c: '#fff' });
       if (b.s) for (const d of [-1, 1]) balls.push(mkBall(clamp(b.x + d * b.r * .4, SIZE[b.s - 1].r, W - SIZE[b.s - 1].r), b.y, b.s - 1, d, -170));
       combo = comboT > 0 ? combo + 1 : 1; comboT = 1.3; const p = (4 - b.s) * 10 * Math.min(combo, 5); score += p; say(b.x, b.y - 12, combo > 1 ? `${combo}연속! +${p}` : `+${p}`);
-      if (balls.length && items.length < 2 && dropped < 3 && Math.random() < .17) { dropped++; items.push({ x: b.x, y: b.y, k: ['two', 'shield', 'slow', 'gem'][Math.random() * 4 | 0], t: 9 }); }
+      pops++; if (balls.length && items.length < 2 && dropped < 6 && (pops === 2 && !dropped || Math.random() < .2)) gift(b.x, b.y);
     }
     function take(it) {
-      sfx.item(); say(it.x, F - PH - 14, ITEMS[it.k]);
-      if (it.k === 'two') two = 14; else if (it.k === 'shield') shield = true; else if (it.k === 'slow') slow = 8; else score += 100;
+      sfx.item(); say(it.x, F - PH - 14, ARROWS[it.k] ? ARROWS[it.k].name + '!' : HELP[it.k]);
+      if (ARROWS[it.k]) { arrow = it.k; arrowT = ARROW_T; } else if (it.k === 'heart') hearts = Math.min(LEVELS[level].hearts, hearts + 1); else if (it.k === 'shield') shield = true; else if (it.k === 'slow') slow = 8; else score += 100;
     }
     function ouch() {
       me.hurt = true;
@@ -479,16 +501,23 @@
       if (input.to !== null && Math.abs(input.to - me.x) < 45 || input.fire || input.shoot) shoot();
       me.dir = d; if (d) { me.face = d; me.step += dt * 13; } else me.step = 0;
       me.x = clamp(me.x + d * WALK * dt, 24, W - 24); me.safe = Math.max(0, me.safe - dt); me.throwT = Math.max(0, me.throwT - dt);
-      two = Math.max(0, two - dt); slow = Math.max(0, slow - dt); comboT = Math.max(0, comboT - dt);
+      if (arrowT > 0 && (arrowT -= dt) <= 0) arrow = 'star'; slow = Math.max(0, slow - dt); comboT = Math.max(0, comboT - dt);
       // 풍선
-      const q = dt * LEVELS[level].speed * (slow ? .45 : 1); for (const b of balls) moveBall(b, q);
-      // 줄
+      const q = dt * LEVELS[level].speed * (slow ? .45 : 1); for (const p of plats) if (p.go) { p.t += q; p.x = p.x0 + Math.sin(p.t * .9) * p.go; }
+      for (const b of balls) moveBall(b, q);
+      // 화살
       for (const l of [...lines]) {
-        l.age += dt; l.y -= LINE * dt; let gone = l.y <= 0;
-        const p = plats.find(p => l.x > p.x - 3 && l.x < p.x + p.w + 3 && l.y < p.y + p.h && l.y + LINE * dt >= p.y);
-        if (p) { gone = true; if (p.soft) { plats.splice(plats.indexOf(p), 1); sfx.brick(); burst(p.x + p.w / 2, p.y, ['#ffd23f', '#ff9f43', '#fff'], 16, 160); score += 20; } }
-        const b = balls.find(b => !b.new && Math.abs(b.x - l.x) < b.r + 4 && b.y + b.r > l.y); if (b) { pop(b); gone = true; }
-        if (gone) lines.splice(lines.indexOf(l), 1);
+        l.age += dt; let gone = false;
+        if (l.stuck) gone = (l.stuck -= dt) <= 0; else { l.y -= LINE * dt; l.x += l.vx * dt; }
+        const hook = () => { if (l.k === 'hook' && !l.stuck) l.stuck = 3; else if (!l.stuck) gone = true; };
+        if (l.y <= 0) { l.y = 0; hook(); } if (l.x < 0 || l.x > W) gone = true;
+        const p = !l.stuck && plats.find(p => p !== l.past && l.x > p.x - 3 && l.x < p.x + p.w + 3 && l.y < p.y + p.h && l.y + LINE * dt >= p.y);
+        if (p) {
+          if (p.soft) { plats.splice(plats.indexOf(p), 1); sfx.brick(); burst(p.x + p.w / 2, p.y, ['#ffd23f', '#ff9f43', '#fff'], 16, 160); score += 20; gift(p.x + p.w / 2, p.y); gone = l.k !== 'rocket'; }
+          else if (l.k !== 'rocket') { l.y = p.y + p.h; hook(); } else l.past = p;
+        }
+        const b = balls.find(b => !b.new && (l.rope ? Math.abs(b.x - l.x) < b.r + 4 && b.y + b.r > l.y : Math.hypot(b.x - l.x, b.y - l.y) < b.r + 9)); if (b) { pop(b); if (l.k !== 'rocket') gone = true; }
+        if (gone && lines.includes(l)) lines.splice(lines.indexOf(l), 1);
       }
       for (const it of [...items]) { it.t -= dt; it.y = Math.min(F - 14, it.y + 110 * dt); if (Math.abs(it.x - me.x) < 32 && it.y > F - PH) { take(it); it.t = 0; } if (it.t <= 0) items.splice(items.indexOf(it), 1); }
       if (!balls.length) { mode = 'clear'; wait = 1.1; sfx.clear(); for (let i = 0; i < 5; i++) burst(rnd(.1, .9) * W, rnd(.15, .5) * F, ['#ff5d5d', '#ffd23f', '#35c05a', '#2b8fff', '#fff'], 22, 260); return; }
@@ -509,10 +538,31 @@
     function drawItem(it, t) {
       if (it.t < 2.5 && it.t * 6 % 2 < 1) return; const y = it.y - 4 + Math.sin(t * 4) * 2;
       cx.fillStyle = '#fff'; cx.strokeStyle = '#1d2b53'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(it.x, y, 15, 0, TAU); cx.fill(); cx.stroke();
-      if (it.k === 'gem') star(it.x, y, 11, '#ffb800');
-      else if (it.k === 'two') { for (const d of [-5, 5]) { cx.strokeStyle = '#ff5d5d'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(it.x + d, y + 8); cx.lineTo(it.x + d, y - 2); cx.stroke(); star(it.x + d, y - 5, 5, '#ff5d5d'); } }
-      else if (it.k === 'shield') { cx.fillStyle = '#9be4ff'; cx.strokeStyle = '#2b8fff'; cx.beginPath(); cx.arc(it.x, y, 9, 0, TAU); cx.fill(); cx.stroke(); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(it.x - 3, y - 3, 2.5, 0, TAU); cx.fill(); }
-      else { cx.strokeStyle = '#7a4bd6'; cx.lineWidth = 3; cx.beginPath(); cx.arc(it.x, y, 8.5, 0, TAU); cx.moveTo(it.x, y - 5); cx.lineTo(it.x, y); cx.lineTo(it.x + 4, y + 2); cx.stroke(); }
+      icon(it.k, it.x, y);
+    }
+    // 선물과 지금 화살 표시에 함께 쓰는 작은 그림 (가운데 x, y, 반지름 10쯤)
+    function icon(k, x, y) {
+      const rope = (d, c = '#ff5d5d') => { cx.strokeStyle = c; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x + d, y + 9); cx.lineTo(x + d, y - 2); cx.stroke(); };
+      if (k === 'gem') star(x, y, 11, '#ffb800');
+      else if (k === 'star') { rope(0); star(x, y - 4, 7, '#ff5d5d'); }
+      else if (k === 'two') for (const d of [-5, 5]) { rope(d); star(x + d, y - 5, 5, '#ff5d5d'); }
+      else if (k === 'hook') { rope(0, '#158040'); hookTip(x, y - 4, 7); }
+      else if (k === 'gun') for (const d of [-8, 0, 8]) bead(x, y + d, 3.5);
+      else if (k === 'fan') for (const d of [-1, 0, 1]) dart(x + d * 6, y + Math.abs(d) * 2, d * .5, .62);
+      else if (k === 'rocket') rocket(x, y + 1, .54, 0);
+      else if (k === 'heart') { cx.fillStyle = '#ff4d6a'; cx.beginPath(); cx.moveTo(x, y + 9); cx.bezierCurveTo(x - 16, y - 2, x - 7, y - 12, x, y - 4); cx.bezierCurveTo(x + 7, y - 12, x + 16, y - 2, x, y + 9); cx.fill(); }
+      else if (k === 'shield') { cx.fillStyle = '#9be4ff'; cx.strokeStyle = '#2b8fff'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(x, y, 9, 0, TAU); cx.fill(); cx.stroke(); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x - 3, y - 3, 2.5, 0, TAU); cx.fill(); }
+      else { cx.strokeStyle = '#7a4bd6'; cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, 8.5, 0, TAU); cx.moveTo(x, y - 5); cx.lineTo(x, y); cx.lineTo(x + 4, y + 2); cx.stroke(); }
+    }
+    function hookTip(x, y, r) { cx.strokeStyle = '#158040'; cx.lineWidth = r * .45; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x - r, y + r * .5); cx.quadraticCurveTo(x - r, y - r * .6, x, y - r * .6); cx.quadraticCurveTo(x + r, y - r * .6, x + r, y + r * .5); cx.stroke(); cx.lineCap = 'butt'; }
+    function bead(x, y, r) { cx.fillStyle = '#ffd23f'; cx.strokeStyle = '#1d2b53'; cx.lineWidth = r * .4; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.stroke(); }
+    function dart(x, y, turn, s) { cx.save(); cx.translate(x, y); cx.rotate(turn); cx.scale(s, s); cx.fillStyle = '#7a4bd6'; cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, -14); cx.lineTo(8, 0); cx.lineTo(3, 0); cx.lineTo(3, 12); cx.lineTo(-3, 12); cx.lineTo(-3, 0); cx.lineTo(-8, 0); cx.closePath(); cx.stroke(); cx.fill(); cx.restore(); }
+    function rocket(x, y, s, fire) {
+      cx.save(); cx.translate(x, y); cx.scale(s, s);
+      if (fire) { cx.fillStyle = '#ffb31a'; cx.beginPath(); cx.moveTo(-6, 12); cx.lineTo(0, 24 + fire * 12); cx.lineTo(6, 12); cx.fill(); }
+      cx.fillStyle = '#ff5d5d'; cx.beginPath(); cx.moveTo(-7, 2); cx.lineTo(-14, 14); cx.lineTo(14, 14); cx.lineTo(7, 2); cx.fill();
+      cx.fillStyle = '#fff'; cx.strokeStyle = '#1d2b53'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-8, 12); cx.lineTo(-8, -4); cx.quadraticCurveTo(-6, -14, 0, -19); cx.quadraticCurveTo(6, -14, 8, -4); cx.lineTo(8, 12); cx.closePath(); cx.fill(); cx.stroke();
+      cx.fillStyle = '#2b8fff'; cx.beginPath(); cx.arc(0, -3, 3.6, 0, TAU); cx.fill(); cx.restore();
     }
     function drawMe(t) {
       const im = IMG[friend]; cx.fillStyle = '#0003'; cx.beginPath(); cx.ellipse(me.x, F + 3, 25, 5, 0, 0, TAU); cx.fill();
@@ -526,14 +576,22 @@
     function draw(t) {
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(bg, 0, 0); cx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
       if (shake > 0 && !calm) cx.translate(rnd(-4, 4), rnd(-3, 3));
-      for (const p of plats) { cx.fillStyle = '#0003'; cx.beginPath(); cx.roundRect(p.x + 2, p.y + 4, p.w, p.h, 5); cx.fill(); cx.fillStyle = p.soft ? '#ffc83d' : '#5b6b8f'; cx.beginPath(); cx.roundRect(p.x, p.y, p.w, p.h, 5); cx.fill(); cx.fillStyle = p.soft ? '#fff0a8' : '#8f9fc4'; cx.fillRect(p.x + 4, p.y + 2, p.w - 8, 3); if (p.soft) { cx.strokeStyle = '#c47f00'; cx.lineWidth = 2; cx.beginPath(); for (let x = p.x + 20; x < p.x + p.w - 8; x += 20) { cx.moveTo(x, p.y + 3); cx.lineTo(x - 4, p.y + 8); cx.lineTo(x + 1, p.y + p.h - 2); } cx.stroke(); } }
+      for (const p of plats) { cx.fillStyle = '#0003'; cx.beginPath(); cx.roundRect(p.x + 2, p.y + 4, p.w, p.h, 5); cx.fill(); cx.fillStyle = p.soft ? '#ffc83d' : p.go ? '#2f7fe0' : '#5b6b8f'; cx.beginPath(); cx.roundRect(p.x, p.y, p.w, p.h, 5); cx.fill(); cx.fillStyle = p.soft ? '#fff0a8' : p.go ? '#9ccbff' : '#8f9fc4'; cx.fillRect(p.x + 4, p.y + 2, p.w - 8, 3); if (p.soft) { cx.strokeStyle = '#c47f00'; cx.lineWidth = 2; cx.beginPath(); for (let x = p.x + 20; x < p.x + p.w - 8; x += 20) { cx.moveTo(x, p.y + 3); cx.lineTo(x - 4, p.y + 8); cx.lineTo(x + 1, p.y + p.h - 2); } cx.stroke(); } }
       for (const l of lines) {
-        const y0 = F - 6; for (const [k, lw] of [['#1d2b53', 7], ['#fff', 3.5]]) { cx.strokeStyle = k; cx.lineWidth = lw; cx.lineJoin = 'round'; cx.beginPath(); for (let y = y0; y > l.y; y -= 5) cx.lineTo(l.x + Math.sin((y - l.y) * .2) * 3, y); cx.stroke(); }
+        if (!l.rope) { if (l.k === 'gun') bead(l.x, l.y, 7); else if (l.k === 'fan') dart(l.x, l.y, Math.atan2(l.vx, LINE), 1); else rocket(l.x, l.y, 1.1, rnd(.3, 1)); continue; }
+        if (l.stuck && l.stuck < .8 && l.stuck * 10 % 2 < 1) continue;
+        const y0 = F - 6; for (const [k, lw] of [['#1d2b53', 7], [l.k === 'hook' ? '#7be08f' : '#fff', 3.5]]) { cx.strokeStyle = k; cx.lineWidth = lw; cx.lineJoin = 'round'; cx.beginPath(); for (let y = y0; y > l.y; y -= 5) cx.lineTo(l.x + Math.sin((y - l.y) * .2) * 3, y); cx.stroke(); }
+        if (l.k === 'hook') { hookTip(l.x, l.y + 8, 13); continue; }
         star(l.x, l.y + 4, 14, '#1d2b53', l.age * 8); star(l.x, l.y + 4, 10.5, '#ffd23f', l.age * 8);
       }
       if (mode !== 'menu') drawMe(t); for (const it of items) drawItem(it, t); for (const b of balls) drawBall(b);
       for (const b of bits) { cx.globalAlpha = clamp(b.t * 3, 0, 1); if (b.ring) { cx.strokeStyle = b.c; cx.lineWidth = 4; cx.beginPath(); cx.arc(b.x, b.y, b.ring * (1.6 - b.t * 2), 0, TAU); cx.stroke(); } else { cx.fillStyle = b.c; cx.beginPath(); cx.ellipse(b.x, b.y, b.r * 1.5, b.r * .8, b.a, 0, TAU); cx.fill(); } } cx.globalAlpha = 1;
       for (const n of notes) { cx.globalAlpha = clamp(n.t * 2.5, 0, 1); label(n.text, n.x, n.y, n.big ? 26 : 17, '#fff'); } cx.globalAlpha = 1;
+      if (arrowT > 0 && playing()) {
+        const x = 30, y = 30; cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x, y, 19, 0, TAU); cx.fill(); icon(arrow, x, y);
+        cx.strokeStyle = '#1d2b5340'; cx.lineWidth = 4; cx.beginPath(); cx.arc(x, y, 19, 0, TAU); cx.stroke(); cx.strokeStyle = arrowT < 4 ? '#ff5d5d' : '#35c05a'; cx.beginPath(); cx.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * arrowT / ARROW_T); cx.stroke();
+        label(ARROWS[arrow].name, x, y + 37, 13);
+      }
       if (slow) { cx.fillStyle = '#7a4bd61c'; cx.fillRect(0, 0, W, H); }
       if (mode === 'ready') { label(STAGES[stage].name, W / 2, F * .46, 46); label(wait > .6 ? '준비…' : '시작!', W / 2, F * .46 + 44, 28, '#ffd23f'); }
       if (mode === 'clear') label('다 터트렸다!', W / 2, F * .45, 42, '#ffd23f');
@@ -578,7 +636,7 @@
       const n = next(), all = stars.filter(Boolean).length === STAGES.length;
       $('stages').innerHTML = STAGES.map((s, i) => `<button class="pick stage ${i === n && !all ? 'now' : ''}" data-k="${i}" ${i && !stars[i - 1] && !stars[i] ? 'disabled' : ''}>${s.name}<small>${stars[i] ? '★'.repeat(stars[i]) : i + 1 + '단계'}</small></button>`).join('');
       $('go').textContent = `${STAGES[n].name}에서 시작!`;
-      $('how').textContent = (touch ? '화살표로 걷고 쏘기를 눌러요. 놀이판을 손가락으로 누르고 있으면 그쪽으로 걸어가며 저절로 쏴요.' : '← → 키로 걷고 스페이스바로 쏴요. 마우스로 놀이판을 누르고 있으면 그쪽으로 걸어가며 저절로 쏴요.') + ' 풍선은 맞히면 둘로 나뉘어요. 몸에 닿지 않게 피해요!' + (best ? ` 최고 점수 ${best.toLocaleString()}점.` : '');
+      $('how').textContent = (touch ? '화살표로 걷고 쏘기를 눌러요. 놀이판을 손가락으로 누르고 있으면 그쪽으로 걸어가며 저절로 쏴요.' : '← → 키로 걷고 스페이스바로 쏴요. 마우스로 놀이판을 누르고 있으면 그쪽으로 걸어가며 저절로 쏴요.') + ' 풍선은 맞히면 둘로 나뉘어요. 몸에 닿지 않게 피해요! 노란 블록을 깨면 선물이 나와요. 두 줄, 갈고리 줄, 구슬 연발, 세 갈래, 로켓 화살을 받아 보세요.' + (best ? ` 최고 점수 ${best.toLocaleString()}점.` : '');
     }
     const picked = e => { const b = e.target.closest('button'); return b && !b.disabled ? b.dataset.k : null; };
     const press = (id, k) => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.k === String(k)); };
@@ -620,7 +678,7 @@
 
     soundIcon(); menu(); requestAnimationFrame(frame);
     // 시험용 (헤드리스 브라우저에서 쓴다)
-    window.__balloon = { setup, menu, step, get s() { return { mode, stage, hearts, W, H, F, balls, lines, plats, me, score, lost, items }; }, set mode(m) { mode = m; }, input };
+    window.__balloon = { setup, menu, step, get s() { return { mode, stage, hearts, W, H, F, balls, lines, plats, me, score, lost, items }; }, set mode(m) { mode = m; }, input, arm(k) { arrow = k; arrowT = ARROW_T; } };
   }
   </script>
 </body>
