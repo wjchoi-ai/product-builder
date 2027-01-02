@@ -59,6 +59,7 @@ SAY = [
     # 우리나라 이름: 한국어 인식기가 제 이름으로 알아듣는 표기를 골랐다 (Gyung은 "정"으로 읽는다)
     (r'\bGyeongbokgung\b', 'Kyung-bohk-goong'), (r'\bCheomseongdae\b', 'Chum-sung-day'), (r'\bSungnyemun\b', 'Soong-nay-moon'), (r'\bondol\b', 'own-dole'),
     (r'\bJeongjo\b', 'Jung-joh'), (r'\bHwaseong\b', 'Hwah-sung'), (r'\bBulguksa\b', 'Bool-gook-sah'), (r'\bGyeongju\b', 'Kyung-joo'), (r'\bSilla\b', 'Shil-lah'), (r'\bJoseon\b', 'Joe-sun'),
+    (r'\bHangeul\b', 'Hahn-gull'), (r'\bYi Sun-sin\b', 'Ee Soon-shin'), (r'\bJang Yeong-sil\b', 'Jahng Young-shil'), (r'\b2010\b', 'twenty ten'),
     (r'\bSuwon\b', 'Soo-won'), (r'\bLotte\b', 'Loh-tay'),
     (r'T, O, H, E, E', 'Tee, oh, aitch, ee, ee'),
     (r'\bmon-key\b', 'monkey'), (r'\bmoo-vies\b', 'moovies'), (r'\bPee-yew\b', 'Pee-yoo'),
