@@ -151,6 +151,16 @@
           const s = (JSON.parse(localStorage.getItem('balloon-stars')) || []).filter(Boolean);
           return s.length ? `12곳 중 ${s.length}곳 성공, 별 ${s.reduce((a, b) => a + b, 0)}개 ⭐` : '';
         }
+      },
+      {
+        href: 'games/blocks/',
+        icon: '🧩',
+        title: '건물 블록 맞추기',
+        desc: '문, 창문, 지붕 블록으로 설계도를 꽉 채워요. 작은 집부터 에펠탑, 부르즈 할리파까지 지어 봐요.',
+        meta() {
+          const n = Object.keys((JSON.parse(localStorage.getItem('blocks-v1')) || {}).done || {}).length;
+          return n ? `15채 중 ${n}채를 지었어요 🏙️` : '';
+        }
       }
     ];
 
