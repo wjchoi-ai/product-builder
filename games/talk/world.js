@@ -2,7 +2,7 @@
 //
 // 나라마다 문장 셋(수도 문제, 수도 답, 국기 답)을 녹음해 둔다. 그림은 img/flags/<나라>.svg (flag-icons, MIT)
 // 잘 알려진 나라(1단계)부터 내고, 이어서 두 번 맞히면 한 단계 올린다. 단계는 기기에 남긴다(talk-world)
-// 대화와 이어지는 부분은 index.html의 worldTurn, pickWorld에 있다. 시험: node tools/talk-check/world.js
+// 대화와 이어지는 부분은 index.html의 bookTurn, pickBook에 있다. 시험: node tools/talk-check/world.js
 // 수도가 여럿이거나 옮기는 중인 나라(남아공, 인도네시아), 나라와 수도 이름이 같은 나라(싱가포르)는 넣지 않는다
 window.TALK_WORLD = (() => {
   // 나라|한국어|수도|한국어|나라의 다른 이름|수도의 다른 이름(잘못 들린 것 포함)
