@@ -23,6 +23,7 @@ const { chromium } = require('playwright');
   const cases = [
     ['tori', '', 'Give me a quiz', 'start'], ['tori', '', 'math please', 'start'], ['tori', '', 'I like math', ''], ['tori', '', 'I had a quiz today', ''], ['tori', '', 'What is two plus three?', ''], ['tori', '', 'Can we do a plus quiz?', 'start+'],
     ['mimi', '', '퀴즈 내 줘', 'start'], ['mimi', '', '곱하기 문제 내 줘', 'startx'], ['mimi', '', '구구단 하자', 'startx'], ['mimi', '', '빼기 퀴즈 할래', 'start-'], ['mimi', '', '문제 없어', ''], ['mimi', '', '이 더하기 삼은 뭐야?', ''], ['mimi', '', '수수께끼 내 줘', 'other'], ['mimi', '', '퀴즈 싫어', ''],
+    ['tori', '', 'Can we do a division quiz?', 'start/'], ['mimi', '', '나눗셈 하자', 'start/'], ['tori', '6/2', 'Six divided by two is three', 'right'], ['mimi', '6/2', '육 나누기 이는 삼', 'right'], ['mimi', '7x7', '사십구', 'right'], ['tori', '6x6', 'Thirty six', 'right'],
     ['tori', '2+3', 'Five', 'right'], ['tori', '2+3', 'Six', 'wrong'], ['tori', '2+3', ['Hive.'], 'right'], ['tori', '5+5', ['Pen.', 'Ten.'], 'right'], ['tori', '5+5', ['Pen.', 'Then.'], 'right'], ['tori', '2+3', ['Nine.', 'Five.'], 'unclear'], ['tori', '2+3', ['Nine.', 'Night.'], 'wrong'], ['tori', '2+3', ['Fine.', 'Find.'], 'unclear'],
     ['tori', '3x5', ['Fifty.'], 'unclear'], ['tori', '3x5', ['Fifteen.', 'Fifty.'], 'right'], ['tori', '2+3', 'I do not know', 'help'], ['tori', '2+3', 'stop', 'stop'], ['tori', '2+3', 'bye', 'end'], ['tori', '2+3', 'How old are you?', 'other'], ['tori', '2+3', 'harder minus quiz', 'start-'], ['tori', '2+3', '다섯', 'right'], ['tori', '2+3', 'My tummy hurts', 'other'],
     ['mimi', '2+3', '오', 'right'], ['mimi', '2+3', '다섯 개!', 'right'], ['mimi', '2+3', '5', 'right'], ['mimi', '2+3', '여섯', 'wrong'], ['mimi', '2+3', '몰라', 'help'], ['mimi', '2+3', '그만할래', 'stop'], ['mimi', '2+3', '어 다', 'unclear'], ['mimi', '2+3', '배가 아파', 'other'], ['mimi', '2+3', '너 몇 살이야?', 'other'], ['mimi', '5-1', '네', 'right'], ['mimi', '3-1', '이', 'right'],
@@ -32,7 +33,7 @@ const { chromium } = require('playwright');
   const got = await p.evaluate(cases => cases.map(([who, id, said]) => {
     friend = FRIENDS[who]; friendKey = who; level = 0; used = new Set(); lastFact = null; tries = 0; numberUnsure = false;
     const M = MATH.LINES, s = { op: null, lv: 1, n: 0, streak: 0, asked: new Set() };
-    cur = !id ? Q.food || Object.values(Q).find(q => q.type !== 'name' && q.type !== 'age') : id === 'offer' ? MATH.OFFER : id === 'more' ? MATH.MORE : { ...MATH.question(MATH.BANK.find(x => x.id === id || x.ans === eval(id.replace('x', '*')) && x.op === id.match(/[-+x]/)[0])), s };
+    cur = !id ? Q.food || Object.values(Q).find(q => q.type !== 'name' && q.type !== 'age') : id === 'offer' ? MATH.OFFER : id === 'more' ? MATH.MORE : { ...MATH.question(MATH.BANK.find(x => x.id === id || x.ans === eval(id.replace('x', '*')) && x.op === id.match(/[-+x/]/)[0])), s };
     const text = typeof said === 'string' ? said : pickHeard(Array.isArray(said) ? said : Object.assign(said.texts, { fixes: said.fixes.map(([text, off]) => ({ text, word: text, off, all: true })) }));
     const r = respond(text), has = list => r.say && list.some(l => r.say[1].startsWith(l[1]));
     numberUnsure = false;
