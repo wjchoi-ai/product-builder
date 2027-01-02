@@ -141,6 +141,16 @@
           const n = ['tori', 'tohee', 'gangi', 'mimi'].filter(k => done[k]).length;   // 지금 있는 친구만 센다
           return n ? `친구 ${n}명에게 스티커를 받았어요 🏅` : '';
         }
+      },
+      {
+        href: 'games/blocks/',
+        icon: '🧩',
+        title: '건물 블록 맞추기',
+        desc: '문, 창문, 지붕 블록으로 설계도를 꽉 채워요. 작은 집부터 에펠탑, 부르즈 할리파까지 지어 봐요.',
+        meta() {
+          const n = Object.keys((JSON.parse(localStorage.getItem('blocks-v1')) || {}).done || {}).length;
+          return n ? `15채 중 ${n}채를 지었어요 🏙️` : '';
+        }
       }
     ];
 
