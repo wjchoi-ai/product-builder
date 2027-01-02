@@ -56,6 +56,10 @@ SAY = [
     (r'\bGangi\b', 'Gahng-ee'),
     (r'\bTohee\b', 'Toh-hee'), (r'\bTori\b', 'Tory'), (r'\btteokbokki\b', 'tuck-boh-key'), (r'\bTteokbokki\b', 'Tuck-boh-key'),
     (r'\bUlsan\b', 'Ool-sahn'), (r'\bChuseok\b', 'Choo-sock'), (r'\b[Jj]ajangmyeon\b', 'Jah-jahng-myun'), (r'^Seoul!', 'Soul!'),
+    # 우리나라 이름: 한국어 인식기가 제 이름으로 알아듣는 표기를 골랐다 (Gyung은 "정"으로 읽는다)
+    (r'\bGyeongbokgung\b', 'Kyung-bohk-goong'), (r'\bCheomseongdae\b', 'Chum-sung-day'), (r'\bSungnyemun\b', 'Soong-nay-moon'), (r'\bondol\b', 'own-dole'),
+    (r'\bJeongjo\b', 'Jung-joh'), (r'\bHwaseong\b', 'Hwah-sung'), (r'\bBulguksa\b', 'Bool-gook-sah'), (r'\bGyeongju\b', 'Kyung-joo'), (r'\bSilla\b', 'Shil-lah'), (r'\bJoseon\b', 'Joe-sun'),
+    (r'\bSuwon\b', 'Soo-won'), (r'\bLotte\b', 'Loh-tay'),
     (r'T, O, H, E, E', 'Tee, oh, aitch, ee, ee'),
     (r'\bmon-key\b', 'monkey'), (r'\bmoo-vies\b', 'moovies'), (r'\bPee-yew\b', 'Pee-yoo'),
     (r'\bUK\b', 'U.K.'), (r'\bUSA\b', 'U.S.A.'), (r'\bDC\b', 'D.C.'),
@@ -424,8 +428,8 @@ def main():
             old = {t: k for t, k in old.items() if (k[0] < 1 or k[1] < -.02 or (PLACE.search(t) and k[2] < .98)) and n[t] < TRIES and fnv(t) in want}
         todo = sorted((t for h, t in want.items() if (not (d / f'{h}.mp3').exists() or old_off.get(t) or t in old) and (not only or t in only)), key=len)
         print(f'[{who}] {len(want)}개 중 {len(todo)}개 새로 녹음', flush=True)
-        # 한국어는 글자마다 소리가 길어서 긴 문장을 48개씩 묶으면 메모리(16GB)가 모자란다
-        n48 = sum(len(t) < 13 for t in todo) if who in KO else len(todo)
+        # 긴 문장을 48개씩 묶으면 메모리(16GB)가 모자란다. 한국어는 글자마다 소리가 길다
+        n48 = sum(len(t) < (13 if who in KO else 42) for t in todo)
         for i, size in [(i, BATCH) for i in range(0, n48, BATCH)] + [(i, 24) for i in range(-(-n48 // BATCH) * BATCH, len(todo), 24)]:
             if time.time() - t0 > a.minutes * 60:
                 write_list()

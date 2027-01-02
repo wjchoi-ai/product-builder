@@ -239,6 +239,10 @@
     .flag img { display: block; height: clamp(84px, 17vh, 150px); aspect-ratio: 4 / 3; border-radius: 10px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); background: #fff; }
     .flag figcaption { margin-top: 6px; padding: 3px 8px; border-radius: 10px; background: rgba(255, 255, 255, .92); color: #4a3b63; font-size: 17px; font-weight: 800; line-height: 1.3; word-break: keep-all; }
     .flag small { font-size: 13px; }
+    .trivia { max-width: 46vw; }
+    .trivia .pic { display: flex; justify-content: center; }
+    .prop .trivia .pic svg { height: clamp(96px, 20vh, 180px); max-width: 100%; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .25)); }
+    .trivia .emoji { font-size: clamp(64px, 13vh, 116px); line-height: 1.15; }
 
     /* 캐릭터 SVG 움직임: 눈 깜빡임, 귀, 말할 때 입 */
     .eye { transform-box: fill-box; transform-origin: center; animation: blink 4.2s infinite; }
@@ -410,6 +414,8 @@
       .flag img { height: clamp(66px, 11vh, 96px); }
       .flag figcaption { font-size: 14px; }
       .flag small { font-size: 11px; }
+      .prop .trivia .pic svg { height: clamp(74px, 14vh, 120px); }
+      .trivia .emoji { font-size: clamp(54px, 10vh, 84px); }
       .panel { max-height: 55vh; padding: 12px; gap: 8px; border-radius: 22px; }
       .choices { flex-direction: row; flex-wrap: wrap; }
       .choice { padding: 7px 12px; border-radius: 14px; }
@@ -529,6 +535,8 @@
   <script src="mimi.js"></script>
   <script src="maths.js"></script>
   <script src="world.js"></script>
+  <script src="trivia-pics.js"></script>
+  <script src="trivia.js"></script>
   <script src="ear/ear.js"></script>
   <script>
     // ───────────────────────── 캐릭터 그림 ─────────────────────────
@@ -780,7 +788,7 @@
     const ORD_EN = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 
     // ───────────────────────── 자주 쓰는 말 알아듣기 ─────────────────────────
-    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY, TOOT = window.TALK_TOOT, KO = window.TALK_KO, MIMI = window.TALK_MIMI, MATH = window.TALK_MATH, WORLD = window.TALK_WORLD;
+    const KNOW = window.TALK_TOPICS, FALLBACK = window.TALK_FALLBACK, DAILY = window.TALK_DAILY, TOOT = window.TALK_TOOT, KO = window.TALK_KO, MIMI = window.TALK_MIMI, MATH = window.TALK_MATH, WORLD = window.TALK_WORLD, TRIVIA = window.TALK_TRIVIA;
     KNOW.setup(norm);
     const RE = {
       yes: / (yes|yeah|yea|yep|yup|sure|of course|definitely|absolutely|let us|i do|i can|i have|i did|i am|i love|i like|ok|okay|uh huh|right|correct|totally|always|a lot) /,
@@ -1385,7 +1393,8 @@
 
     const HANDLE = {
       math: (t, q) => ({ ...mathMiss(q), strong: false }),
-      world: (t, q) => ({ ...worldMiss(q), strong: false }),
+      world: (t, q) => ({ ...bookMiss(q), strong: false }),
+      trivia: (t, q) => ({ ...bookMiss(q), strong: false }),
       name(t, q, raw) {
         const n = findName(t, raw) && (nameFixed ? userName : findName(t, raw));
         if (n) return { say: say('Nice to meet you, {name}! What a great name!', '만나서 반가워, {name}! 정말 멋진 이름이다!', { name: n }), strong: true, setName: n, hop: true };
@@ -1708,6 +1717,7 @@
     function hintsKo() {
       if (!cur || ['name', 'petname'].includes(cur.type)) return [];
       if (cur.type === 'math' && !cur.menu) return [...MATH.KO_WORDS, '몰라', '그만', '모르겠어'];
+      if (cur.type === 'trivia' && !cur.menu) return [...new Set([...cur.opts.flatMap(i => [TRIVIA.name(cur, i, true), ...TRIVIA.byId[cur.mid].opts[i].hearKo.filter(w => w.length > 1)]), '몰라', '그만', '모르겠어'])];
       if (cur.type === 'world' && !cur.menu) return [...new Set([...cur.sug.map(x => x[1]), ...WORLD.LIST.map(c => cur.kind === 'cap' ? c.capKo : c.ko), '몰라', '그만', '모르겠어'])];
       if (cur.type === 'riddle') return [...new Set([...cur.sug.map(([, ko]) => KO.word(ko) || ko), '몰라', '아니', '알려 줘'])].filter(w => KO.bare(w).length < 9);
       const cats = [].concat(cur.cat || [], ...(cur.ans || []).map(a => (a.on && a.on.cats) || []));
@@ -1756,7 +1766,7 @@
     // 음성 인식 후보 가운데 하나를 고른다: 아는 낱말로 된 말 > 질문에 맞는 말 > 인식기가 앞세운 말
     function pickHeard(heard) {
       if (cur && cur.type === 'math' && !cur.menu) return pickNumber(heard);
-      if (cur && cur.type === 'world' && !cur.menu) return pickWorld(heard);
+      if (isBook(cur) && !cur.menu) return pickBook(heard);
       if (isKo()) return pickHeardKo(heard);
       const texts = [...new Set(heard.map(surely))];
       // 층을 묻는 질문: "tenth floor"를 tinfoil, tad floor, tanned floor로 적는다
@@ -1889,7 +1899,7 @@
       return /^(?:something|anything|another|other|different)/.test(x) ? { other: true } : /^(?:it|that|this|what|you|me|i|we)$|^(?:you|i|we|what) /.test(x) ? null : { x };
     }
     function topicTurn(raw, t) {
-      if (WORLD.want(raw, t) || MATH.want(raw, t)) return null;
+      if (TRIVIA.want(raw, t) || WORLD.want(raw, t) || MATH.want(raw, t)) return null;
       const a = topicAsked(raw, t);
       if (!a) return null;
       const go = (say, o) => ({ say, then: 'next', hop: true, strong: true, theme: 'mix', ...o });
@@ -1905,67 +1915,78 @@
       return go(named && voiced(named) ? join(named, pick(L.sure)) : pick(L.sure), { follow: { ...MORE_Q } });
     }
 
-    // ── 나라 퀴즈 ── 국기와 수도. 문제와 이름 읽기는 world.js. q.s = { kind, lv, n, streak, asked }. 짜임은 셈 퀴즈와 같다
-    const WORLD_KEY = 'talk-world', isQuiz = q => !!q && (q.type === 'math' || q.type === 'world');
-    const worldNext = s => { const q = WORLD.next(s.lv, s.kind, s.asked, (c, k) => k === 'cap' ? voiced(c.capQ, c.capA) : voiced(WORLD.FLAG_Q, c.flagA)); return { ...q, s }; };
-    function worldStart(kind = null) {
-      const [g, lv] = (load(WORLD_KEY + (kind || '')) || '').split(',').map(Number);
-      const from = g === level && lv >= 1 && lv <= WORLD.LEVELS ? lv : [1, 1, 1, 1, 2, 2, 3][level] || 1;
-      return { say: pick(WORLD.LINES[kind || 'both']), then: 'next', follow: worldNext({ kind, lv: from, n: 0, streak: 0, asked: new Set() }), hop: true, strong: true };
+    // ── 보기에서 고르는 퀴즈 ── 나라(world.js)와 상식(trivia.js). q.s = { kind, lv, n, streak, asked }. 짜임은 셈 퀴즈와 같다
+    const BOOKS = {
+      world: { data: WORLD, key: 'talk-world', right: q => q.country, read: (raw, q) => WORLD.read(raw, q.kind), from: [1, 1, 1, 1, 2, 2, 3],
+        name: (q, id, ko) => WORLD.byId[id][q.kind === 'cap' ? (ko ? 'capKo' : 'cap') : (ko ? 'ko' : 'en')],
+        start: kind => pick(WORLD.LINES[kind || 'both']), spoken: (c, k) => k === 'cap' ? voiced(c.capQ, c.capA) : voiced(WORLD.FLAG_Q, c.flagA) },
+      trivia: { data: TRIVIA, key: 'talk-trivia-', right: () => 0, read: TRIVIA.read, from: [1, 1, 1, 2, 2, 3, 3],
+        name: TRIVIA.name, start: kind => kind ? TRIVIA.TOPICS[kind].start : pick(TRIVIA.LINES.right.slice(1, 2)), spoken: x => voiced(...TRIVIA.lines(x)) }
+    };
+    const isBook = q => !!q && !!BOOKS[q.type], isQuiz = q => !!q && (q.type === 'math' || isBook(q));
+    const bookNext = (type, s) => ({ ...BOOKS[type].data.next(s.lv, s.kind, s.asked, BOOKS[type].spoken), s });
+    function bookStart(type, kind = null) {
+      const B = BOOKS[type], [g, lv] = (load(B.key + (kind || '')) || '').split(',').map(Number);
+      const from = g === level && lv >= 1 && lv <= B.data.LEVELS ? lv : B.from[level] || 1;
+      return { say: B.start(kind), then: 'next', follow: bookNext(type, { kind, lv: from, n: 0, streak: 0, asked: new Set() }), hop: true, strong: true };
     }
+    const worldStart = kind => bookStart('world', kind);
     function quizTurn(raw, t) {
+      const know = TRIVIA.want(raw, t);
+      if (know) return bookStart('trivia', know.kind || pick(Object.keys(TRIVIA.TOPICS)));
       const want = WORLD.want(raw, t);
       if (want) return worldStart(want.kind || (cur.s && cur.type === 'world' ? cur.s.kind : null));
-      if (cur.type !== 'world') {
+      if (!isBook(cur)) {
         const told = !isQuiz(cur) && WORLD.askedCapital(raw);
         if (told && voiced(told)) return { say: told, then: 'same', prefix: L.yourTurn, hop: true, strong: true };
         return mathTurn(raw, t);
       }
-      return worldTurn(raw, t);
+      return bookTurn(raw, t);
     }
-    function worldTurn(raw, t) {
-      const q = cur, ko = isKo(), b = KO.bare(raw), M = WORLD.LINES, maths = MATH.want(raw, t);
+    function bookTurn(raw, t) {
+      const q = cur, ko = isKo(), b = KO.bare(raw), B = BOOKS[q.type], D = B.data, M = D.LINES, ok = B.right(q), maths = MATH.want(raw, t);
       const stop = /그만|안할|싫어|재미없|다했/.test(b) || !ko && / (stop|no more|all done|not now|enough|boring) /.test(t);
       const stopped = { say: pick(M.stop), then: 'next', strong: true };
       if (maths && (maths.op || / maths? |수학|산수|숫자|계산|셈/.test(raw.toLowerCase() + t))) return mathStart(maths.op);
       if (q.menu) {
         if (stop || (ko ? /^(?:아니|아냐|싫)/.test(b) : RE.no.test(t) && !/ why not /.test(t))) return stopped;
-        if (maths || (ko ? /^(?:응|어|네|그래|좋아|더|할래|해볼래|또|하자)/.test(b) : RE.yes.test(t) || / (more|again|why not) /.test(t))) return worldStart(q.s ? q.s.kind : 'flag');
+        if (maths || (ko ? /^(?:응|어|네|그래|좋아|더|할래|해볼래|또|하자)/.test(b) : RE.yes.test(t) || / (more|again|why not) /.test(t))) return bookStart(q.type, q.s ? q.s.kind : 'flag');
         return null;
       }
-      const s = q.s, asked = new Set([...s.asked, q.mid]), got = WORLD.read(raw, q.kind);
+      const s = q.s, asked = new Set([...s.asked, q.mid]), got = B.read(raw, q);
       const go = (say, lv, right) => {
         const n = s.n + 1, to = { ...s, n, lv, streak: !right || lv > q.lv ? 0 : s.streak + 1, asked };
-        return { say, then: 'next', strong: true, hop: right, solved: true, follow: n % MATH_SET ? worldNext(to) : { ...WORLD.MORE, s }, apply: () => save(WORLD_KEY + (s.kind || ''), `${level},${lv}`) };
+        return { say, then: 'next', strong: true, hop: right, solved: true, follow: n % MATH_SET ? bookNext(q.type, to) : { ...D.MORE, s }, apply: () => save(B.key + (s.kind || ''), `${level},${lv}`) };
       };
-      const reveal = () => go(join(pick(M.learn), q.done), WORLD.step(q.lv, -1), false);
+      const reveal = () => go(join(pick(M.learn), q.done), D.step(q.lv, -1), false);
       // 틀린 보기 하나를 지우고 다시 묻는다
-      const fewer = (say, out, o) => ({ say: pick(say), then: 'same', strong: true, apply: () => { q.wrong++; WORLD.withOpts(q, q.opts.filter(id => id !== out)); }, ...o });
-      if (got === q.country) {
-        const up = s.streak >= 1 && WORLD.step(q.lv, 1) > q.lv, say = join(pick(M.right), q.done);
+      const fewer = (say, out, o) => ({ say: pick(say), then: 'same', strong: true, apply: () => { q.wrong++; D.withOpts(q, q.opts.filter(id => id !== out)); }, ...o });
+      if (got === ok) {
+        const up = s.streak >= 1 && D.step(q.lv, 1) > q.lv, say = join(pick(M.right), q.done);
         return go(up && (s.n + 1) % MATH_SET ? join(say, pick(M.up)) : say, up ? q.lv + 1 : q.lv, true);
       }
-      const spare = q.opts.find(id => id !== q.country);
-      if (got) return q.wrong ? { ...reveal(), wrong: true } : fewer(M.hint, q.opts.includes(got) ? got : spare, { wrong: true });
+      const spare = q.opts.find(id => id !== ok);
+      if (got !== null) return q.wrong ? { ...reveal(), wrong: true } : fewer(M.hint, q.opts.includes(got) ? got : spare, { wrong: true });
       if (/몰라|모르|글쎄|알려|도와|어려|뭐야|어디야/.test(b) || !ko && (RE.dunno.test(t) || / (help|tell me|too hard|give up) /.test(t))) return q.wrong ? reveal() : fewer(M.help, spare);
       if (stop) return stopped;
       if (RE.bye.test(t) || RE.repeat.test(t) || KNOW.wantTopic(t) || DAILY.start(ko ? norm(KO.toEnglish(raw) || PLAIN) : t) || (ko ? /잘가|안녕|다시(?:말|들)|뭐라고|이야기|얘기/.test(b) || KO.isAsk(raw) || raw.trim().split(/\s+/).length > 3 : looksLikeQuestion(raw, t) || t.trim().split(' ').length > 3)) return null;
-      return worldMiss(q);
+      return bookMiss(q);
     }
-    function worldMiss(q) {
+    function bookMiss(q) {
+      const D = BOOKS[q.type].data;
       if (q.menu) return { say: L.so2, then: 'next', loose: true };
-      if (q.miss >= 2) return { say: join(pick(WORLD.LINES.learn), q.done), then: 'next', strong: true, solved: true, follow: worldNext({ ...q.s, asked: new Set([...q.s.asked, q.mid]) }) };
-      return { say: pick(q.miss ? WORLD.LINES.tap : WORLD.LINES.unclear), then: 'same', strong: true, retry: true, unheard: true, apply: () => { q.miss++; } };
+      if (q.miss >= 2) return { say: join(pick(D.LINES.learn), q.done), then: 'next', strong: true, solved: true, follow: bookNext(q.type, { ...q.s, asked: new Set([...q.s.asked, q.mid]) }) };
+      return { say: pick(q.miss ? D.LINES.tap : D.LINES.unclear), then: 'same', strong: true, retry: true, unheard: true, apply: () => { q.miss++; } };
     }
     // 들은 후보에서 나라(수도)를 고른다. 이름이 그대로 들린 것을 먼저 보고, 없으면 보기 가운데 소리가 비슷한 것. 정답이라고 앞세우지 않는다
-    function pickWorld(heard) {
-      const ko = isKo(), q = cur, texts = heard.map(s => s.trim()).filter(Boolean), name = id => q.kind === 'cap' ? WORLD.byId[id][ko ? 'capKo' : 'cap'] : WORLD.byId[id][ko ? 'ko' : 'en'];
-      const hit = texts.find(s => WORLD.read(s, q.kind));
+    function pickBook(heard) {
+      const ko = isKo(), q = cur, B = BOOKS[q.type], texts = heard.map(s => s.trim()).filter(Boolean), name = id => B.name(q, id, ko);
+      const hit = texts.find(s => B.read(s, q) !== null);
       if (hit) return hit;
       const meant = s => /몰라|모르|그만|싫|알려|다시/.test(s) || !ko && / (know|stop|help|bye|again|no|what|repeat) /.test(norm(s));
       if (!texts.length || meant(texts[0])) return texts[0] || '';
       if (ko) {
-        const all = (heard.fixes || []).filter(f => f.all).map(f => ({ id: WORLD.read(f.text, q.kind), off: f.off })).filter(f => f.id).sort((x, y) => x.off - y.off), best = all[0], rest = best && all.find(f => f.id !== best.id);
+        const all = (heard.fixes || []).filter(f => f.all).map(f => ({ id: B.read(f.text, q), off: f.off })).filter(f => f.id !== null).sort((x, y) => x.off - y.off), best = all[0], rest = best && all.find(f => f.id !== best.id);
         if (best && best.off < 1.3 && (!rest || rest.off - best.off > .3)) return name(best.id);
         for (const s of texts) { const near = KO.near(s, q.opts.map(id => [KO.bare(name(id)), name(id)]), .42); if (near) return near; }
         return texts[0];
@@ -1973,7 +1994,7 @@
       for (const s of texts) {
         const said = sound(norm(s).replace(/ (?:um|uh|oh|so|it|is|its|i|think|the|answer|maybe|a|an)(?= )/g, ''));
         if (said.length < 3) continue;
-        const near = q.opts.map(id => ({ id, far: farApart(said, sound(name(id).replace(/^the /, ''))) })).sort((x, y) => x.far - y.far);
+        const near = q.opts.map(id => ({ id, far: farApart(said, sound(name(id).replace(/^(the|a|an) /i, ''))) })).sort((x, y) => x.far - y.far);
         if (near[0].far <= .42 && (!near[1] || near[1].far - near[0].far >= .12)) return cap(name(near[0].id));
       }
       return texts[0];
@@ -2344,12 +2365,13 @@
     let theme = 'mix';
     const QUIZ = {
       math: { pill: ['🔢', '셈 퀴즈'], list: [['', '🎲 섞어서'], ['+', '➕ 덧셈'], ['-', '➖ 뺄셈'], ['x', '✖️ 곱셈'], ['/', '➗ 나눗셈']], start: k => mathStart(k || null) },
-      world: { pill: ['🚩', '나라 퀴즈'], list: [['flag', '🚩 국기 맞추기'], ['cap', '🏛️ 수도 맞추기'], ['', '🎲 섞어서']], start: k => worldStart(k || null) }
+      world: { pill: ['🚩', '나라 퀴즈'], list: [['flag', '🚩 국기 맞추기'], ['cap', '🏛️ 수도 맞추기'], ['', '🎲 섞어서']], start: k => worldStart(k || null) },
+      ...Object.fromEntries(Object.entries(TRIVIA.TOPICS).map(([k, x]) => [k, { pill: x.pill, list: [], start: () => bookStart('trivia', k) }]))
     };
-    const quizPick = k => { const v = load('talk-quiz-' + k, QUIZ[k].list[0][0]); return QUIZ[k].list.some(x => x[0] === v) ? v : QUIZ[k].list[0][0]; };
+    const quizPick = k => { if (!QUIZ[k].list.length) return null; const v = load('talk-quiz-' + k, QUIZ[k].list[0][0]); return QUIZ[k].list.some(x => x[0] === v) ? v : QUIZ[k].list[0][0]; };
     function renderQuizzes() {
       const box = $('quizzes'), quiz = QUIZ[theme];
-      box.hidden = !quiz;
+      box.hidden = !quiz || !quiz.list.length;
       box.replaceChildren(...(quiz ? quiz.list : []).map(([k, name]) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -2764,7 +2786,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
           queue = buildQueue(false).filter(q => !['age', 'grade'].includes(q.key));
         }
         const q = queue.shift();
-        if (!used.has(q.id) && !(DAILY.isFun(q.id) && !isKo() && !voicedQ(q)) && !(q.menu && !voiced([q.say, q.ko], ...Object.values((q.type === 'world' ? WORLD : MATH).LINES).flat()))) return q;
+        if (!used.has(q.id) && !(DAILY.isFun(q.id) && !isKo() && !voicedQ(q)) && !(q.menu && !voiced([q.say, q.ko], ...Object.values((isBook(q) ? BOOKS[q.type].data : MATH).LINES).flat()))) return q;
       }
     }
     // 나중에 다시 꺼낼 말을 적어 둔다 (이번 대화 동안만)
@@ -2855,7 +2877,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (q.type === 'daily' || q.type === 'riddle' || q.menu) used.add(q.id);
       cur = q;
       const id = chatId;
-      propEl.innerHTML = q.country ? WORLD.picture(q, false, isKo()) : q.mid ? MATH.picture(q, false, level > 2 && !q.seen) : q.prop ? PROPS[q.prop] : '';
+      propEl.innerHTML = isBook(q) ? (q.mid ? BOOKS[q.type].data.picture(q, false, isKo()) : '') : q.mid ? MATH.picture(q, false, level > 2 && !q.seen) : q.prop ? PROPS[q.prop] : '';
       renderChoices(q.sug || []);
       setBusy(true);
       hintEl.textContent = '잘 들어 보세요 👂';
@@ -2935,7 +2957,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       }
       if (r.setName && !nameFixed) setName(isKo() ? 'ko' : 'en', r.setName, false);
       if (r.retry) tries++;
-      if (r.solved) propEl.innerHTML = cur.country ? WORLD.picture(cur, true, isKo()) : MATH.picture(cur, true);
+      if (r.solved) propEl.innerHTML = isBook(cur) ? BOOKS[cur.type].data.picture(cur, true, isKo()) : MATH.picture(cur, true);
       if (r.apply) r.apply();
       numberUnsure = false;
       if (r.then === 'end') return farewell();
@@ -3095,7 +3117,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       for (const q of [WHY_Q, PETNAME_Q, PETKIND_Q, MORE_Q]) addSug(q);
       const more = KNOW.voiceLines(), day = DAILY.voiceLines();
       kid.add(ASK_SKIP[0]);
-      return { friend: [...friendSay, ...MATH.voiceLines().map(l => l[0]), ...WORLD.voiceLines().map(l => l[0]), ...more.friend, ...day.friend], kid: [...kid, ...more.kid, ...day.kid] };
+      return { friend: [...friendSay, ...MATH.voiceLines().map(l => l[0]), ...WORLD.voiceLines().map(l => l[0]), ...TRIVIA.voiceLines().map(l => l[0]), ...more.friend, ...day.friend], kid: [...kid, ...more.kid, ...day.kid] };
     };
 
     // 한국어 친구가 할 말 가운데 자료와 틀에서 나오는 것 (코드에 적은 짝은 voice_lines_ko.py가 모은다)
@@ -3109,6 +3131,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       for (const l of [...DAILY.bridge, ...Object.values(KNOW.intro), ...KNOW.CARE.map(c => c.say), ...Object.values(FALLBACK.LINES).flat(), KNOW.LINES.noMore]) line(l);
       MATH.voiceLines().forEach(line);
       WORLD.voiceLines().forEach(line);
+      TRIVIA.voiceLines().forEach(line);
       add(...MIMI.riddleLines());
       const F = MIMI.friend, M = MIMI.lines;
       for (const l of [F.hello, F.welcome, F.bye, F.cant, ...Object.values(F.profile), ...Object.values(F.react), ...MIMI.openers, ...Object.values(M).flatMap(x => Array.isArray(x[0]) ? x : [x]), ...MIMI.asks.map(a => a[1]), ...MIMI.chats.map(a => a[1])]) line(l);
@@ -3173,9 +3196,9 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
       if (isQuiz(cur) && !cur.menu) {
         const q = cur;
         q.seen = true;
-        const less = q.country && q.opts.length > 2, spare = less && q.opts.find(x => x !== q.country);
-        if (less) { q.wrong++; WORLD.withOpts(q, q.opts.filter(x => x !== spare)); }
-        if (await charSay(pick(q.country ? (less ? WORLD.LINES.help : WORLD.LINES.tap) : q.op === '/' ? MATH.LINES.box : MATH.LINES.help)) && id === chatId) ask(q);
+        const B = BOOKS[q.type], less = B && q.opts.length > 2, spare = less && q.opts.find(x => x !== B.right(q));
+        if (less) { q.wrong++; B.data.withOpts(q, q.opts.filter(x => x !== spare)); }
+        if (await charSay(pick(B ? (less ? B.data.LINES.help : B.data.LINES.tap) : q.op === '/' ? MATH.LINES.box : MATH.LINES.help)) && id === chatId) ask(q);
         return;
       }
       if (await charSay(pick(L.timeout)) && id === chatId) ask(nextQ());
@@ -3202,7 +3225,7 @@ Answer only with JSON: {"en": "your reply", "ko": "natural Korean translation of
     const EAR_LABEL = { open: '마이크 켜는 중…', listen: '지금 말해요!', hear: '알아듣는 중…' };
     const LOAD_NOTE = '처음 한 번만 준비해요. 그동안 글자로 쓰거나 예시를 눌러도 돼요.', loadNote = () => `${LOAD_NOTE} (약 ${EAR.size()}MB, 와이파이에서 받으세요)`;
     let earFails = 0, reasked = false, askedAgainAt = -9;
-    const lostKo = s => { if (['name', 'petname', 'riddle', 'math', 'world'].includes(cur.type)) return false; const r = respond(s); return !KO.isAsk(s) && (!r.strong || !!r.loose) && !KO.toEnglish(s); };
+    const lostKo = s => { if (['name', 'petname', 'riddle', 'math', 'world', 'trivia'].includes(cur.type)) return false; const r = respond(s); return !KO.isAsk(s) && (!r.strong || !!r.loose) && !KO.toEnglish(s); };
     async function sayAgainPlease(text, why) {
       EAR.note({ asked: cur.say, picked: text, reply: `(${why} 다시 물음) ${swapped(L.oncemore)[0]}` });
       stopWaiting();
