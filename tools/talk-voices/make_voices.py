@@ -59,6 +59,7 @@ SAY = [
     # 우리나라 이름: 한국어 인식기가 제 이름으로 알아듣는 표기를 골랐다 (Gyung은 "정"으로 읽는다)
     (r'\bGyeongbokgung\b', 'Kyung-bohk-goong'), (r'\bCheomseongdae\b', 'Chum-sung-day'), (r'\bSungnyemun\b', 'Soong-nay-moon'), (r'\bondol\b', 'own-dole'),
     (r'\bJeongjo\b', 'Jung-joh'), (r'\bHwaseong\b', 'Hwah-sung'), (r'\bBulguksa\b', 'Bool-gook-sah'), (r'\bGyeongju\b', 'Kyung-joo'), (r'\bSilla\b', 'Shil-lah'), (r'\bJoseon\b', 'Joe-sun'),
+    (r'\bHangeul\b', 'Hahn-gull'), (r'\bYi Sun-sin\b', 'Ee Soon-shin'), (r'\bJang Yeong-sil\b', 'Jahng Young-shil'), (r'\b2010\b', 'twenty ten'),
     (r'\bSuwon\b', 'Soo-won'), (r'\bLotte\b', 'Loh-tay'),
     (r'T, O, H, E, E', 'Tee, oh, aitch, ee, ee'),
     (r'\bmon-key\b', 'monkey'), (r'\bmoo-vies\b', 'moovies'), (r'\bPee-yew\b', 'Pee-yoo'),
@@ -71,8 +72,8 @@ SAY = [
 
 AGES, YEARS = ['', '열', '스물'], ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉']
 # 한국어: 숫자는 읽는 그대로 적어 준다
-SAY_KO = [
-    (r'1203은', '천이백삼은'), (r'502호', '오백이 호'), (r'119', '일일구'), (r'^5, 0, 2\.', '오, 공, 이.'), (r'LCT', '엘씨티'),
+SAY_KO = [(r'일일구에 전화해', '일, 일, 구에 전화해'), (r'일일이에 전화해', '일, 일, 이에 전화해'),   # 119와 112는 또박또박
+          (r'1203은', '천이백삼은'), (r'502호', '오백이 호'), (r'119', '일일구'), (r'^5, 0, 2\.', '오, 공, 이.'), (r'LCT', '엘씨티'),
     (r'\bTV', '티비'), (r'비타민 A', '비타민 에이'), (r'\b57대', '쉰일곱 대'), (r'\b(\d{1,2})살', lambda m: AGES[int(m[1]) // 10] + YEARS[int(m[1]) % 10] + ' 살' if m[1] != '20' else '스무 살'),
     (r'(\d+)만 (\d+)천', lambda m: sino(int(m[1])) + '만 ' + sino(int(m[2]) * 1000)),
     (r'(\d+)(만|억)(?! ?년)', lambda m: sino(int(m[1])) + m[2]),
