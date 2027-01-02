@@ -48,7 +48,7 @@ const { chromium } = require('playwright');
   // 4) 첫 화면에서 퀴즈를 골라 시작하고, 이어서 풀면 그 퀴즈만 나온다
   await p.evaluate(() => { startWaiting = () => {}; speak = async () => true; level = 0; });
   for (const [pill, name, want] of [['셈 퀴즈', '덧셈', '+'], ['셈 퀴즈', '뺄셈', '-'], ['셈 퀴즈', '곱셈', 'x'], ['셈 퀴즈', '나눗셈', '/'], ['나라 퀴즈', '국기', 'flag'], ['나라 퀴즈', '수도', 'cap']]) for (const who of ['tori', 'mimi']) {
-    await p.click(`#themes button:has-text("${pill}")`);
+    if (await p.getAttribute(`#themes button:has-text("${pill}")`, 'aria-pressed') === 'false') await p.click(`#themes button:has-text("${pill}")`);
     await p.click(`#quizzes button:has-text("${name}")`);
     const r = await p.evaluate(async who => {
       await startChat(who);
@@ -66,6 +66,15 @@ const { chromium } = require('playwright');
     }, who);
     is(`${who} ${name}`, r, { kinds: [want], n: 12 });
   }
+  // 고른 퀴즈를 다시 누르거나 아무것도 안 고르면 자유 대화다
+  await p.click('#themes button[aria-pressed="true"]');
+  is('고르지 않음', await p.evaluate(async () => {
+    const shown = [theme, document.querySelectorAll('#themes button[aria-pressed="true"]').length, document.getElementById('quizzes').hidden];
+    await startChat('tori'); await new Promise(r => setTimeout(r));
+    const topics = new Set(queue.map(q => q.topic || q.type)), out = [...shown, isQuiz(cur), chatTheme, topics.size > 3];
+    document.getElementById('other').click();
+    return out;
+  }), ['mix', 0, true, false, 'mix', true]);
   // 5) 두 번 틀리면 답을 알려 주고 넘어간다. 틀릴 때마다 보기가 준다
   is('틀렸을 때', await p.evaluate(async () => {
     theme = 'world'; save('talk-quiz-world', 'flag'); await startChat('tori'); await new Promise(r => setTimeout(r));
