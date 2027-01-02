@@ -141,6 +141,16 @@
           const n = ['tori', 'tohee', 'gangi', 'mimi'].filter(k => done[k]).length;   // 지금 있는 친구만 센다
           return n ? `친구 ${n}명에게 스티커를 받았어요 🏅` : '';
         }
+      },
+      {
+        href: 'games/bunny/',
+        icon: '🏠',
+        title: '토끼 스도쿠',
+        desc: '숫자 대신 토끼 얼굴로 푸는 스도쿠예요. 색깔 방마다 토끼 한 마리씩 집을 찾아 주고 토끼 아파트를 채워요.',
+        meta() {
+          const n = Object.keys(JSON.parse(localStorage.getItem('bunny-stars')) || {}).length;
+          return n ? `토끼 아파트 60집 중 ${n}집 성공 ⭐` : '';
+        }
       }
     ];
 

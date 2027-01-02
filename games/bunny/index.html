@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>토끼 스도쿠</title>
+  <meta name="claude:search" content="토끼 스도쿠: 숫자 대신 토끼 얼굴을 놓는 어린이 논리 퍼즐. 색깔 방, 가로줄, 세로줄마다 토끼가 한 마리씩만 살고 서로 붙어 살 수 없다. 4×4부터 9×9까지 60문제를 풀어 토끼 아파트의 창문을 채운다. Bunny placement logic puzzle, like star battle or queens, with hints that explain the reason.">
+  <style>
+    * { box-sizing: border-box; margin: 0; min-width: 0; touch-action: manipulation; }
+    :root {
+      --ink: #3b2340; --sky: #38aee0; --coral: #f2594b; --cream: #fff6e3; --glass: #23688a; --sun: #ffd23f;
+      --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+      --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+      color-scheme: light;
+    }
+    html, body { height: 100%; }
+    body {
+      color: var(--ink); background: var(--sky); font-family: "Apple SD Gothic Neo", system-ui, -apple-system, "Noto Sans KR", sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; word-break: keep-all;
+    }
+    button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 4px solid #7b2ff2; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    img { display: block; -webkit-user-drag: none; }
+    .round { flex: none; width: 46px; height: 46px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+    .round svg, .tool svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* 아파트 (첫 화면) */
+    #home {
+      min-height: 100%; padding: calc(12px + var(--st)) calc(12px + var(--sr)) 0 calc(12px + var(--sl)); overflow-x: clip;
+      background: linear-gradient(#38aee0, #7fd0ee 46%, #ffe7b0 92%);
+    }
+    .top { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: auto; }
+    .pill { display: inline-flex; align-items: center; min-height: 46px; padding: 0 18px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 800; text-decoration: none; margin-right: auto; }
+    h1 { margin: 12px 0 0; text-align: center; font-size: clamp(44px, 13vw, 68px); line-height: 1.05; font-weight: 900; letter-spacing: -.04em; color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; }
+    #crew { display: flex; justify-content: center; align-items: flex-end; height: 104px; margin-top: 6px; }
+    #crew img { height: 100px; margin: 0 -2px; }
+    #crew img:nth-child(2) { height: 108px; }
+    #tower { max-width: 520px; margin: auto; }
+    #roof { position: relative; display: block; width: 78%; min-height: 78px; margin: 0 auto; padding: 10px 14px; border-radius: 22px 22px 0 0; background: var(--sun); text-align: center; font-size: 20px; font-weight: 900; box-shadow: inset 0 -8px 0 #0000001a; }
+    #roof small { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; }
+    #body { border-radius: 18px 18px 0 0; background: var(--cream); border-top: 14px solid var(--coral); padding: 4px 10px 0; box-shadow: 0 0 0 1px #3b234014; }
+    .floor { display: grid; grid-template-columns: 44px repeat(6, minmax(0, 1fr)); gap: 7px; align-items: center; padding: 9px 0; border-bottom: 5px solid #f4dcb8; }
+    .floor:last-child { border: 0; }
+    .floor b { font-size: 17px; line-height: 1.15; }
+    .floor b small { display: block; font-size: 13px; font-weight: 700; opacity: .75; }
+    .win { position: relative; aspect-ratio: 1 / 1.12; border-radius: 12px 12px 5px 5px; background: var(--glass); color: #fff; font-size: 19px; font-weight: 900; overflow: hidden; box-shadow: inset 0 0 0 3px #fff, 0 3px 0 #e5c594; }
+    .win:disabled { background: #b9cbd1; color: #fff; cursor: default; }
+    .win.now { background: var(--coral); animation: glow 1.6s ease-in-out infinite; }
+    @keyframes glow { 50% { box-shadow: inset 0 0 0 3px #fff, 0 3px 0 #e5c594, 0 0 0 5px #f2594b66; } }
+    .win img { position: absolute; left: 14%; width: 72%; top: 6%; }
+    .win i { position: absolute; left: 0; right: 0; bottom: 3px; font-style: normal; font-size: 11px; line-height: 1; letter-spacing: 0; color: var(--ink); text-align: center; background: #ffffffd9; padding: 2px 0; }
+    #ground { max-width: none; margin: 0 -40px; height: calc(100px + var(--sb)); background: #77b84a; border-top: 8px solid #5f9e36; }
+    #go { position: fixed; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); width: min(88vw, 400px); margin: 0; z-index: 2; }
+    .big { display: block; width: 100%; min-height: 62px; margin-top: 14px; padding: 8px 18px; border-radius: 22px; background: var(--coral); color: #fff; font-size: 22px; font-weight: 900; box-shadow: inset 0 -6px 0 #0002, 0 6px 20px #3b234033; }
+    .big:active { filter: brightness(.94); }
+    .big.soft { background: #ffe3ad; color: var(--ink); min-height: 52px; font-size: 18px; margin-top: 10px; box-shadow: none; }
+
+    /* 놀이판 */
+    #game {
+      position: fixed; inset: 0; overflow: hidden; background: #ffd98c;
+      display: grid; grid-template: auto auto 1fr auto / 100%; justify-items: center; align-content: start; gap: 10px;
+      padding: calc(8px + var(--st)) 12px calc(12px + var(--sb));
+      --b: min(100vw - 24px, 100dvh - 318px - var(--st) - var(--sb), 560px);
+    }
+    #bar { width: 100%; max-width: 560px; display: flex; align-items: center; gap: 8px; }
+    #where { margin-right: auto; font-size: 19px; font-weight: 900; line-height: 1.15; }
+    #where small { display: block; font-size: 13px; font-weight: 700; }
+    #carrots { display: flex; gap: 1px; }
+    #carrots svg { width: 25px; height: 30px; transition: opacity .3s; }
+    #carrots .gone { opacity: .18; }
+    #board { position: relative; width: var(--b); height: var(--b); display: grid; border: 4px solid var(--ink); border-radius: 14px; overflow: hidden; background: var(--ink); touch-action: none; }
+    .c { position: relative; display: grid; place-items: center; border: 0 solid var(--ink); border-radius: 0; touch-action: none; overflow: hidden; }
+    .c::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 .7px #3b234055; }
+    .c img { position: relative; width: 92%; pointer-events: none; animation: hop .42s cubic-bezier(.2, 1.7, .4, 1); }
+    @keyframes hop { from { transform: translateY(60%) scale(.3); } }
+    .c .x { width: 44%; height: 44%; pointer-events: none; fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; opacity: .72; }
+    .c .x.auto { width: 30%; height: 30%; opacity: .36; }
+    .c:focus-visible { outline: 4px solid #7b2ff2; outline-offset: -4px; z-index: 1; }
+    .c.no { animation: shake .4s; }
+    @keyframes shake { 20%, 60% { transform: translateX(-7%); } 40%, 80% { transform: translateX(7%); } }
+    .hint .c { filter: saturate(.35) brightness(.78); }
+    .hint .c.why { filter: none; }
+    .hint .c.aim { filter: none; }
+    .c.aim::after, .c.look::after { content: ''; position: absolute; inset: 2px; border: 4px solid #fff; border-radius: 10px; box-shadow: 0 0 0 2px var(--coral), inset 0 0 0 2px var(--coral); animation: blink .8s ease-in-out infinite alternate; }
+    @keyframes blink { to { opacity: .45; } }
+    .done .c img { animation: dance .6s ease-in-out infinite alternate; animation-delay: var(--d); }
+    @keyframes dance { from { transform: translateY(6%) rotate(-7deg); } to { transform: translateY(-6%) rotate(7deg); } }
+    #say { align-self: center; width: 100%; max-width: 560px; min-height: 76px; display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 22px; background: var(--cream); font-size: 17px; line-height: 1.4; font-weight: 700; }
+    #say img { width: 58px; }
+    #tools { width: 100%; max-width: 560px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .tool { min-height: 66px; border-radius: 20px; background: var(--cream); font-size: 16px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .tool img { width: 40px; }
+    .tool[aria-pressed=true] { background: var(--ink); color: #fff; }
+    #hint { background: var(--coral); color: #fff; }
+    #tools .wide { grid-column: span 2; }
+    @media (orientation: landscape) and (max-height: 560px) {
+      #game { --b: calc(100dvh - 20px - var(--st) - var(--sb)); grid-template: auto 1fr auto / var(--b) minmax(0, 1fr); column-gap: 16px; padding-left: calc(12px + var(--sl)); padding-right: calc(12px + var(--sr)); }
+      #board { grid-row: 1 / 4; grid-column: 1; }
+      #bar, #say, #tools { grid-column: 2; }
+    }
+
+    /* 덮는 화면 */
+    .over { position: fixed; inset: 0; z-index: 5; display: grid; overflow-y: auto; background: #3b2340a6; padding: calc(14px + var(--st)) 14px calc(14px + var(--sb)); }
+    .card { margin: auto; width: 100%; max-width: 420px; padding: 22px; border-radius: 30px; background: var(--cream); text-align: center; animation: up .35s cubic-bezier(.2, 1.3, .4, 1); }
+    @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+    .card h2 { font-size: 28px; line-height: 1.2; font-weight: 900; letter-spacing: -.02em; }
+    .card p { margin-top: 8px; font-size: 17px; line-height: 1.5; font-weight: 600; }
+    #win img { height: 150px; margin: 0 auto 6px; }
+    .stars { display: flex; justify-content: center; gap: 4px; margin: 4px 0 8px; }
+    .stars svg { width: 50px; height: 50px; fill: #ecd9b4; }
+    .stars .on { fill: #ffb800; animation: hop .5s cubic-bezier(.2, 1.7, .4, 1) backwards; }
+    .rule { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 14px; text-align: left; font-size: 18px; line-height: 1.4; font-weight: 800; }
+    .mini { display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); width: 116px; height: 116px; border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; }
+    .set { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; margin-top: 14px; padding: 8px 14px; border-radius: 16px; background: #ffe3ad; font-size: 16px; font-weight: 800; text-align: left; }
+    .set span { flex: none; width: 52px; height: 30px; border-radius: 99px; background: #b9a98a; position: relative; }
+    .set span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .set[aria-checked=true] span { background: #3d9b52; }
+    .set[aria-checked=true] span::after { left: 25px; }
+    .bit { position: fixed; z-index: 6; top: -20px; width: 12px; height: 16px; border-radius: 3px; pointer-events: none; animation: fall 2.4s linear forwards; }
+    @keyframes fall { to { transform: translate(var(--x), 108vh) rotate(700deg); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .bit { display: none; } }
+  </style>
+</head>
+<body>
+  <main id="home">
+    <div class="top">
+      <a class="pill" href="../../">← 게임 목록</a>
+      <button class="round" data-do="rules" aria-label="놀이 방법"><svg viewBox="0 0 24 24"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5v.01"/></svg></button>
+      <button class="round" data-do="mute"></button>
+    </div>
+    <h1>토끼 스도쿠</h1>
+    <div id="crew"><img src="img/tori.webp" alt=""><img src="img/tohee.webp" alt=""><img src="img/mimi.webp" alt=""></div>
+    <div id="tower"><button id="roof"></button><div id="body"></div></div>
+    <div id="ground"></div>
+    <button class="big" id="go"></button>
+  </main>
+
+  <main id="game" hidden>
+    <div id="bar">
+      <button class="round" data-do="home" aria-label="아파트로 돌아가기"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div id="where"></div>
+      <div id="carrots" role="img"></div>
+      <button class="round" data-do="rules" aria-label="놀이 방법"><svg viewBox="0 0 24 24"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5v.01"/></svg></button>
+    </div>
+    <div id="board" role="group" aria-label="놀이판"></div>
+    <div id="say" role="status"><img alt=""><span></span></div>
+    <div id="tools"></div>
+  </main>
+
+  <div class="over" id="rules" role="dialog" aria-modal="true" aria-labelledby="rulesT" hidden><div class="card">
+    <h2 id="rulesT">토끼 집 찾기</h2>
+    <div class="rule"><div class="mini"></div><span>색깔 방마다 토끼가 한 마리 살아요.</span></div>
+    <div class="rule"><div class="mini"></div><span>가로줄과 세로줄에도 한 마리씩만 살아요.</span></div>
+    <div class="rule"><div class="mini"></div><span>토끼끼리는 바로 옆에 살 수 없어요. 비스듬한 옆도 안 돼요.</span></div>
+    <button class="set" id="auto" role="switch">토끼가 못 사는 칸에 저절로 ✕ 하기<span></span></button>
+    <button class="big" data-do="close">알겠어요</button>
+  </div></div>
+
+  <div class="over" id="win" role="dialog" aria-modal="true" aria-labelledby="winT" hidden><div class="card">
+    <img alt=""><div class="stars" role="img"></div><h2 id="winT"></h2><p></p>
+    <button class="big" id="nextB"></button>
+    <button class="big soft" data-do="home">아파트 보기</button>
+  </div></div>
+
+  <script src="logic.js"></script>
+  <script src="puzzles.js"></script>
+  <script>
+  {
+    const L = BUNNY_LOGIC, $ = id => document.getElementById(id);
+    const FRIENDS = ['tori', 'tohee', 'mimi'], NAMES = { tori: '토리', tohee: '토희', mimi: '미미' };
+    const any = a => a[Math.floor(Math.random() * a.length)];
+    // 방 색. 앞에서부터 방 수만큼 쓴다 (서로 잘 구별되는 색이 앞)
+    const COLORS = [['분홍', '#ff92b6'], ['노랑', '#ffe14d'], ['하늘', '#86d8ff'], ['연두', '#a8dc5c'], ['보라', '#bf95f2'], ['주황', '#ff9d4d'], ['파랑', '#6f92f5'], ['하양', '#f7f4ee'], ['청록', '#3fbfa4']];
+    const CLOSE = [[2, 6], [2, 8], [3, 8], [0, 4], [1, 5], [4, 6], [0, 5], [1, 3]];   // 헷갈리기 쉬운 색 짝
+    const FULL = BUNNY_FLOORS.length * 6;
+
+    // ───────── 저장 ─────────
+    const load = (k, d) => { try { return JSON.parse(localStorage.getItem('bunny-' + k)) ?? d; } catch (e) { return d; } };
+    const save = (k, v) => { try { localStorage.setItem('bunny-' + k, JSON.stringify(v)); } catch (e) { /* 저장이 막힌 브라우저에서도 놀 수 있게 */ } };
+    let stars = load('stars', {}), daily = load('daily', {}), auto = load('auto', true), mute = load('mute', false);
+
+    // ───────── 소리 (코드로 만든다) ─────────
+    let ac;
+    function tone(list) {
+      if (mute) return;
+      try {
+        ac ??= new (window.AudioContext || window.webkitAudioContext)();
+        if (ac.state !== 'running') ac.resume();
+        for (const [f, at, len, to, type = 'triangle', vol = .16] of list) {
+          const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+          o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+          g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + len);
+          o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .02);
+        }
+      } catch (e) { /* 소리가 없어도 놀 수 있다 */ }
+    }
+    const SCALE = [523, 587, 659, 698, 784, 880, 988, 1047, 1175];
+    const sound = {
+      x: () => tone([[900, 0, .05, 600, 'sine', .08]]),
+      put: i => tone([[SCALE[i] / 2, 0, .12, SCALE[i]], [SCALE[i], .1, .3]]),
+      no: () => tone([[300, 0, .16, 220], [220, .16, .26, 150]]),
+      hint: () => tone([[784, 0, .14], [1047, .12, .3]]),
+      win: () => tone([0, 2, 4, 7, 4, 7].map((n, i) => [SCALE[n], i * .13, i === 5 ? .7 : .22]))
+    };
+
+    // ───────── 첫 화면: 토끼 아파트 ─────────
+    const at = i => ({ f: Math.floor(i / 6), r: i % 6 });
+    const label = i => `${at(i).f + 1}층 ${at(i).r + 1}호`;
+    const open = i => i % 6 === 0 || stars[i] || stars[i - 1];   // 층마다 첫 집은 늘 열려 있다
+    const dayOf = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    function nextRoom() {
+      const now = load('now', null);
+      if (now && typeof now.id === 'number' && !stars[now.id]) return now.id;
+      const last = load('last', -1);
+      for (let k = 1; k <= FULL; k++) { const i = (last + k + FULL) % FULL; if (!stars[i] && open(i)) return i; }
+      return -1;
+    }
+    function home() {
+      $('game').hidden = $('win').hidden = true; $('home').hidden = false;
+      const go = nextRoom();
+      $('body').innerHTML = BUNNY_FLOORS.map((fl, f) => {
+        const n = Math.sqrt(fl[0].length);
+        return `<div class="floor"><b>${f + 1}층<small>${n}×${n}</small></b>${fl.map((_, r) => {
+          const i = f * 6 + r, s = stars[i];
+          return s
+            ? `<button class="win" data-i="${i}" style="background:${COLORS[(i + f) % 7][1]}" aria-label="${label(i)}, 별 ${s}개"><img src="img/${FRIENDS[(i + f) % 3]}-joy.webp" alt=""><i>${'★'.repeat(s)}</i></button>`
+            : `<button class="win${i === go ? ' now' : ''}" data-i="${i}" aria-label="${label(i)}${open(i) ? '' : ', 아직 잠김'}" ${open(i) ? '' : 'disabled'}>${r + 1}</button>`;
+        }).join('')}</div>`;
+      }).reverse().join('');
+      const today = daily.day === dayOf();
+      $('roof').innerHTML = `오늘의 집<small>${today ? `오늘은 다 풀었어요 ${'★'.repeat(daily.stars)}` : '날마다 새로운 6×6 문제'}</small>`;
+      $('go').textContent = go < 0 ? '아파트가 꽉 찼어요! 오늘의 집 풀기' : `${label(go)} ${load('now', {})?.id === go ? '이어서 풀기' : '풀기'}`;
+      $('go').onclick = () => start(go < 0 ? 'daily' : go);
+      muteIcon();
+      (document.querySelector('.win.now') || $('roof')).scrollIntoView({ block: 'center' });
+      if (!Object.keys(stars).length) scrollTo(0, 0);
+    }
+    $('body').onclick = e => { const b = e.target.closest('[data-i]'); if (b) start(+b.dataset.i); };
+    $('roof').onclick = () => start('daily');
+    function muteIcon() {
+      const b = document.querySelector('[data-do=mute]');
+      b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>${mute ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4 4 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/>'}</svg>`;
+      b.setAttribute('aria-label', mute ? '소리 켜기' : '소리 끄기');
+    }
+
+    // ───────── 한 문제 ─────────
+    let P, mode = 'put', tip = null, busy = false;   // P: 지금 문제, tip: 보여 주는 힌트
+    // 날짜마다 문제 하나를 골라 돌리거나 뒤집는다
+    function dailyRooms(day) {
+      const s = BUNNY_DAILY[day % BUNNY_DAILY.length], n = Math.sqrt(s.length), t = Math.floor(day / BUNNY_DAILY.length) % 8, e = n - 1;
+      return [...s].map((_, c) => {
+        let r = c / n | 0, x = c % n;
+        if (t & 1) x = e - x; if (t & 2) r = e - r; if (t & 4) [r, x] = [x, r];
+        return s[r * n + x];
+      }).join('');
+    }
+    function paint(n, room) {   // 옆방끼리 비슷한 색이 되지 않게 고른다 (같은 문제는 늘 같은 색)
+      let s = room.reduce((a, g, i) => (a * 31 + g * i + 7) % 99991, n);
+      const rnd = k => (s = (s * 1103 + 12345) % 99991) % k, pairs = new Set();
+      room.forEach((g, c) => { for (const d of [c % n < n - 1 ? c + 1 : c, c + n]) if (room[d] !== undefined && room[d] !== g) pairs.add(g + ',' + room[d]); });
+      let best, low = 1e9;
+      for (let t = 0; t < 120 && low; t++) {
+        const p = [...Array(n).keys()];
+        for (let i = n - 1; i > 0; i--) { const j = rnd(i + 1); [p[i], p[j]] = [p[j], p[i]]; }
+        let bad = 0;
+        for (const q of pairs) { const [a, b] = q.split(',').map(g => p[g]); if (CLOSE.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) bad++; }
+        if (bad < low) { low = bad; best = p; }
+      }
+      return best;
+    }
+    function start(id) {
+      const day = dayOf(), text = id === 'daily' ? dailyRooms(day) : BUNNY_FLOORS[at(id).f][at(id).r];
+      const n = Math.sqrt(text.length), room = [...text].map(c => parseInt(c, 36)), was = load('now', null);
+      P = { id, day, n, room, color: paint(n, room), answer: new Set(L.solve(n, room).rabbits), put: new Set(), x: new Set(), miss: 0 };
+      if (was && was.id === id && (id !== 'daily' || was.day === day)) { P.put = new Set(was.put); P.x = new Set(was.x); P.miss = was.miss; }
+      mode = 'put'; tip = null; busy = false;
+      $('home').hidden = $('win').hidden = true; $('game').hidden = false;
+      $('board').className = '';
+      $('board').style.gridTemplate = `repeat(${n}, minmax(0, 1fr)) / repeat(${n}, minmax(0, 1fr))`;
+      $('where').innerHTML = `${id === 'daily' ? '오늘의 집' : label(id)}<small>${n}×${n}, 토끼 ${n}마리</small>`;
+      $('board').innerHTML = room.map((g, c) => cellHTML(n, room, c, COLORS[P.color[g]][1])).join('');
+      draw(); tools();
+      if (!load('seen', false)) { save('seen', true); rules(); }
+      say(P.put.size || P.x.size ? '다시 왔구나! 이어서 풀어 보자.' : id === 0 ? '색깔 방마다 토끼를 한 마리씩 놓아 줘. 작은 방부터 보면 쉬워!' : any(['어느 방부터 볼까? 작은 방이 쉬워!', `토끼 ${n}마리가 이사 왔어. 집을 찾아 줘!`, '모르겠으면 힌트를 눌러 봐.']), FRIENDS[(typeof id === 'number' ? id : day) % 3]);
+    }
+    const cellHTML = (n, room, c, color, tag = 'button') => {
+      const r = c / n | 0, k = c % n, g = room[c], w = n > 6 ? 2 : 2.5;
+      const b = [r && room[c - n] !== g, k < n - 1 && room[c + 1] !== g, r < n - 1 && room[c + n] !== g, k && room[c - 1] !== g].map(v => v ? w + 'px' : 0).join(' ');
+      return `<${tag} class="c" data-c="${c}" style="background:${color};border-width:${b};--d:${-(c * 37 % 60) / 100}s"></${tag}>`;
+    };
+    const X = cls => `<svg class="x ${cls}" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></svg>`;
+    const friendOf = c => FRIENDS[P.room[c] % 3];
+    const colorName = g => COLORS[P.color[g]][0] + ' 방';
+    const blocked = () => { const s = new Set(); for (const c of P.put) for (const d of L.seen(P.n, P.room, c)) s.add(d); return s; };
+
+    function draw() {
+      const no = auto ? blocked() : new Set(), all = $('board').children, won = P.put.size === P.n;
+      for (let c = 0; c < all.length; c++) {
+        const el = all[c], what = P.put.has(c) ? (won ? 'joy' : 'face') : won ? '' : P.x.has(c) ? 'x' : no.has(c) ? 'auto' : '';
+        if (el.dataset.w !== what) {
+          el.dataset.w = what;
+          el.innerHTML = what === 'x' ? X('') : what === 'auto' ? X('auto') : what ? `<img src="img/${friendOf(c)}-${what}.webp" alt="">` : '';
+        }
+        el.classList.toggle('aim', !!tip?.aim.includes(c));
+        el.classList.toggle('why', !!tip?.why.includes(c));
+        el.setAttribute('aria-label', `${(c / P.n | 0) + 1}줄 ${c % P.n + 1}칸, ${colorName(P.room[c])}${P.put.has(c) ? ', 토끼' : what ? ', 엑스' : ''}`);
+      }
+      $('board').classList.toggle('hint', !!tip);
+      const left = Math.max(0, 3 - P.miss);
+      $('carrots').innerHTML = [0, 1, 2].map(i => `<svg class="${i < left ? '' : 'gone'}" viewBox="-13 -30 26 58"><path d="M0-8Q-9-20-7-25-2-22 0-14 0-24 4-28 8-20 2-8Z" fill="#3d9b52"/><path d="M-10-7Q0-13 10-7 9 10 0 26-9 10-10-7Z" fill="#f2691d"/><path d="M-7 1H-1M7 8H2" stroke="#b8440a" stroke-width="2.5" stroke-linecap="round"/></svg>`).join('');
+      $('carrots').setAttribute('aria-label', `남은 당근 ${left}개`);
+    }
+    function tools() {
+      $('tools').innerHTML = tip
+        ? '<button class="tool" data-do="back">내가 할래</button><button class="tool wide" id="hint" data-do="apply">그렇게 하기</button>'
+        : `<button class="tool" data-do="put" aria-pressed="${mode === 'put'}"><img src="img/tohee-face.webp" alt="">토끼</button>
+           <button class="tool" data-do="x" aria-pressed="${mode === 'x'}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>못 살아</button>
+           <button class="tool" id="hint" data-do="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>힌트</button>`;
+    }
+    let speaker = 'tori';
+    function say(text, who) {
+      if (who) { speaker = who; $('say').firstChild.src = `img/${who}-face.webp`; }
+      $('say').lastChild.textContent = text;
+    }
+    const keep = () => save('now', { id: P.id, day: P.day, put: [...P.put], x: [...P.x], miss: P.miss });
+    function look(c, cls, ms) { const el = $('board').children[c]; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+
+    // 이 칸에 놓을 수 없는 까닭: 이미 있는 토끼와 부딪치면 그 토끼를 가리킨다
+    function clash(c) {
+      const { n, room } = P;
+      for (const d of P.put) {
+        if (room[d] === room[c]) return [d, `${colorName(room[c])}에는 벌써 토끼가 살아.`];
+        const y = Math.abs((c / n | 0) - (d / n | 0)), x = Math.abs(c % n - d % n);
+        if (y < 2 && x < 2) return [d, '바로 옆에 토끼가 살아. 토끼끼리 붙어 살 수 없어.'];
+        if (!y || !x) return [d, `같은 ${y ? '세로줄' : '가로줄'}에 벌써 토끼가 살아.`];
+      }
+      return null;
+    }
+    const NTH = ['첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
+    const unitName = u => u.kind === 'room' ? colorName(u.i) : `${NTH[u.i]} 번째 ${u.kind === 'row' ? '가로줄' : '세로줄'}`;
+    function place(c) {
+      if (P.put.has(c)) return say(`여기는 ${NAMES[friendOf(c)]}네 집이야!`, friendOf(c));
+      const hit = clash(c);
+      if (hit) { look(hit[0], 'look', 1600); look(c, 'no', 400); sound.no(); return say(hit[1], friendOf(hit[0])); }
+      if (!P.answer.has(c)) {
+        P.miss++; P.x.add(c);
+        // 여기에 놓으면 자리가 없어지는 방이나 줄이 있으면 그것을 까닭으로 알려 준다
+        const no = new Set([...blocked(), ...L.seen(P.n, P.room, c)]);
+        const u = L.units(P.n, P.room).find(u => !u.cells.some(d => d === c || P.put.has(d)) && u.cells.every(d => no.has(d)));
+        keep(); draw(); look(c, 'no', 400); sound.no();
+        return say(u ? `여기에 살면 ${unitName(u)}에는 토끼가 살 자리가 없어져.` : '앗, 여기는 아니야. 이 방의 다른 칸을 찾아보자.', friendOf(c));
+      }
+      P.put.add(c); P.x.delete(c);
+      sound.put(P.put.size - 1); draw();
+      if (P.put.size === P.n) return win();
+      keep();
+      say(`${any(['좋아!', '맞았어!', '딱 맞는 집이야!', '고마워!'])} ${P.n - P.put.size}마리 남았어.`, friendOf(c));
+    }
+
+    // ───────── 힌트: 무엇을 왜 알 수 있는지 말해 준다 ─────────
+    function hint() {
+      const { n, room } = P, wrong = [...P.x].filter(c => P.answer.has(c));
+      sound.hint();
+      if (wrong.length) { tip = { aim: [wrong[0]], why: [], run: () => P.x.delete(wrong[0]) }; say('이 ✕는 다시 생각해 보자. 토끼가 살 수도 있어!'); return show(); }
+      const out = new Set([...P.x, ...(auto ? blocked() : [])]), h = L.next(n, room, P.put, out);
+      if (!h) return;
+      if (h.type === 'put') {
+        tip = { aim: [h.cell], why: h.unit.cells, run: () => place(h.cell) };
+        say(`${unitName(h.unit)}에 남은 자리가 한 칸뿐이야. 여기가 토끼 집!`);
+        return show();
+      }
+      const list = us => us.map(u => u.kind === 'room' ? colorName(u.i) : NTH[u.i] + ' 번째').join(', '), L2 = { row: '가로줄', col: '세로줄' };
+      tip = { aim: h.cells, why: [], run: () => h.cells.forEach(c => P.x.add(c)) };
+      if (h.why === 'near') { tip.why = [h.from]; say('이 토끼와 같은 방, 같은 줄, 바로 옆에는 다른 토끼가 못 살아. 모두 ✕!'); }
+      if (h.why === 'only') {
+        tip.why = h.unit.cells;
+        say(h.unit.kind === 'room' ? `${unitName(h.unit)}의 토끼는 꼭 이 ${L2[h.into.kind]}에 살아. 그러니까 이 줄의 다른 칸은 ✕!` : `${unitName(h.unit)}의 토끼는 꼭 ${unitName(h.into)}에 살아. 그러니까 이 방의 다른 칸은 ✕!`);
+      }
+      if (h.why === 'block') { tip.why = h.unit.cells; say(`여기에 토끼가 살면 ${unitName(h.unit)}에는 살 자리가 없어져. 그래서 ✕!`); }
+      if (h.why === 'set') {
+        tip.why = h.units.flatMap(u => u.cells);
+        say(h.kind === 'room' ? `${list(h.units)}의 토끼 ${h.k}마리가 ${L2[h.into]} ${h.k}개를 다 써. 그 줄의 다른 칸은 ✕!` : `${list(h.units)} ${L2[h.kind]}의 토끼 ${h.k}마리가 방 ${h.k}개를 다 써. 그 방의 다른 칸은 ✕!`);
+      }
+      show();
+    }
+    const show = () => { draw(); tools(); };
+    function endTip(run) {
+      const t = tip; tip = null; tools();
+      if (run) { t.run(); if (t.aim.length && P.put.size < P.n) keep(); if (!P.put.has(t.aim[0])) say('좋아, 또 찾아보자!'); } else say('그래, 천천히 해 봐!');
+      draw();
+    }
+
+    // ───────── 다 풀었을 때 ─────────
+    function win() {
+      const s = P.miss ? P.miss < 3 ? 2 : 1 : 3, id = P.id, rooms = at(id);
+      busy = true; save('now', null);
+      if (id === 'daily') { if (daily.day !== P.day) daily = { day: P.day, stars: s, n: (daily.n || 0) + 1 }; save('daily', daily); }
+      else { stars[id] = Math.max(stars[id] || 0, s); save('stars', stars); save('last', id); }
+      $('board').classList.add('done'); draw();
+      say('모두 집을 찾았어!'); sound.win();
+      const q = P;
+      setTimeout(() => {
+        if (P !== q || $('game').hidden) return;
+        const count = Object.keys(stars).length, full = id !== 'daily' && BUNNY_FLOORS[rooms.f].every((_, r) => stars[rooms.f * 6 + r]);
+        const who = any(FRIENDS), go = nextRoom(), [img, st, h, p] = $('win').firstElementChild.children;
+        img.src = `img/${who}.webp`;
+        st.innerHTML = [0, 1, 2].map(i => `<svg class="${i < s ? 'on' : ''}" style="animation-delay:${i * .15}s" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .9-5.2 4.8 1.4 7L12 17.7 5.8 21.2l1.4-7L2 9.4l7-.9z"/></svg>`).join('');
+        st.setAttribute('aria-label', `별 ${s}개`);
+        h.textContent = id === 'daily' ? '오늘의 집 성공!' : count === FULL ? '토끼 아파트가 꽉 찼어요!' : full ? `${rooms.f + 1}층이 꽉 찼어요!` : `토끼 ${P.n}마리 이사 끝!`;
+        p.textContent = id === 'daily' ? `오늘의 집을 ${daily.n}번 풀었어요. 내일 또 새로운 집이 와요.` : `토끼 아파트 ${FULL}집 가운데 ${count}집에 불이 켜졌어요.`;
+        $('nextB').hidden = go < 0;
+        $('nextB').textContent = go < 0 ? '' : `다음 집 (${label(go)})`;
+        $('nextB').onclick = () => start(go);
+        $('win').hidden = false; $('nextB').focus({ preventScroll: true });
+        for (let i = 0; i < 36; i++) {
+          const b = document.createElement('i'); b.className = 'bit';
+          b.style.cssText = `left:${Math.random() * 100}vw;background:${any(COLORS)[1]};--x:${Math.random() * 120 - 60}px;animation-delay:${Math.random() * .7}s`;
+          b.onanimationend = () => b.remove(); document.body.append(b);
+        }
+      }, 1500);
+    }
+
+    // ───────── 손가락·마우스·키보드 ─────────
+    // '토끼'일 때는 누르면 토끼, '못 살아'일 때는 누르거나 문지르면 ✕. 어느 쪽이든 두 번 톡톡 하면 토끼
+    let drag = null, lastTap = { c: -1, t: 0 };
+    const cellAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#board .c'); return el ? +el.dataset.c : -1; };
+    const taken = c => P.put.has(c) || (auto && blocked().has(c));
+    function cross(c, on) { if (taken(c)) return; if (on !== P.x.has(c)) { on ? P.x.add(c) : P.x.delete(c); sound.x(); draw(); } }
+    const board = $('board');
+    board.addEventListener('pointerdown', e => {
+      if (busy || e.button > 0 || drag) return;
+      const c = cellAt(e);
+      if (c < 0) return;
+      if (tip) return endTip(false);
+      const twice = mode === 'x' && lastTap.c === c && e.timeStamp - lastTap.t < 380;
+      lastTap = { c: twice ? -1 : c, t: e.timeStamp };
+      drag = { id: e.pointerId, c, on: !P.x.has(c), twice };
+      if (mode === 'x' && !twice) { if (P.put.has(c)) { drag = null; return place(c); } cross(c, drag.on); }
+      try { board.setPointerCapture(e.pointerId); } catch (err) { /* 시험 도구에서는 잡을 수 없다 */ }
+    });
+    board.addEventListener('pointermove', e => {
+      if (!drag || drag.id !== e.pointerId || mode !== 'x' || drag.twice) return;
+      const c = cellAt(e);
+      if (c >= 0 && c !== drag.c) { drag.c = c; lastTap.c = -1; cross(c, drag.on); }
+    });
+    board.addEventListener('pointerup', e => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const d = drag; drag = null;
+      if ((mode === 'put' || d.twice) && cellAt(e) === d.c) return place(d.c);
+      keep();
+    });
+    board.addEventListener('pointercancel', () => { drag = null; });
+    board.addEventListener('contextmenu', e => e.preventDefault());
+    board.addEventListener('keydown', e => {
+      const c = +document.activeElement?.dataset?.c, step = { ArrowUp: -P.n, ArrowDown: P.n, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (Number.isNaN(c) || busy) return;
+      if (step) { e.preventDefault(); board.children[c + step]?.focus(); return; }
+      if (e.repeat || ![' ', 'Enter', 'x', 'X'].includes(e.key)) return;
+      e.preventDefault();
+      if (tip) return endTip(false);
+      if (e.key.toLowerCase() === 'x' || mode === 'x') { cross(c, !P.x.has(c)); keep(); } else place(c);
+    });
+
+    function rules() { $('rules').hidden = false; $('auto').setAttribute('aria-checked', auto); }
+    const ACTS = {
+      home, rules, hint, close: () => { $('rules').hidden = true; },
+      mute: () => { mute = !mute; save('mute', mute); muteIcon(); sound.hint(); },
+      put: () => { mode = 'put'; tools(); }, x: () => { mode = 'x'; tools(); say('토끼가 못 사는 칸을 누르거나 쭉 문질러 봐.'); },
+      apply: () => endTip(true), back: () => endTip(false)
+    };
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-do]');
+      if (b && !(busy && ['hint', 'put', 'x'].includes(b.dataset.do))) ACTS[b.dataset.do]();
+    });
+    $('auto').onclick = () => { auto = !auto; save('auto', auto); rules(); if (P && !$('game').hidden) { tip = null; show(); } };
+
+    // 놀이 방법 그림
+    {
+      const room = [0, 0, 1, 1, 2, 0, 0, 1, 2, 2, 3, 1, 2, 3, 3, 3], all = [1, 7, 8, 14], col = ['#ff92b6', '#ffe14d', '#86d8ff', '#a8dc5c'];
+      document.querySelectorAll('.mini').forEach((m, k) => {
+        m.innerHTML = room.map((_, c) => cellHTML(4, k ? Array(16).fill(0) : room, c, k ? '#ffe9bd' : col[room[c]], 'div')).join('');
+        const from = k === 1 ? 9 : 5, no = k === 1 ? [8, 10, 11, 1, 5, 13] : k ? [0, 1, 2, 4, 6, 8, 9, 10] : [];
+        for (const c of k ? [from] : all) m.children[c].innerHTML = `<img src="img/${FRIENDS[c % 3]}-face.webp" alt="">`;
+        for (const c of no) m.children[c].innerHTML = X('');
+      });
+    }
+    history.scrollRestoration = 'manual';   // 늘 지금 풀 집이 보이는 곳에서 시작한다
+    home();
+    // 헤드리스 시험용
+    window.__bunny = { start, get state() { return P; }, get tip() { return tip; } };
+  }
+  </script>
+</body>
+</html>
